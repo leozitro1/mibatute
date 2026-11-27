@@ -16,7 +16,7 @@ export function createSponsorMetrics({send,visit,schedule=setTimeout,cancel=clea
     return inFlight;
   };
   const record=(id,placement,isClick)=>{
-    if(!id||!['hero','footer'].includes(placement)||seen.size>=200)return;
+    if(!id||!['hero','footer','listing'].includes(placement)||seen.size>=200)return;
     const key=`${placement}:${id}`;
     if(isClick?clicked.has(key):seen.has(key))return;
     seen.add(key);if(isClick)clicked.add(key);

@@ -22,6 +22,7 @@ export default function Footer({ onHowItWorks, hideBrand = false }) {
           </Link>}
           <nav aria-label="Enlaces del pie de página" className="site-footer-nav w-full">
             <div className="site-footer-links flex w-full flex-wrap items-center justify-center gap-x-6 gap-y-1 px-1">
+            <Link className={`${linkClass} site-footer-advertising`} to="/publicidad">Publicidad</Link>
             <Link className={linkClass} to="/terminos">Términos y condiciones</Link>
             <Link className={linkClass} to="/privacidad">Privacidad</Link>
             <Link className={linkClass} to="/privacidad#responsable">Responsable de MiBatute</Link>

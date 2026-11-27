@@ -1,0 +1,10 @@
+html,body,#root { margin:0;overflow:hidden;background:transparent; }
+.advertising-frame-page { min-height:0; }
+/* The selector emulates the installed app inside the isolated mobile viewport. */
+.advertising-frame-mobile .home-catalog-sponsors { width:100%;padding-top:12px; }
+.advertising-frame-mobile .sponsor-carousel { width:calc(100% + 24px);max-width:none;margin-inline:-12px;border-radius:0;border-inline:0; }
+.advertising-frame-mobile .sponsor-carousel-media { aspect-ratio:1; }
+.advertising-frame-mobile .sponsor-carousel-heading { height:40px;padding-block:10px; }
+.advertising-frame-mobile .sponsor-carousel-copy { height:auto;padding:10px 16px 12px; }
+.advertising-frame-mobile .sponsor-carousel-copy h4 { font-size:16px;line-height:21px; }
+.advertising-frame-mobile .sponsor-carousel-copy > p:last-child { font-size:12px;line-height:18px;-webkit-line-clamp:2; }

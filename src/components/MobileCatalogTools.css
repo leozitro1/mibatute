@@ -19,12 +19,10 @@
 .mobile-catalog-subcategories button { flex-shrink: 0; min-height: 44px; padding: 8px 12px; border: 1px solid #dfe6d9; border-radius: 10px; background: #f5f7f1; color: #64705e; font-size: 12px; white-space: nowrap; }
 .mobile-catalog-subcategories button[aria-pressed='true'] { border-color: #2d5a27; background: #2d5a27; color: white; font-weight: 600; }
 .mobile-catalog-actions { display: flex; align-items: center; gap: 10px; }
-.mobile-catalog-filter-button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 12px; background: white; border: 1px solid #dfe6d9; border-radius: 10px; font-size: 13px; font-weight: 600; }
+.mobile-catalog-filter-button { display: inline-flex; flex-shrink: 0; align-items: center; gap: 7px; min-height: 44px; padding: 8px 12px; background: white; border: 1px solid #dfe6d9; border-radius: 10px; font-size: 13px; font-weight: 600; }
 .mobile-catalog-filter-button > span { min-width: 19px; padding: 2px 5px; border-radius: 20px; background: #edf3e7; color: #2d5a27; font-size: 10px; }
-.mobile-catalog-actions > span { flex: 1; font-size: 11px; color: #74806f; }
-.mobile-catalog-clear { min-height: 44px; font-size: 12px; color: #526747; text-decoration: underline; }
-.mobile-catalog-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.mobile-catalog-chips button { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; max-width: 100%; padding: 6px 10px; background: #edf3e7; border-radius: 8px; font-size: 11px; text-align: left; overflow-wrap: anywhere; }
+.mobile-catalog-chips { display: flex; flex: 1; min-width: 0; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px; scrollbar-width: thin; }
+.mobile-catalog-chips button { display: inline-flex; flex-shrink: 0; align-items: center; gap: 5px; min-height: 36px; padding: 6px 10px; background: #edf3e7; border-radius: 8px; font-size: 11px; text-align: left; white-space: nowrap; }
 .mobile-catalog-chips svg { flex-shrink: 0; }
 .mobile-catalog-tools button:focus-visible, .mobile-catalog-sheet :is(button,select,input):focus-visible { outline: 2px solid #527749; outline-offset: 3px; }
 .mobile-catalog-sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: 640px; max-height: 90dvh; margin: 0 auto; padding: 0; border: 1px solid #dfe6d9; border-radius: 22px 22px 0 0; background: #fff; color: #354a3a; overflow: hidden; }

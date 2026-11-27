@@ -1,0 +1,10 @@
+@import '../components/ProfileDesignProposal.css';
+
+/* Keep the supplied desktop proportions without modifying the public catalog. */
+.advertising-frame-web .home-catalog > aside {
+  width:var(--ad-sidebar-width);
+  flex-basis:var(--ad-sidebar-width);
+}
+.advertising-frame-web .home-catalog [data-testid='home-listings'] {
+  grid-template-columns:var(--ad-listing-width);
+}

@@ -23,16 +23,17 @@ function slots(context) {
   }).finally(()=>{entry.promise=null;});
   return entry.promise;
 }
-export function useSponsorSlots(placement,filters) {
+export function useSponsorSlots(placement,filters,enabled=true) {
   const context=sponsorContext(filters),key=JSON.stringify(context);
   const [result,setResult]=useState({key:'',items:[]});
   useEffect(()=>{
+    if(!enabled)return;
     let active=true;
     const load=()=>slots(JSON.parse(key)).then(items=>{if(active)setResult({key,items:items.filter(item=>item.placement===placement)});}).catch(()=>{});
     const timer=setTimeout(load,200);window.addEventListener('focus',load);
     return()=>{active=false;clearTimeout(timer);window.removeEventListener('focus',load);};
-  },[placement,key]);
-  return result.key===key?result.items:[];
+  },[placement,key,enabled]);
+  return enabled&&result.key===key?result.items:[];
 }
 function metrics() {
   if(!metricsAllowed(localStorage,navigator)){tracker?.clear();return null;}

@@ -4,7 +4,7 @@ import { cleanCatalogFavorites, favoriteLifecycle, isFavoriteFinished } from './
 // src/App.jsx
 import { Fragment, lazy, Suspense, useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { Routes, Route } from "react-router-dom";
-import { Clock, Heart, ImageOff, Trash2, Eye, EyeOff, ChevronLeft, ChevronRight, ChevronDown, LayoutGrid, MapPin, SlidersHorizontal, Gift, Tag, Star, BadgeCheck } from "lucide-react";
+import { Clock, Heart, ImageOff, Trash2, Eye, EyeOff, ChevronLeft, ChevronRight, ChevronDown, LayoutGrid, MapPin, SlidersHorizontal, Gift, Tag, Star, BadgeCheck, RotateCcw } from "lucide-react";
 import { articleShareUrl, sharedArticleId } from "./components/articleShare.js";
 import Navbar from "./components/Navbar";
 import Footer from './components/Footer.jsx';
@@ -15,7 +15,9 @@ import { publicationDeletionStatus, publicationDeletionMessage } from './supabas
 import FilterSection from "./components/FilterSection";
 import ProductCard, { pickImageSrc } from "./components/ProductCard";
 import SellerCatalogHeader from './components/SellerCatalogHeader.jsx';
-import { localSponsoredPreviewMatches, localSponsoredInsertionIndex } from './components/localSponsoredPreview.js';
+import { localSponsoredInsertionIndex } from './components/localSponsoredPreview.js';
+import { useSponsorSlots } from './sponsors/publicSponsors.js';
+import { listingCampaignMatches } from './sponsors/listingCampaign.js';
 import { cardImageUrl } from "./imagekit/imageUrls.js";
 import usePublicationClock from './components/usePublicationClock.js';
 import useDetailScroll from './components/useDetailScroll.js';
@@ -59,7 +61,7 @@ import { recordMarketMetric } from './analytics/publicMetrics.js';
 import { crearPostulacionConLimite } from "./supabase/solicitudesService";
 
 const WompiReturnDialog = lazy(()=>import('./components/WompiTopupDialog.jsx'));
-const LocalSponsoredCard = import.meta.env.DEV ? lazy(() => import('./components/LocalSponsoredCard.jsx')) : null;
+const ListingSponsoredCampaign = lazy(() => import('./components/ListingSponsoredCampaign.jsx'));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Terms = lazy(() => import("./pages/Terms"));
@@ -253,6 +255,7 @@ export default function MarketplaceApp() {
   }, []);
   useMobileBackGesture(mobileApp && window.location.pathname === '/', currentView !== 'home' ? goBackOnMobile : null);
   const [mobileProfileHeader, setMobileProfileHeader] = useState(null);
+  const [mobileSearchHeader, setMobileSearchHeader] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState(null);
   useEffect(() => {
     const favorites = cleanCatalogFavorites(catalogSaves.favorites,
@@ -315,15 +318,24 @@ export default function MarketplaceApp() {
   if (!listingCacheRef.current) listingCacheRef.current = createListingCache();
   const personalArticlesRef = useRef({ uid: null, rows: null });
   const listingRef = useRef(null);
+  const hasCatalogFilters = selectedCategory !== 'Todo' || !!selectedSubcategory || selectedLocality !== 'Todas'
+    || quickTipo !== 'todo' || onlyVerified || minCondition > 0 || sortOrder !== 'random' || !!selectedSeller
+    || (!!currentUser?.id && hiddenAdsOwnerId === currentUser.id);
+  const resetCatalogFilters = () => {
+    setSelectedCategory('Todo');setSelectedSubcategory('');setExpandedCategory(null);
+    setSelectedLocality('Todas');setQuickTipo('todo');setOnlyVerified(false);
+    setMinCondition(0);setConditionDraft(0);setSortOrder('random');setHiddenAdsOwnerId(null);
+    setSelectedSeller(null);setPageSelection({key:'',page:1});
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchTerm), 300);
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  const localSponsoredEligible = import.meta.env.DEV && localSponsoredPreviewMatches({
-    enabled: true, search: debouncedSearch, category: selectedCategory, city: selectedCity,
-  });
+  const listingCampaigns = useSponsorSlots('listing', {city:selectedCity,locality:selectedLocality,category:selectedCategory}, currentView==='home' && !selectedSeller);
+  const listingCampaign = listingCampaigns.find(campaign=>listingCampaignMatches(campaign,debouncedSearch));
+  const localSponsoredEligible = !!listingCampaign;
   const homeFilters = useMemo(() => ({
     sellerId: selectedSeller?.id || null,
     search: debouncedSearch, category: selectedCategory, subcategory: selectedSubcategory,
@@ -2127,6 +2139,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
               appMode={mobileApp}
               activeChatId={chatOpen?.chat?.id || null}
               profileHeaderRef={setMobileProfileHeader}
+              appSearchHeaderRef={setMobileSearchHeader}
               notifications={historyUidRef.current === currentUser?.id ? notifications.map(item=>({...item,read:item.read||!!item.bellRead})) : []}
               onNotificationsOpen={() => { if (!realtimeReadyRef.current) loadNotifications({ reuseCached: true }); }}
               realtimeStatus={realtimeStatus}
@@ -2219,6 +2232,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
               {currentView === "home" && (
                 <div className={`animate-in fade-in duration-500${mobileApp ? ' mobile-app-catalog' : ''}`}>
                   {mobileApp && <MobileCatalogTools search={searchTerm} onSearch={setSearchTerm}
+                    searchHeaderTarget={mobileSearchHeader}
                     searchAccessory={savedSearchMenu}
                     filterAccessory={favoritesMenu}
                     value={{category:selectedCategory,subcategory:selectedSubcategory,city:selectedCity,locality:selectedLocality,
@@ -2242,6 +2256,9 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                             {icon}<span>{label}</span>
                           </button>
                         ))}
+                        {hasCatalogFilters && <button type="button" className="catalog-reset-filters" onClick={resetCatalogFilters}>
+                          <RotateCcw size={16} aria-hidden="true" /><span>Limpiar filtros</span>
+                        </button>}
                       </div>
                       {!mobileApp && <div className="catalog-favorites-desktop">{favoritesMenu}</div>}
                     </div>
@@ -2555,7 +2572,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       }}
     />
   </div>
-  {index === localSponsoredIndex && showLocalSponsored && <Suspense fallback={null}><LocalSponsoredCard /></Suspense>}
+  {index === localSponsoredIndex && showLocalSponsored && <Suspense fallback={null}><ListingSponsoredCampaign key={listingCampaign.id} campaign={listingCampaign} /></Suspense>}
   </Fragment>
 );
 

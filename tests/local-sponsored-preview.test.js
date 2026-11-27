@@ -5,9 +5,10 @@ import { showLocalSponsoredPreview, localSponsoredInsertionIndex } from '../src/
 
 test('preview keeps advertising disclosure and offers a priced external test link', async () => {
   const source = await readFile(new URL('../src/components/LocalSponsoredCard.jsx', import.meta.url), 'utf8');
-  assert.ok(source.includes('>Publicidad</span>'));
-  assert.ok(source.includes('$ 80.000'));
-  assert.match(source, /<a href="https:\/\/www\.google\.com\/" target="_blank" rel="sponsored noopener noreferrer"/);
+  assert.match(source, /<a href="\/publicidad"[^>]*>Publicidad<\/a>/);
+  assert.match(source, /price: 80000/);
+  assert.ok(source.includes("link: 'https://www.google.com/'"));
+  assert.match(source, /<a href=\{safeSponsorUrl\(ad.link\) \|\| undefined\} target="_blank" rel="sponsored noopener noreferrer"/);
   assert.match(source, />\s*Lo quiero\s*<\/a>/);
 });
 

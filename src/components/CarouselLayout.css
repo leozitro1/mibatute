@@ -17,6 +17,11 @@
 .sponsor-carousel-copy { height: 176px; }
 .sponsor-carousel-copy h4 { line-height: 24px; }
 .sponsor-carousel-copy > p:last-child { -webkit-line-clamp: 3; }
+@media (min-width: 1024px) {
+  /* Match the catalog card height with the 252px sidebar and square photo. */
+  .sponsor-carousel-copy { height: 136px; }
+  .sponsor-carousel-copy > p:last-child { -webkit-line-clamp: 2; }
+}
 @media (max-width: 639px) {
   .hero-banner { height: 384px; }
   .hero-banner .hero-banner-content { padding-block: 20px; }
@@ -27,7 +32,7 @@
 @media (display-mode: standalone) and (max-width: 1023px) {
   .mobile-app-catalog .home-catalog-sponsors { width: 100%; padding-top: 12px; }
   .mobile-app-catalog .sponsor-carousel { width: calc(100% + 2 * var(--sponsor-page-gutter,12px)); max-width: none; margin-inline: calc(-1 * var(--sponsor-page-gutter,12px)); border-radius: 0; border-inline: 0; }
-  .mobile-app-catalog .sponsor-carousel-media { aspect-ratio: 21 / 9; }
+  .mobile-app-catalog .sponsor-carousel-media { aspect-ratio: 1; }
   .mobile-app-catalog .sponsor-carousel-heading { height: 40px; padding-block: 10px; }
   .mobile-app-catalog .sponsor-carousel-copy { height: auto; padding: 10px 16px 12px; }
   .mobile-app-catalog .sponsor-carousel-copy h4 { font-size: 16px; line-height: 21px; }

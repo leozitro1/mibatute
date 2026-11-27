@@ -1,6 +1,6 @@
 import StyledSelect from "./StyledSelect.jsx";
 // src/components/Navbar.jsx
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, MapPin, User, Home, ChevronDown, LogOut, Bell, X, Plus, Coins, Settings, LockKeyhole } from "lucide-react";
 import './Navbar.css';
 import useLocations from "../data/useLocations.js";
@@ -13,6 +13,7 @@ import { LocalNoticeBanner, LocalNoticeSettings } from './LocalAppNotices.jsx';
 import AppUpdateBanner from './AppUpdateBanner.jsx';
 import MobileAppSettings from './MobileAppSettings.jsx';
 import useMobileTextSize from './useMobileTextSize.js';
+import { attachAppHeaderScroll } from './appHeaderScroll.js';
 
 const logoMiBatute = "/logo.png";
 
@@ -83,6 +84,7 @@ export default function Navbar({
   onNotificationsOpen,
   isProfile = false,
   profileHeaderRef,
+  appSearchHeaderRef,
   mobileCatalogHome = false,
   appMode = false,
   activeChatId = null,
@@ -210,6 +212,15 @@ export default function Navbar({
   const msgBtnRef = useRef(null);
   const [openNotifs, setOpenNotifs] = useState(false);
   const [settingsOpen,setSettingsOpen] = useState(false);
+  const appHeader = useRef(null), appSearchSlot = useRef(null);
+  const setAppSearchSlot = useCallback(node => {
+    appSearchSlot.current = node;
+    appSearchHeaderRef?.(node);
+  }, [appSearchHeaderRef]);
+  useEffect(() => {
+    if (!appMode || !mobileCatalogHome || openNotifs || settingsOpen || showLogoutConfirm) return;
+    return attachAppHeaderScroll({ win: window, doc: document, header: appHeader.current, slot: appSearchSlot.current });
+  }, [appMode, mobileCatalogHome, openNotifs, settingsOpen, showLogoutConfirm]);
   const mobileText = useMobileTextSize(appMode);
   const localNotices = useLocalAppNotices({uid:user?.id,active:appMode && !isBlocked && !user?.is_blocked && !user?.bloqueado,items:notifications,activeChatId});
   const [markingNotifications,setMarkingNotifications]=useState(false);
@@ -303,7 +314,7 @@ export default function Navbar({
       {user && !['CONNECTING', 'SUBSCRIBED'].includes(realtimeStatus) && <p role="status" className="bg-amber-50 px-4 py-2 text-center text-xs text-amber-800">
         {realtimeStatus === 'RECOVERING' ? 'Actualizando tus avisos…' : 'Reconectando tus notificaciones…'}
       </p>}
-      <nav className={`bg-white border-b border-gray-200 sticky top-0 z-50${isProfile ? ' navbar-profile' : ''}${mobileCatalogHome ? ' navbar-mobile-catalog' : ''}`}>
+      <nav ref={appHeader} data-app-header-held-open={openNotifs || settingsOpen || showLogoutConfirm ? 'true' : undefined} className={`bg-white border-b border-gray-200 sticky top-0 z-50${appMode ? ' navbar-app-mode' : ''}${isProfile ? ' navbar-profile' : ''}${mobileCatalogHome ? ' navbar-mobile-catalog' : ''}`}>
         <AppUpdateBanner active={appMode} />
         <div className="navbar-layout max-w-7xl mx-auto px-3 sm:px-4 py-3 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 sm:gap-4">
           {isProfile && <div ref={profileHeaderRef} className="navbar-profile-identity" />}
@@ -462,17 +473,21 @@ export default function Navbar({
             </button>
 
             <div className="navbar-account-actions">
-            {user && <span className="navbar-mobile-balance" title={balanceLabel} aria-label={balanceLabel}>
+            {(user || appMode) && <button type="button" className="navbar-mobile-balance"
+              onClick={user ? () => onCreditsClick?.(creditBalance) : onLoginClick}
+              disabled={!!user && isBlocked}
+              title={user ? balanceLabel : 'Inicia sesión para ver tus créditos'}
+              aria-label={user ? balanceLabel : 'Inicia sesión para ver tus créditos'}>
               {isBlocked ? <LockKeyhole size={16} aria-hidden="true" /> : <Coins size={16} aria-hidden="true" />}
-              {creditBalance === null ? '...' : creditBalance.toLocaleString('es-CO')}
-            </span>}
-            {user ? (
+              {user && (creditBalance === null ? '...' : creditBalance.toLocaleString('es-CO'))}
+            </button>}
+            {user || appMode ? (
               <div className="relative">
                 <button
                   ref={msgBtnRef}
                   type="button"
-                  onClick={handleMessagesButton}
-                  disabled={isBlocked}
+                  onClick={user ? handleMessagesButton : onLoginClick}
+                  disabled={!!user && isBlocked}
                   className={`relative p-2 rounded-xl transition ${
                     isBlocked ? "bg-gray-200 cursor-not-allowed" : "bg-gray-100 hover:bg-gray-200"
                   }`}
@@ -482,10 +497,10 @@ export default function Navbar({
                   aria-haspopup="dialog"
                 >
                   <Bell size={18} className={isBlocked ? "text-gray-400" : "text-gray-700"} />
-                  {!isBlocked ? <Badge count={dropdownCount} /> : null}
+                  {user && !isBlocked ? <Badge count={dropdownCount} /> : null}
                 </button>
 
-                {openNotifs && !isBlocked && <NotificationsDropdown
+                {user && openNotifs && !isBlocked && <NotificationsDropdown
                   key={user.id}
                   anchorRef={msgBtnRef}
                   onClose={() => setOpenNotifs(false)}
@@ -567,6 +582,7 @@ export default function Navbar({
             </div>
           </div>
         </div>
+        {appMode && mobileCatalogHome && <div ref={setAppSearchSlot} className="navbar-app-search-slot" />}
       </nav>
 
       <nav className="mobile-app-nav" aria-label="Navegación de la app">

@@ -243,6 +243,14 @@
 
 .catalog-proposal-types button:hover { background: var(--catalog-wash); }
 
+.catalog-proposal-types .catalog-reset-filters {
+  border-color: #d7b975;
+  color: #805b16;
+  background: #fff8e8;
+}
+
+.catalog-proposal-types .catalog-reset-filters:hover { background: #faedcb; }
+
 .catalog-proposal-types button[aria-pressed="true"] {
   background: var(--catalog-green);
   border-color: var(--catalog-green);
@@ -509,6 +517,8 @@
     font-size: clamp(9px, 3vw, 12px);
     line-height: 1.1;
   }
+
+  .catalog-proposal-types .catalog-reset-filters { grid-column: 1 / -1; flex-direction: row; gap: 6px; }
 }
 
 .catalog-saved-search-list { margin-top: 10px; }

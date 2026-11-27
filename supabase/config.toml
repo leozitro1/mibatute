@@ -108,6 +108,9 @@ sql_paths = [
   "./local-storage.sql",
   "./migrations/2026-11-05-image-upload-limits.sql",
   "./migrations/2026-11-20-growth-participant-indexes.sql",
+  "./migrations/2026-11-27-advertising-requests.sql",
+  "./migrations/2026-11-27-advertising-campaign-management.sql",
+  "./migrations/2026-11-27-advertising-request-status.sql",
 ]
 
 [db.network_restrictions]

@@ -7,6 +7,7 @@ export const HOME_DESCRIPTION = 'Lo que ya no usas puede ser un gran hallazgo. P
 export const LEGAL_PATHS = [...Object.keys(policies), '/datos-personales'];
 export const PRIVATE_PATHS = ['/gestion/operaciones', '/gestion/direccion', '/auth/callback', '/reset-password'];
 export function metadataFor(pathname) {
+  if (pathname === '/publicidad') return { title: 'Publicidad | MiBatute', description: 'Solicitudes de pauta en MiBatute.', path: pathname, index: false };
   if (pathname === '/') return { title: HOME_TITLE, description: HOME_DESCRIPTION, path: '/', index: true };
   if (LEGAL_PATHS.includes(pathname)) {
     const page = policies[pathname] || { title: 'Solicitudes de datos personales', intro: 'Solicita acceso, corrección o supresión de tus datos personales en MiBatute.' };
