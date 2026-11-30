@@ -124,17 +124,17 @@ export default function SupportInbox({client=supabase,isStaff=false,managedRealt
     }catch(err){report(err);}finally{if(alive.current&&version===threadVersion.current)setThreadLoading(false);}
   };
   const deletePrompt=<div className="support-delete-prompt" role="group" aria-label="Confirmar eliminación de conversación">
-    <p>Se eliminará de tu buzón. El equipo de MiBatute conservará el historial.</p>
+    <p>Se eliminará de tu buzón. El equipo de Mercaremate conservará el historial.</p>
     <div className="support-actions"><button type="button" className="support-button" disabled={sending} onClick={()=>setDeleteTarget(null)}>Cancelar</button><button type="button" className="support-button support-delete" disabled={sending} onClick={()=>remove(deleteTarget)}><Trash2 size={16} />{sending?'Eliminando…':'Confirmar eliminación'}</button></div>
   </div>;
-  return <section className={`support-inbox ${isStaff?'support-inbox--staff':''}`} aria-label={isStaff?'Buzón de soporte':'Conversaciones con MiBatute'}>
-    <div className="support-heading"><div><h2>{heading || (isStaff?'Mensajes de usuarios':'Contacta a MiBatute')}</h2><p>{isStaff?'Admin y superadmin comparten estas conversaciones.':'Una conversación nueva cada 24 horas. Puedes responder en los hilos existentes.'}</p></div>
+  return <section className={`support-inbox ${isStaff?'support-inbox--staff':''}`} aria-label={isStaff?'Buzón de soporte':'Conversaciones con Mercaremate'}>
+    <div className="support-heading"><div><h2>{heading || (isStaff?'Mensajes de usuarios':'Contacta a Mercaremate')}</h2><p>{isStaff?'Admin y superadmin comparten estas conversaciones.':'Una conversación nueva cada 24 horas. Puedes responder en los hilos existentes.'}</p></div>
       <button type="button" className="support-icon-button" onClick={()=>invalidate()} disabled={loading||sending} aria-label="Actualizar conversaciones" title="Actualizar conversaciones"><RefreshCw size={17} /></button>
     </div>
     {isStaff&&!activeId&&<div className="support-status-filter" role="group" aria-label="Estado de los casos">
       {[['all','Todos'],['open','Casos abiertos'],['closed','Casos cerrados']].map(([value,label])=><button key={value} type="button" aria-pressed={status===value} disabled={sending} onClick={()=>{if(status===value)return;setCaseStatus(value);setPageSelection({query,status:value,page:1});setList(newList);setError('');}}>{label}</button>)}
     </div>}
-    {!isStaff&&<><button type="button" className="support-button support-button--primary" disabled={!canStart||sending||loading} onClick={()=>{setComposing(true);setActiveId(null);setError('');}}><Plus size={16} />Enviar mensaje a MiBatute</button>
+    {!isStaff&&<><button type="button" className="support-button support-button--primary" disabled={!canStart||sending||loading} onClick={()=>{setComposing(true);setActiveId(null);setError('');}}><Plus size={16} />Enviar mensaje a Mercaremate</button>
       {!canStart&&<p className="support-hint">Puedes iniciar otra conversación el {date(list.next_thread_at)}. Tus respuestas siguen disponibles.</p>}</>}
     {error&&<p role="alert" className="support-error">{error}</p>}
     {composing?<form className="support-compose" onSubmit={send}>
@@ -154,7 +154,7 @@ export default function SupportInbox({client=supabase,isStaff=false,managedRealt
       {thread?.more&&<button type="button" className="support-button" onClick={older} disabled={threadLoading}>Ver mensajes anteriores</button>}
       <div className="support-messages" role="log" aria-label="Mensajes de la conversación">
         {(thread?.messages||[]).map(message=><article key={message.seq} className={`support-message support-message--${message.author_role==='user'?'user':'staff'}`}>
-          <div><strong>{message.author_name}</strong><time dateTime={message.created_at}>{date(message.created_at)}</time></div><p>{message.body}</p>
+          <div><strong>{message.author_role !== 'user' && message.author_name === 'Equipo MiBatute' ? 'Equipo Mercaremate' : message.author_name}</strong><time dateTime={message.created_at}>{date(message.created_at)}</time></div><p>{message.body}</p>
         </article>)}
       </div>
       {thread?.user_hidden_at&&isStaff&&<p className="support-hint">Eliminada por el usuario. El historial completo se conserva para administración.</p>}
@@ -165,10 +165,10 @@ export default function SupportInbox({client=supabase,isStaff=false,managedRealt
         <div className="support-actions"><span className="support-hint">{reply.length}/500</span><button type="submit" className="support-button support-button--primary" disabled={sending||!reply.trim()||reply.length>500}><Send size={16} />{sending?'Enviando…':'Responder'}</button></div>
       </form>}
     </div>:<>
-      {loading&&!list.rows.length?<p role="status">Cargando conversaciones…</p>:!list.rows.length?<p className="support-empty"><Mail size={22} />{isStaff?'No hay conversaciones con ese filtro.':'Aquí aparecerán tus conversaciones con MiBatute.'}</p>:<div className="support-list">
+      {loading&&!list.rows.length?<p role="status">Cargando conversaciones…</p>:!list.rows.length?<p className="support-empty"><Mail size={22} />{isStaff?'No hay conversaciones con ese filtro.':'Aquí aparecerán tus conversaciones con Mercaremate.'}</p>:<div className="support-list">
         {list.rows.map(row=><div key={row.id} className="support-list-row"><button type="button" className="support-list-item" onClick={()=>select(row)}>
           <div><strong>{isStaff&&row.unread&&<AttentionDot label="Conversación sin leer" />}{row.subject}{row.closed_at&&<span className="support-closed-badge">Cerrado</span>}</strong>{row.unread&&<span className="support-unread">Sin leer</span>}</div>
-          <p>{isStaff?`${row.user_name}${row.user_hidden_at?' · Eliminada por el usuario':''}`:row.last_author==='staff'?'Respuesta de MiBatute':'Mensaje enviado a MiBatute'}</p><time dateTime={row.updated_at}>{date(row.updated_at)}</time>
+          <p>{isStaff?`${row.user_name}${row.user_hidden_at?' · Eliminada por el usuario':''}`:row.last_author==='staff'?'Respuesta de Mercaremate':'Mensaje enviado a Mercaremate'}</p><time dateTime={row.updated_at}>{date(row.updated_at)}</time>
         </button>{!isStaff&&<button type="button" className="support-icon-button support-delete" disabled={sending} aria-label={`Eliminar conversación: ${row.subject}`} title="Eliminar conversación" onClick={()=>setDeleteTarget(row.id)}><Trash2 size={16} /></button>}{deleteTarget===row.id&&deletePrompt}</div>)}
       </div>}
       {list.pages>1&&<nav className="support-pagination" aria-label="Páginas de conversaciones"><button type="button" className="support-icon-button" disabled={loading||list.page<=1} onClick={()=>setPage(list.page-1)} aria-label="Conversaciones anteriores"><ChevronLeft size={17} /></button><span>{list.page} de {list.pages}</span><button type="button" className="support-icon-button" disabled={loading||list.page>=list.pages} onClick={()=>setPage(list.page+1)} aria-label="Conversaciones siguientes"><ChevronRight size={17} /></button></nav>}

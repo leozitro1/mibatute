@@ -210,8 +210,8 @@ export default function ProductCard({
   return (
     <div
       onClick={handleCardClick}
-      className={`product-card ${isFeatured ? 'product-card--featured' : ''} relative flex h-full min-h-[376px] flex-col bg-white rounded-lg overflow-hidden border-2 ${
-        isFeatured ? "border-treasure-gold border-2 shadow-md" : "border-gray-200 shadow-sm"
+      className={`product-card ${isFeatured ? 'product-card--featured' : ''} relative flex h-full min-h-[376px] flex-col bg-white rounded-lg overflow-hidden border ${
+        isFeatured ? "border-treasure-gold" : "border-gray-200"
       } hover:shadow-lg transition ${isDisabled ? "cursor-not-allowed" : "cursor-pointer"}`}
       aria-disabled={isDisabled}
       title={isUserBlocked ? "Cuenta bloqueada" : isLocked ? "No disponible" : ""}
@@ -300,7 +300,7 @@ export default function ProductCard({
         </div>
 
         <div className="product-card-actions flex items-center justify-between gap-2">
-          <span className="text-lg font-black text-forest-green">{formattedPrice}</span>
+          <span className="listing-price">{formattedPrice}</span>
 
           <button
             type="button"

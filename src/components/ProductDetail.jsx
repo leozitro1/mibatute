@@ -908,7 +908,7 @@ export default function ProductDetail({
           )}
 
           <div className="product-detail-description bg-smoke-white p-4 rounded-2xl mb-6">
-            <h3 className="text-xs font-black text-gray-400 uppercase mb-2">Descripción del tesoro</h3>
+            <h3 className="text-xs font-black text-gray-400 uppercase mb-2">Descripción de la publicación</h3>
             <p className="text-gray-600 text-sm leading-relaxed italic">
               {String(descripcion || "").trim()
                 ? `"${String(descripcion).trim()}"`
@@ -1316,7 +1316,7 @@ export default function ProductDetail({
                 </div>
 
                 <p className="text-[10px] text-gray-400 font-bold text-center uppercase tracking-widest">
-                  Gracias por ayudar a mantener Mi Batute seguro.
+                  Gracias por ayudar a mantener Mercaremate seguro.
                 </p>
               </div>
             </div>
@@ -1345,7 +1345,7 @@ export default function ProductDetail({
 
           <div className="px-6 py-5 space-y-3">
             <p className="text-sm text-gray-700 font-medium leading-relaxed">
-              Al reservar este producto te comprometes a seguir la negociación cumpliendo con los términos de mibatute.com.
+              Al reservar este producto te comprometes a seguir la negociación cumpliendo con los términos de Mercaremate.
             </p>
             <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3">
               <span className="text-base mt-0.5">⚠️</span>

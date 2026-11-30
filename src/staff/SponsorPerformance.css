@@ -1,38 +1,38 @@
-.sponsor-performance { color:#24362b; }
-.sponsor-performance-numbers { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; margin:20px 0 28px; padding:24px 0; border-block:1px solid #e1e8df; }
+.sponsor-performance { color:var(--text-main); }
+.sponsor-performance-numbers { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; margin:20px 0 28px; padding:24px 0; border-block:1px solid var(--border-neutral); }
 .sponsor-performance-numbers dt { display:flex; align-items:center; gap:8px; color:#4c6352; font-size:14px; }
-.sponsor-performance-numbers dd { margin:8px 0; font-size:clamp(25px,3vw,36px); font-weight:750; line-height:1.2; color:#2e5a27; overflow-wrap:anywhere; }
-.sponsor-performance-numbers p { margin:0; font-size:12px; color:#68766c; }
+.sponsor-performance-numbers dd { margin:8px 0; font-size:clamp(25px,3vw,36px); font-weight:750; line-height:1.2; color:var(--brand-green); overflow-wrap:anywhere; }
+.sponsor-performance-numbers p { margin:0; font-size:12px; color:var(--text-muted); }
 .sponsor-performance-chart-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
 .sponsor-performance-chart-heading h3 { margin:0; font-size:17px; font-weight:650; }
 .sponsor-performance-switch { display:flex; gap:4px; padding:3px; background:#f0f4ef; border-radius:9px; }
 .sponsor-performance-switch button { padding:7px 12px; border-radius:6px; font-size:12px; color:#4c6352; }
-.sponsor-performance-switch button[aria-pressed=true] { color:#fff; background:#2e5a27; }
+.sponsor-performance-switch button[aria-pressed=true] { color:var(--card-background); background:var(--brand-green); }
 .sponsor-performance-chart { margin:16px 0; }
-.sponsor-performance-chart figcaption { font-size:12px; color:#68766c; margin-bottom:14px; }
+.sponsor-performance-chart figcaption { font-size:12px; color:var(--text-muted); margin-bottom:14px; }
 .sponsor-performance-scroll { overflow-x:auto; }
 .sponsor-performance-bars { height:150px; display:flex; gap:4px; align-items:end; border-bottom:1px solid #dbe4d8; background:repeating-linear-gradient(to top,transparent 0,transparent 49px,#edf1eb 49px,#edf1eb 50px); }
 .sponsor-performance-bars>div { display:flex; align-items:end; flex:1; height:100%; min-width:7px; }
 .sponsor-performance-bars span { width:100%; background:#618453; border-radius:3px 3px 0 0; }
 .sponsor-performance-bars.is-clicks span { background:#ae761b; }
-.sponsor-performance-range { display:flex; justify-content:space-between; margin-top:8px; font-size:12px; color:#68766c; }
+.sponsor-performance-range { display:flex; justify-content:space-between; margin-top:8px; font-size:12px; color:var(--text-muted); }
 .sponsor-performance-empty { margin:14px 0; padding:14px 16px; background:#f3f6f1; border-left:3px solid #83a273; font-size:13px; line-height:1.6; }
-.sponsor-performance-help { border-top:1px solid #e1e8df; padding:14px 0; font-size:13px; }
-.sponsor-performance-help summary { cursor:pointer; color:#2e5a27; font-weight:600; }
-.sponsor-performance-help p { max-width:75ch; color:#68766c; line-height:1.65; margin-top:12px; }
+.sponsor-performance-help { border-top:1px solid var(--border-neutral); padding:14px 0; font-size:13px; }
+.sponsor-performance-help summary { cursor:pointer; color:var(--brand-green); font-weight:600; }
+.sponsor-performance-help p { max-width:75ch; color:var(--text-muted); line-height:1.65; margin-top:12px; }
 .staff-modal.sponsor-performance-dialog { width:min(850px,calc(100vw - 28px)); max-width:850px; max-height:90dvh; overflow-y:auto; }
 .sponsor-performance-identity { display:flex; gap:14px; align-items:center; margin:18px 0; }
 .sponsor-performance-identity img { height:64px; width:64px; object-fit:cover; border-radius:8px; }
 .sponsor-performance-identity strong { font-size:17px; }
 .sponsor-performance-identity>div { min-width:0; overflow-wrap:anywhere; }
-.sponsor-performance-identity p { margin:4px 0; font-size:13px; color:#68766c; }
+.sponsor-performance-identity p { margin:4px 0; font-size:13px; color:var(--text-muted); }
 .sponsor-performance-report-tools { display:flex; align-items:end; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .sponsor-performance-report-tools label { display:grid; gap:6px; font-size:12px; }
 .sponsor-campaign-intro { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin:16px 0; }
 .sponsor-campaign-intro h2 { font-size:21px; font-weight:700; margin:0 0 5px; }
-.sponsor-campaign-intro p { color:#68766c; font-size:13px; margin:0; max-width:70ch; }
-.staff-console [role=tablist][aria-label=Publicidad] .staff-button[aria-selected=true] { background:#eaf2e6; border-color:#6d9160; color:#2e5a27; }
-.sponsor-campaign-state { display:inline-flex; padding:5px 9px; border-radius:6px; background:#eef4eb; color:#2e5a27; font-size:12px; font-weight:600; }
+.sponsor-campaign-intro p { color:var(--text-muted); font-size:13px; margin:0; max-width:70ch; }
+.staff-console [role=tablist][aria-label=Publicidad] .staff-button[aria-selected=true] { background:#eaf2e6; border-color:#6d9160; color:var(--brand-green); }
+.sponsor-campaign-state { display:inline-flex; padding:5px 9px; border-radius:6px; background:#eef4eb; color:var(--brand-green); font-size:12px; font-weight:600; }
 .sponsor-campaign-state.is-paused { background:#f1f2f2; color:#65716a; }
 .sponsor-campaign-state.is-unpaid,.sponsor-campaign-state.is-scheduled { background:#fbf2de; color:#855b13; }
 .sponsor-campaign-state.is-expired { background:#f4ebea; color:#8b514c; }
@@ -41,5 +41,5 @@
 .staff-console .staff-sponsor-table th:last-child { width:248px; }
 .staff-sponsor-table .staff-report-actions>.staff-button { white-space:nowrap; overflow-wrap:normal; flex-shrink:0; }
 .staff-sponsor-table .staff-report-actions>.staff-button svg { flex-shrink:0; }
-.sponsor-performance button:focus-visible { outline:2px solid #2e5a27; outline-offset:3px; }
+.sponsor-performance button:focus-visible { outline:2px solid var(--brand-green); outline-offset:3px; }
 @media(max-width:600px) { .sponsor-performance-numbers { gap:12px; grid-template-columns:1fr; padding:8px 0; }.sponsor-performance-numbers>div { display:grid; grid-template-columns:1fr auto; align-items:center; padding:12px 0; }.sponsor-performance-numbers dd { grid-column:2; grid-row:1 / 3; margin:0; }.sponsor-performance-numbers p { margin-top:5px; }.sponsor-performance-bars { height:120px; }.sponsor-performance-dialog { padding:18px; } }

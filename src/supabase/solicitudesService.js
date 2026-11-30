@@ -129,7 +129,7 @@ function _buildViolationMessage(v) {
   if (!v?.hasViolation) return null;
 
   if (v.hasContact) {
-    return "🚫 Por seguridad, no permitimos compartir teléfonos, WhatsApp, correos ni links. Usa el chat de Mi Batute.";
+    return "🚫 Por seguridad, no permitimos compartir teléfonos, WhatsApp, correos ni links. Usa el chat de Mercaremate.";
   }
   if (v.hasAbuse) {
     return "🚫 Tu mensaje contiene lenguaje ofensivo. Por favor ajústalo para poder enviarlo.";

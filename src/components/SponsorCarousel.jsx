@@ -23,6 +23,6 @@ export default function SponsorCarousel({sponsorFilters}) {
     onMouseEnter={()=>setHovered(true)} onMouseLeave={()=>setHovered(false)} onFocusCapture={()=>setFocused(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget))setFocused(false);}}>
     <SponsorCarouselHeading />
     {sponsor?.enlace ? <a href={sponsor.enlace} target="_blank" rel="sponsored noopener noreferrer" onClick={click} onAuxClick={event=>{if(event.button===1)click();}} aria-label={`Visitar patrocinador: ${sponsor.texto}`} className="block focus-visible:outline-2 focus-visible:outline-forest-green">{creative}</a>
-      : <ContactButton subject="Publicidad en MiBatute" onClick={click} aria-label="Contactar a MiBatute para publicidad" className="block w-full text-left focus-visible:outline-2 focus-visible:outline-forest-green">{creative}</ContactButton>}
+      : <ContactButton subject="Publicidad en Mercaremate" onClick={click} aria-label="Contactar a Mercaremate para publicidad" className="block w-full text-left focus-visible:outline-2 focus-visible:outline-forest-green">{creative}</ContactButton>}
   </section>;
 }

@@ -9,7 +9,7 @@ const id=n=>`10000000-0000-4000-8000-${String(n).padStart(12,'0')}`,at='2026-10-
 test('Realtime notices contain only generic metadata and honor the general-message cutoff',()=>{
   const event={id:id(1),created_at:at,audience_cutoff:at,title:'Private subject',body:'Private body'};
   const notice=staffInboxNotice(event,'2026-10-15T12:00:00Z',true);
-  assert.equal(notice.receipt_kind,'staff');assert.equal(notice.title,'Mensaje de MiBatute');
+  assert.equal(notice.receipt_kind,'staff');assert.equal(notice.title,'Mensaje de Mercaremate');
   assert.ok(!JSON.stringify(notice).includes('Private'));
   assert.equal(staffInboxNotice(event,'2026-10-16T12:00:01Z',true),null);
   assert.equal(staffInboxNotice(event,undefined,true),null);
@@ -88,7 +88,7 @@ test('private signals, publication authorization and metadata catch-up stay boun
 test('support replies reuse the private user inbox topic without exposing message content',()=>{
   const notice=staffInboxNotice({id:id(7),kind:'support',created_at:at,body:'Private reply'},at);
   assert.equal(notice.receipt_kind,'support');assert.equal(notice.id,`inbox-support-${id(7)}`);
-  assert.equal(notice.title,'Respuesta de MiBatute');assert.ok(!JSON.stringify(notice).includes('Private reply'));
+  assert.equal(notice.title,'Respuesta de Mercaremate');assert.ok(!JSON.stringify(notice).includes('Private reply'));
 });
 
 test('support removal uses the existing private channel and ignores malformed identifiers',async()=>{

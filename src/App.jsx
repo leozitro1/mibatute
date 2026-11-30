@@ -14,7 +14,7 @@ export default function App() {
   if(LEGAL_LINKS.some(([path])=>path===pathname))return <Suspense fallback={<p role="status">Cargando documento...</p>}><LegalPage key={pathname} path={pathname}/></Suspense>;
   if(pathname==='/admin'||pathname.startsWith('/master')) {
     return <main className="min-h-screen flex flex-col items-center justify-center gap-4 px-6">
-      <h1 className="text-xl font-bold">Página no disponible</h1><Link className="text-forest-green" to="/">Volver a MiBatute</Link>
+      <h1 className="text-xl font-bold">Página no disponible</h1><Link className="text-forest-green" to="/">Volver a Mercaremate</Link>
     </main>;
   }
   const privatePath=pathname===STAFF_PATHS.admin||pathname===STAFF_PATHS.master;

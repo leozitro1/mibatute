@@ -2562,7 +2562,7 @@ export default function UserProfile({
                   <LockKeyhole size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
                   <p id="profile-privacy-note" className="text-xs leading-5">
                     Tu teléfono, correo y dirección no se muestran en tu perfil público. {SELLER_REGISTRATION_PREVIEW&&'Los datos de vendedor pueden facilitarse ante un reclamo de quien compró o una solicitud de la autoridad competente. '}
-                    {' '}El contacto entre compradores y vendedores se realiza únicamente por el chat de MiBatute, incluso después de confirmar una venta o donación.
+                    {' '}El contacto entre compradores y vendedores se realiza únicamente por el chat de Mercaremate, incluso después de confirmar una venta o donación.
                   </p>
                 </div>
 
@@ -2648,7 +2648,7 @@ export default function UserProfile({
                 </button>
                 <div id={creditDetailsId} className={`profile-credits-details${creditDetailsOpen ? ' is-open' : ''}`}>
                   <p className="text-[11px] text-gray-400 mt-0.5">{isUserBlocked ? 'El saldo se conserva, pero no puede utilizarse mientras la cuenta esté bloqueada.' : 'Usa créditos para publicar ventas adicionales, destacar o enviar solicitudes adicionales. Los destacados no son reembolsables.'}</p>
-                  {!isUserBlocked && <p className="mt-2 text-xs text-forest-green">Desde $2.500 COP, menos que muchos cafés. Recargar es opcional y nos ayuda a mantener MiBatute funcionando.</p>}
+                  {!isUserBlocked && <p className="mt-2 text-xs text-forest-green">Desde $2.500 COP, menos que muchos cafés. Recargar es opcional y nos ayuda a mantener Mercaremate funcionando.</p>}
                   {donacionLimit?.heldCredits > 0 && <p className="mt-1 text-xs text-gray-600">{donacionLimit.heldCredits} crédito{donacionLimit.heldCredits === 1 ? '' : 's'} retenido{donacionLimit.heldCredits === 1 ? '' : 's'} en solicitudes pendientes. El saldo muestra los disponibles.</p>}
                   {purchaseLimit?.heldCredits > 0 && <p className="mt-1 text-xs text-gray-600">{purchaseLimit.heldCredits} crédito{purchaseLimit.heldCredits === 1 ? '' : 's'} retenido{purchaseLimit.heldCredits === 1 ? '' : 's'} en compras adicionales.</p>}
                 </div>
@@ -2757,7 +2757,7 @@ export default function UserProfile({
                   <div role={mobileInbox ? undefined : 'tabpanel'} id={mobileInbox ? undefined : `${inboxTabId}-system-panel`}
                     aria-labelledby={mobileInbox ? undefined : `${inboxTabId}-system-tab`} hidden={!systemInboxActive} className="profile-inbox-panel">
                   {/* ── Mensajes del sistema ──────────────────────────── */}
-                  <div className="mb-3 flex items-center justify-between gap-3"><h3 className="text-xs font-bold text-gray-500">{mobileInbox ? 'Avisos del sistema' : 'Mensajes de MiBatute'}</h3><button type="button" aria-label="Actualizar buzón" title="Actualizar buzón" disabled={sysMsgsLoading} onClick={loadSysMsgs} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-600 disabled:opacity-40"><RefreshCw size={16} className={sysMsgsLoading?'animate-spin':''} /></button></div>
+                  <div className="mb-3 flex items-center justify-between gap-3"><h3 className="text-xs font-bold text-gray-500">{mobileInbox ? 'Avisos del sistema' : 'Mensajes de Mercaremate'}</h3><button type="button" aria-label="Actualizar buzón" title="Actualizar buzón" disabled={sysMsgsLoading} onClick={loadSysMsgs} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-600 disabled:opacity-40"><RefreshCw size={16} className={sysMsgsLoading?'animate-spin':''} /></button></div>
                   {sysMsgsLoading ? (
                     <div className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-white border border-gray-100 shadow-sm mb-3">
                       <Loader2 size={14} className="animate-spin text-gray-400" />
@@ -2878,7 +2878,7 @@ export default function UserProfile({
                   {filteredPublications.length === 0 ? (
                     <div className="text-center py-12">
                       <p className="text-gray-400 font-bold">
-                        {publications.length ? "No hay publicaciones con esos filtros." : "Aún no has publicado nada. ¡Publica tu primer tesoro!"}
+                        {publications.length ? "No hay publicaciones con esos filtros." : "Aún no has publicado nada. Publica tu primer artículo."}
                       </p>
                     </div>
                   ) : (

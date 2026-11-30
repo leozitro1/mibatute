@@ -42,7 +42,7 @@ export default function AccountVerification({userId,disabled=false,refreshKey}) 
     <label htmlFor="verification-issued">Fecha de expedición</label>
     <input id="verification-issued" name="issued" type="date" min="1900-01-01" max={new Date().toLocaleDateString('en-CA',{timeZone:'America/Bogota'})} required disabled={busy} defaultValue={request.issue_date||''}/>
     <p>Estos datos serán privados y solo los consultará el equipo autorizado. No envíes fotos de tu documento por el chat. Esta revisión no se conecta con la Registraduría.</p>
-    <label className="verification-consent"><input name="consent" type="checkbox" required disabled={busy}/>Autorizo a MiBatute a usar mi nombre completo, cédula y fecha de expedición para revisar manualmente esta solicitud y conservar su resultado. Puedo consultar mis derechos en la <a href="/privacidad" target="_blank" rel="noreferrer">política de privacidad en revisión</a>.</label>
+    <label className="verification-consent"><input name="consent" type="checkbox" required disabled={busy}/>Autorizo a Mercaremate a usar mi nombre completo, cédula y fecha de expedición para revisar manualmente esta solicitud y conservar su resultado. Puedo consultar mis derechos en la <a href="/privacidad" target="_blank" rel="noreferrer">política de privacidad en revisión</a>.</label>
     <button className="verification-button" type="submit" disabled={busy||disabled}>{busy?'Enviando…':'Enviar a revisión'}</button>
    </form>}
   </>}

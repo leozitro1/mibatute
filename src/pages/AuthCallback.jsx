@@ -21,7 +21,7 @@ export default function AuthCallback() {
           }, 900);
         } else {
           // Puede estar confirmada pero aún sin sesión (según flujo)
-          setStatus("Cuenta confirmada. Ahora inicia sesión en MiBatute.");
+          setStatus("Cuenta confirmada. Ahora inicia sesión en Mercaremate.");
         }
       } catch (e) {
         console.error("AuthCallback error:", e);
@@ -38,7 +38,7 @@ export default function AuthCallback() {
   return (
     <div className="min-h-screen flex items-center justify-center p-6 bg-gray-50">
       <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 text-center">
-        <h1 className="text-2xl font-black text-gray-800">MiBatute</h1>
+        <h1 className="text-2xl font-black text-gray-800">Mercaremate</h1>
         <p className="mt-4 text-gray-600">{status}</p>
 
         <button

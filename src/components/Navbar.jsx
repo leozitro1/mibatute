@@ -1,6 +1,6 @@
 import StyledSelect from "./StyledSelect.jsx";
 // src/components/Navbar.jsx
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Search, MapPin, User, Home, ChevronDown, LogOut, Bell, X, Plus, Coins, Settings, LockKeyhole } from "lucide-react";
 import './Navbar.css';
 import useLocations from "../data/useLocations.js";
@@ -15,7 +15,29 @@ import MobileAppSettings from './MobileAppSettings.jsx';
 import useMobileTextSize from './useMobileTextSize.js';
 import { attachAppHeaderScroll } from './appHeaderScroll.js';
 
-const logoMiBatute = "/logo.png";
+const BRAND_SLOGANS = [
+  'Compra libre. Vende sin comisiones.',
+  'Publica, vende y quédate con el 100%.',
+  'Tu producto, tu precio, tu ganancia.',
+  'Vender no debería costarte una comisión.',
+  'Un mercado libre de comisiones.',
+  'Tú vendes. Tú ganas.',
+  'Paga por publicar, no por vender.',
+];
+
+function selectBrandSlogan() {
+  const key = 'mercaremate-navbar-slogan';
+  try {
+    const storedIndex = Number(sessionStorage.getItem(key));
+    const index = Number.isInteger(storedIndex) && storedIndex >= 0 && storedIndex < BRAND_SLOGANS.length ? storedIndex : 0;
+    sessionStorage.setItem(key, String((index + 1) % BRAND_SLOGANS.length));
+    return BRAND_SLOGANS[index];
+  } catch {
+    return BRAND_SLOGANS[0];
+  }
+}
+
+const brandSlogan = selectBrandSlogan();
 
 function Badge({ count = 0 }) {
   const n = Number(count || 0);
@@ -90,6 +112,7 @@ export default function Navbar({
   activeChatId = null,
   realtimeStatus = "CONNECTING",
 }) {
+  const sloganId = useId();
   const { ACTIVE_COLOMBIA_DATA } = useLocations();
   useEffect(() => {
     if (ACTIVE_COLOMBIA_DATA.length && !ACTIVE_COLOMBIA_DATA.some(item => item.city === currentCity)) {
@@ -320,29 +343,22 @@ export default function Navbar({
           {isProfile && <div ref={profileHeaderRef} className="navbar-profile-identity" />}
           <button
             type="button"
-            className="navbar-brand flex shrink-0 items-center gap-2 sm:gap-3 cursor-pointer"
+            className="navbar-brand flex max-w-full shrink-0 items-center gap-2.5 text-left cursor-pointer"
             onClick={handleLogoClick}
-            aria-label="MiBatute BETA, ir al inicio"
+            aria-label="Mercaremate BETA, ir al inicio"
+            aria-describedby={sloganId}
             title="Ir al inicio"
           >
-            <img
-              src={logoMiBatute}
-              alt="MiBatute"
-              className="hidden md:block h-10 w-10 rounded-xl object-contain"
-              onError={(e) => {
-                e.currentTarget.style.display = "none";
-              }}
-            />
-
-            <div className="flex flex-col leading-none">
-              <span className="flex items-center gap-2">
-                <span className="text-[20px] sm:text-[22px] md:text-[28px] font-extrabold text-gray-900">
-                  Mi<span className="text-forest-green">Batute</span>
+            <img src="/mercaremate.svg" alt="" width="36" height="36" className="navbar-brand-icon shrink-0" />
+            <div className="min-w-0">
+              <span className="flex flex-wrap items-center gap-1 sm:gap-2">
+                <span className="navbar-wordmark font-bold tracking-tight">
+                  Mercaremate
                 </span>
-                <span className="rounded border border-[#dce5d5] bg-[#f0f4eb] px-1.5 py-1 text-[9px] font-semibold leading-none tracking-wider text-[#526747]" title="Versión en desarrollo">BETA</span>
+                <span className="navbar-beta" title="Versión en desarrollo">BETA</span>
               </span>
-              <span className="text-[12px] md:text-[13px] font-semibold text-gray-500 mt-1">
-                mi basura, tu tesoro
+              <span id={sloganId} className="navbar-slogan">
+                {brandSlogan}
               </span>
 
               {user && isBlocked ? (
@@ -368,7 +384,7 @@ export default function Navbar({
                     setSearchValue(v);
                     onSearch?.(v);
                   }}
-                  placeholder="Busca artículos, materiales, repuestos..."
+                  placeholder="¿Qué estás buscando?"
                   className="navbar-search-input w-full min-w-0 bg-transparent py-3 pl-10 pr-11 outline-none text-sm"
                   aria-label="Buscar"
                 />
@@ -532,10 +548,10 @@ export default function Navbar({
                   <span className="text-xs font-bold text-gray-700 hidden sm:block max-w-[140px] truncate">
                     {displayName}
                   </span>
-                  <span className="inline-flex items-center gap-1 pr-1 text-xs font-bold tabular-nums text-gray-700"
+                  <span className="credit-balance inline-flex items-center gap-1 px-1.5 text-xs font-semibold tabular-nums"
                     title={balanceLabel}
                     aria-label={balanceLabel}>
-                    {isBlocked ? <LockKeyhole size={16} className="shrink-0 text-gray-400" aria-hidden="true" /> : <Coins size={16} className="shrink-0 text-amber-600" aria-hidden="true" />}
+                    {isBlocked ? <LockKeyhole size={16} className="shrink-0 text-gray-400" aria-hidden="true" /> : <Coins size={16} className="shrink-0" aria-hidden="true" />}
                     {creditBalance === null ? '...' : creditBalance.toLocaleString('es-CO')}
                   </span>
                 </button>

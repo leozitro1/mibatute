@@ -17,7 +17,7 @@ test('sharing creates an article link without private parameters or admin paths'
 test('native sharing passes only the public title and URL; cancelling does not copy', async () => {
   let copied = 0;
   const browser = {
-    share: async data => assert.deepEqual(data, { title: 'Mesa · MiBatute', url }),
+    share: async data => assert.deepEqual(data, { title: 'Mesa · Mercaremate', url }),
     clipboard: { writeText: async () => copied++ },
   };
   assert.equal((await shareArticle({ id, title: 'Mesa', href, navigator: browser })).status, 'shared');

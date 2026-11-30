@@ -1,4 +1,4 @@
-.sale-safety-dialog {position:fixed;inset:0;margin:auto;height:fit-content;width:min(540px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:0;border:1px solid #dce6d7;border-radius:16px;background:#fff;color:#374151;box-shadow:0 24px 70px #15231930;}
+.sale-safety-dialog {position:fixed;inset:0;margin:auto;height:fit-content;width:min(540px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:0;border:1px solid #dce6d7;border-radius:16px;background:var(--card-background);color:#374151;box-shadow:0 24px 70px #15231930;}
 .sale-safety-dialog::backdrop {background:#14231875;}
 .sale-safety-dialog-surface {display:flex;flex-direction:column;max-height:calc(100dvh - 34px);}
 .sale-safety-dialog-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:18px 20px;border-bottom:1px solid #edf0ea;}

@@ -229,7 +229,7 @@ export default function AuthModal({ isOpen, onClose, onLogin }) {
             console.log("sync inmediato (register) warn:", e2);
           }
 
-          alert("¡Bienvenido a MiBatute! Registro exitoso.");
+          alert("¡Bienvenido a Mercaremate! Registro exitoso.");
           onLogin?.();
           handleClose();
           return;
@@ -396,8 +396,7 @@ export default function AuthModal({ isOpen, onClose, onLogin }) {
     <div className="marketplace-overlay auth-overlay fixed inset-0 bg-black/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
       <div role="dialog" aria-modal="true" aria-label={mode === "forgot" ? "Recuperar contraseña" : isRegister ? "Crear cuenta" : "Ingresar"} className="marketplace-surface marketplace-modal auth-dialog bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
         <div className="p-6">
-          <div className="relative mb-6 flex flex-col items-center gap-3 text-center">
-            <img src="/logo.png" alt="MiBatute" width="88" height="88" className="h-22 w-22 object-contain" />
+          <div className="relative mb-6 text-center">
             <h2 className="px-8 text-2xl font-bold text-gray-800">
               {mode === "forgot" ? "Recuperar contraseña" : isRegister ? "Crea tu cuenta" : "¡Hola de nuevo!"}
             </h2>
@@ -652,7 +651,7 @@ export default function AuthModal({ isOpen, onClose, onLogin }) {
               </form>
 
               <p className="text-center text-sm text-gray-500 mt-6">
-                {isRegister ? "¿Ya tienes cuenta?" : "¿Eres nuevo en MiBatute?"}
+                {isRegister ? "¿Ya tienes cuenta?" : "¿Eres nuevo en Mercaremate?"}
                 <button
                   onClick={handleToggleMode}
                   className="ml-1 text-forest-green font-bold hover:underline"

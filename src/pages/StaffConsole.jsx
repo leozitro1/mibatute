@@ -196,7 +196,7 @@ export default function StaffConsole({ requireMaster=false }) {
     try {
       const {data:factors}=await staffClient.auth.mfa.listFactors();
       for(const item of factors?.totp||[])if(item.status==='unverified')await staffClient.auth.mfa.unenroll({factorId:item.id});
-      const {data:result,error:enrollError}=await staffClient.auth.mfa.enroll({factorType:'totp',friendlyName:'MiBatute equipo',issuer:'MiBatute'});
+      const {data:result,error:enrollError}=await staffClient.auth.mfa.enroll({factorType:'totp',friendlyName:'Mercaremate equipo',issuer:'Mercaremate'});
       if(enrollError)throw enrollError;setFactor(result.id);setEnrollment(result.totp);setStage('verify');
     } catch(err) {setError(err.message||'No se pudo configurar el segundo factor.');}
     finally {gateInFlight.current=false;setBusy(false);}
@@ -303,7 +303,7 @@ export default function StaffConsole({ requireMaster=false }) {
   if(stage==='loading')return <div className="staff-console staff-auth"><Loader2 className="animate-spin" aria-label="Cargando" /></div>;
   if(stage!=='app')return <main className="staff-console staff-auth">
     <section className="staff-auth-form">
-      <div className="staff-brand">MiBatute</div><div className="staff-role">Acceso del equipo</div>
+      <div className="staff-brand"><img src="/mercaremate.svg" alt="" width="30" height="30" />Mercaremate</div><div className="staff-role">Acceso del equipo</div>
       <ShieldCheck size={28} className="mt-6 text-forest-green" aria-hidden="true" />
       <h1>{stage==='login'?'Iniciar sesión':stage==='forgot'?'Recuperar contraseña':stage==='confirm'?'Confirmar identidad':stage==='reset'?'Nueva contraseña':stage==='enroll'?'Configurar segundo factor':'Verificar acceso'}</h1>
       {error&&<p role="alert" className="staff-error">{error}</p>}
@@ -328,7 +328,7 @@ export default function StaffConsole({ requireMaster=false }) {
         <label htmlFor="staff-code">Código del autenticador</label><input id="staff-code" className="staff-auth-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={event=>setCode(event.target.value.replace(/\D/g,''))} required disabled={busy} />
         <button type="submit" className="staff-button staff-button-primary" disabled={busy||code.length!==6}>{busy?<Loader2 size={17} className="animate-spin" />:<Check size={17} />} Verificar</button>
       </form>}
-      <div className="mt-6 flex justify-between items-center gap-3 text-sm text-gray-500"><Link to="/">Volver a MiBatute</Link>{stage!=='login'&&<button type="button" onClick={()=>{setNotice('');leave();}} disabled={busy}>{stage==='forgot'?'Volver al ingreso':'Salir'}</button>}</div>
+      <div className="mt-6 flex justify-between items-center gap-3 text-sm text-gray-500"><Link to="/">Volver a Mercaremate</Link>{stage!=='login'&&<button type="button" onClick={()=>{setNotice('');leave();}} disabled={busy}>{stage==='forgot'?'Volver al ingreso':'Salir'}</button>}</div>
       {['login','confirm','forgot'].includes(stage)&&<AuthCaptcha key={stage} ref={captchaRef} />}
     </section>
   </main>;
@@ -337,10 +337,10 @@ export default function StaffConsole({ requireMaster=false }) {
   return <div className="staff-console staff-shell">
     {menu&&<button className="fixed inset-0 z-50 bg-black/40 md:hidden" type="button" aria-label="Cerrar menú" onClick={()=>setMenu(false)} />}
     <aside className="staff-sidebar" data-open={menu} aria-label="Navegación del equipo">
-      <div className="flex items-center justify-between"><div className="staff-brand">MiBatute</div><button className="site-icon-close inline-flex items-center justify-center md:hidden" type="button" aria-label="Cerrar menú" onClick={()=>setMenu(false)}><X size={20} /></button></div>
+      <div className="flex items-center justify-between"><div className="staff-brand"><img src="/mercaremate.svg" alt="" width="30" height="30" />Mercaremate</div><button className="site-icon-close inline-flex items-center justify-center md:hidden" type="button" aria-label="Cerrar menú" onClick={()=>setMenu(false)}><X size={20} /></button></div>
       <div className="staff-role">{account.role==='master'?'Super Admin':'Admin'}</div>
       <nav className="staff-nav">{nav.map(item=>{const Icon=icons[item.icon];return <button key={item.id} type="button" aria-current={section===item.id?'page':undefined} onClick={()=>navigate(item.id)}><Icon size={18} aria-hidden="true" /><span className="staff-nav-label">{item.label}</span><AttentionBadge count={item.id==='team'?0:counts?.[item.id]} /></button>;})}</nav>
-      <div className="staff-sidebar-bottom"><button type="button" onClick={openPasswordChange} disabled={busy}><LockKeyhole size={17} />Cambiar contraseña</button><Link to="/"><ArrowLeft size={17} />Ver MiBatute</Link><button type="button" onClick={()=>leave()}><LogOut size={17} />Cerrar sesión</button></div>
+      <div className="staff-sidebar-bottom"><button type="button" onClick={openPasswordChange} disabled={busy}><LockKeyhole size={17} />Cambiar contraseña</button><Link to="/"><ArrowLeft size={17} />Ver Mercaremate</Link><button type="button" onClick={()=>leave()}><LogOut size={17} />Cerrar sesión</button></div>
     </aside>
     <div className="staff-main">
       <header className="staff-header"><div className="flex items-center gap-3"><button type="button" className="staff-icon-button staff-menu-toggle" aria-label="Abrir menú" onClick={()=>setMenu(true)}><Menu size={20} /></button><strong>Espacio de gestión</strong></div><div className="staff-header-actions"><StaffAttention counts={counts} status={attention.status} onNavigate={navigate} onRefresh={attention.refresh} /><small className="flex items-center gap-2"><ShieldCheck size={15} /> MFA verificado</small></div></header>
@@ -357,7 +357,7 @@ export default function StaffConsole({ requireMaster=false }) {
           <div><label htmlFor="staff-filter-category">Categoría</label><select id="staff-filter-category" value={articleFilters.category} onChange={event=>filterArticles('category',event.target.value)}><option value="">Todas las categorías</option>{ARTICLE_CATEGORIES.map(item=><option key={item}>{item}</option>)}</select></div>
           <div><label htmlFor="staff-filter-status">Estado</label><select id="staff-filter-status" value={articleFilters.status} onChange={event=>filterArticles('status',event.target.value)}><option value="">Todos los estados</option>{['disponible','en_revision','pausado','reservado','entregado'].map(item=><option key={item} value={item}>{labels[item]}</option>)}</select></div>
           <div><label htmlFor="staff-filter-chat">Chat de negociación</label><select id="staff-filter-chat" value={articleFilters.chat} onChange={event=>filterArticles('chat',event.target.value)}><option value="">Todas las publicaciones</option><option value="active">Con chat abierto o pendiente</option><option value="any">Con historial de chat</option><option value="none">Sin chat</option></select></div>
-          <div><label htmlFor="staff-filter-featured">Destacados</label><select id="staff-filter-featured" value={articleFilters.featured} onChange={event=>filterArticles('featured',event.target.value)}><option value="">Todas las publicaciones</option><option value="yes">Solo destacadas</option><option value="no">Sin destacar</option></select></div>
+          <div><label htmlFor="staff-filter-featured">Publicaciones destacadas</label><select id="staff-filter-featured" value={articleFilters.featured} onChange={event=>filterArticles('featured',event.target.value)}><option value="">Todas las publicaciones</option><option value="yes">Solo destacadas</option><option value="no">Sin destacar</option></select></div>
           <button type="button" className="staff-button" onClick={()=>{setArticleFilters(EMPTY_ARTICLE_FILTERS);setOwnerName('');setPage(1);setSearch('');setQuery('');setData(null);}}>Limpiar filtros</button>
         </div>}
         {section==='articles'&&articleFilters.owner_id&&<div className="staff-owner-filter"><span>Publicaciones de <strong>{ownerName||'Usuario'}</strong></span><button type="button" className="staff-button" onClick={()=>{filterArticles('owner_id','');setOwnerName('');}}>Ver todas</button></div>}

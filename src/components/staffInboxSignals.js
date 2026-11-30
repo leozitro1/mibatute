@@ -8,7 +8,7 @@ export function staffInboxNotice(payload,accountCreatedAt,general=false) {
     ||Date.parse(accountCreatedAt)>Date.parse(payload.audience_cutoff)))return null;
   const kind=payload.kind==='support'?'support':'staff';
   return {id:`inbox-${kind}-${payload.id}`,type:'system_notice',receipt_id:payload.id,receipt_kind:kind,
-    created_at:payload.created_at,title:kind==='support'?'Respuesta de MiBatute':'Mensaje de MiBatute',subtitle:'Tienes un mensaje en tu buzón.',read:false,unreadCount:1};
+    created_at:payload.created_at,title:kind==='support'?'Respuesta de Mercaremate':'Mensaje de Mercaremate',subtitle:'Tienes un mensaje en tu buzón.',read:false,unreadCount:1};
 }
 
 export function subscribeStaffInbox(client,user,onNotice,onAccountChange,{onMarketSignal,onReconnect,onStatus,onSupportRemoved}={}) {

@@ -123,13 +123,13 @@ export default function AdvertisingPage() {
   const ownDetails = details?.key === detailKey ? details.request : null;
   const summaryError = !isAdvertisingRequestId(requestedId) ? 'El enlace de la solicitud no es válido.' : detailError?.key === detailKey ? detailError.message : '';
   return <div className="advertising-page">
-    <header className="advertising-header"><Link to="/" className="advertising-logo"><img src="/logo.png" alt="" width="32" height="32" />MiBatute</Link><Link to="/" className="advertising-back"><ArrowLeft size={16} />Volver al catálogo</Link></header>
+    <header className="advertising-header"><Link to="/" className="advertising-logo"><img src="/mercaremate.svg" alt="" width="30" height="30" />Mercaremate</Link><Link to="/" className="advertising-back"><ArrowLeft size={16} />Volver al catálogo</Link></header>
     <main className="advertising-main">
       {summaryRequested ? <AdvertisingSubmission request={ownDetails} loading={!authReady || (!!user && !ownDetails && !summaryError)} error={summaryError} signedIn={!!user}
         onLogin={() => setAuthOpen(true)} onRetry={() => { setDetails(null); setDetailError(null); setRevision(value => value + 1); }}
         onHistory={() => { setPage(1); setSearchParams({ vista: 'solicitudes' }); }} onCreate={createAnother} /> : <>
       {historyOnly ? <div className="advertising-heading"><h1>Mis solicitudes de publicidad</h1><div className="advertising-form-actions">{!user && authReady && <button type="button" className="advertising-secondary" onClick={() => setAuthOpen(true)}>Iniciar sesión</button>}<button type="button" className="advertising-primary" onClick={createAnother}>Crear otro anuncio</button></div></div> : <>
-      <div className="advertising-heading"><div><h1>Publicidad en MiBatute</h1><p>Solicitudes de pauta</p></div>{authReady && !user && <button type="button" className="advertising-primary" onClick={() => setAuthOpen(true)}>Iniciar sesión</button>}</div>
+      <div className="advertising-heading"><div><h1>Publicidad en Mercaremate</h1><p>Solicitudes de pauta</p></div>{authReady && !user && <button type="button" className="advertising-primary" onClick={() => setAuthOpen(true)}>Iniciar sesión</button>}</div>
       <fieldset className="advertising-formats" disabled={busy}><legend>Elige el espacio</legend>{AD_FORMATS.map(item => {
         const Icon = icons[item.icon];
         return <label key={item.id} className={draft.placement === item.id ? 'is-selected' : ''}><input type="radio" name="advertising-format" value={item.id} checked={draft.placement === item.id} onChange={() => change('placement', item.id)} /><Icon size={22} aria-hidden="true" /><span><strong>{item.label}</strong><small>{item.detail}</small></span></label>;

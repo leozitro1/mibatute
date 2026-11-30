@@ -1,32 +1,32 @@
 .staff-ad-badges { display:flex; flex-wrap:wrap; gap:6px; }
 .staff-ad-badge { display:inline-flex; align-items:center; padding:5px 9px; border-radius:6px; font-size:12px; font-weight:650; line-height:1.4; }
-.staff-ad-badge.is-green { color:#2e5a27; background:#eaf3e5; }
+.staff-ad-badge.is-green { color:var(--brand-green); background:#eaf3e5; }
 .staff-ad-badge.is-amber { color:#805b16; background:#fff3d9; }
 .staff-ad-badge.is-red { color:#90463e; background:#f8eae7; }
 .staff-ad-badge.is-blue { color:#345d82; background:#eaf1f8; }
 .staff-ad-badge.is-muted { color:#647168; background:#eff2ef; }
 .staff-modal.staff-ad-detail { width:min(900px,calc(100vw - 28px)); max-width:900px; padding:0; }
-.staff-ad-detail-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:22px 26px; border-bottom:1px solid #e1e8df; }
-.staff-ad-detail-heading p { font-size:13px; color:#68766c; margin:5px 0 0; }
+.staff-ad-detail-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:22px 26px; border-bottom:1px solid var(--border-neutral); }
+.staff-ad-detail-heading p { font-size:13px; color:var(--text-muted); margin:5px 0 0; }
 .staff-ad-detail-content { display:grid; grid-template-columns:220px minmax(0,1fr); gap:28px; padding:26px; }
-.staff-ad-detail-media img { display:block; width:100%; aspect-ratio:1; object-fit:contain; border:1px solid #e1e8df; border-radius:10px; background:#f8faf7; }
-.staff-ad-detail-media p { font-size:12px; line-height:1.6; color:#68766c; margin:12px 0 0; overflow-wrap:anywhere; }
+.staff-ad-detail-media img { display:block; width:100%; aspect-ratio:1; object-fit:contain; border:1px solid var(--border-neutral); border-radius:10px; background:#f8faf7; }
+.staff-ad-detail-media p { font-size:12px; line-height:1.6; color:var(--text-muted); margin:12px 0 0; overflow-wrap:anywhere; }
 .staff-ad-detail-media strong { display:block; color:#344a39; font-size:13px; }
 .staff-ad-detail-info { min-width:0; }
-.staff-ad-detail-brand { font-size:13px; font-weight:650; color:#2e5a27; margin:0 0 6px; }
+.staff-ad-detail-brand { font-size:13px; font-weight:650; color:var(--brand-green); margin:0 0 6px; }
 .staff-ad-detail-info h3 { font-size:24px; font-weight:750; line-height:1.25; overflow-wrap:anywhere; margin:0 0 14px; }
 .staff-ad-detail-description { margin:18px 0; font-size:14px; line-height:1.7; color:#56665a; white-space:pre-wrap; overflow-wrap:anywhere; }
-.staff-ad-detail-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; padding-top:18px; border-top:1px solid #e1e8df; }
+.staff-ad-detail-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; padding-top:18px; border-top:1px solid var(--border-neutral); }
 .staff-ad-detail-facts .is-wide { grid-column:1 / -1; }
-.staff-ad-detail-facts dt { font-size:12px; color:#68766c; margin-bottom:5px; }
+.staff-ad-detail-facts dt { font-size:12px; color:var(--text-muted); margin-bottom:5px; }
 .staff-ad-detail-facts dd { display:flex; align-items:baseline; gap:6px; font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
-.staff-ad-detail-facts a { display:flex; align-items:baseline; gap:7px; color:#2e5a27; text-decoration:underline; min-width:0; }
+.staff-ad-detail-facts a { display:flex; align-items:baseline; gap:7px; color:var(--brand-green); text-decoration:underline; min-width:0; }
 .staff-ad-detail-facts svg { flex-shrink:0; }
-.staff-ad-detail-price { color:#2e5a27; font-weight:700; }
-.staff-ad-detail-review { padding:22px 26px; background:#f7faf5; border-top:1px solid #e1e8df; }
+.staff-ad-detail-price { color:var(--brand-green); font-weight:700; }
+.staff-ad-detail-review { padding:22px 26px; background:#f7faf5; border-top:1px solid var(--border-neutral); }
 .staff-ad-detail-review h3 { font-size:16px; font-weight:700; margin:0; }
 .staff-ad-review-fields { display:grid; grid-template-columns:1fr 1.3fr; gap:22px; }
-.staff-ad-review-fields p,.staff-ad-detail-footer p { color:#68766c; font-size:13px; line-height:1.6; margin:10px 0 0; max-width:58ch; }
+.staff-ad-review-fields p,.staff-ad-detail-footer p { color:var(--text-muted); font-size:13px; line-height:1.6; margin:10px 0 0; max-width:58ch; }
 .staff-ad-detail-footer { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-top:20px; }
 .staff-ad-detail-footer p { flex:1 1 240px; margin:0; }
 .staff-ad-detail .staff-ad-detail-footer .staff-button { margin-top:0; white-space:nowrap; }

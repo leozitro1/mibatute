@@ -1,10 +1,74 @@
 @import "tailwindcss";
 
-/* Aquí agregamos tus colores de marca para que funcionen con la versión nueva */
-@theme {
-  --color-forest-green: #2D5A27;
-  --color-treasure-gold: #FFB703;
-  --color-smoke-white: #F8F9FA;
+@font-face {
+  font-family: Inter;
+  src: url("/fonts/InterVariable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --brand-green: #176B40;
+  --brand-dark: #123D2B;
+  --brand-light: #E8F3EC;
+  --brand-gold: #FFB703;
+  --page-background: #F7F8FA;
+  --card-background: #FFFFFF;
+  --text-main: #20252A;
+  --border-neutral: #E5E7EB;
+  --text-muted: #59636D;
+  --border-control: #AAB4BD;
+  --premium-ink: #694700;
+  --premium-light: color-mix(in srgb, var(--brand-gold) 18%, var(--card-background));
+  --premium-border: color-mix(in srgb, var(--brand-gold) 56%, var(--border-neutral));
+  --radius-control: 10px;
+  --radius-card: 14px;
+  --radius-dialog: 18px;
+  --shadow-popover: 0 8px 22px rgb(32 37 42 / .12);
+  --font-interface: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+@theme inline {
+  --font-sans: var(--font-interface);
+  --color-forest-green: var(--brand-green);
+  --color-treasure-gold: var(--brand-gold);
+  --color-smoke-white: var(--page-background);
+  --color-white: var(--card-background);
+  --color-gray-50: var(--page-background);
+  --color-gray-200: var(--border-neutral);
+  --color-gray-500: var(--text-muted);
+  --color-gray-800: var(--text-main);
+  --color-gray-900: var(--text-main);
+  --color-green-50: var(--brand-light);
+  --color-green-700: var(--brand-green);
+  --color-green-800: var(--brand-dark);
+}
+
+@layer base {
+  html { background: var(--page-background); color: var(--text-main); font-family: var(--font-interface); }
+  body { min-width: 0; }
+  :where(button, a, input, textarea, select, summary):focus-visible {
+    outline: 2px solid var(--brand-green);
+    outline-offset: 2px;
+  }
+}
+
+.listing-price {
+  color: var(--brand-dark);
+  font-size: clamp(1.125rem, 1rem + .45vw, 1.375rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  :is(.marketplace-shell,.staff-console,.advertising-page)
+    :where(input[type="text"],input[type="search"],input[type="email"],input[type="password"],input[type="tel"],input[type="url"],textarea) {
+    scroll-margin-block: 12px;
+  }
 }
 
 /* Keep icon-only close controls centered independently of text line height. */

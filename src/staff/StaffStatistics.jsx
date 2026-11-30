@@ -49,7 +49,7 @@ export default function StaffStatistics({revision,onReady,onAccessExpired}) {
   const totals=data?.totals;
   const indicators=[['Búsquedas',totals?.searches,Search],['Fichas abiertas',totals?.views,Eye],['Ventas entregadas',totals?.sales,ShoppingBag],
     ['Donaciones entregadas',totals?.donations,Gift],['Publicaciones creadas',totals?.publications,Package],['Búsquedas sin resultados',totals?.no_results,Search]];
-  return <section className="staff-statistics" aria-label="Estadísticas de MiBatute" aria-busy={busy}>
+  return <section className="staff-statistics" aria-label="Estadísticas de Mercaremate" aria-busy={busy}>
     <div className="staff-filters">
       <div><label htmlFor="stats-period">Período</label><select id="stats-period" value={filters.days} onChange={event=>change('days',Number(event.target.value))}>
         <option value={7}>Últimos 7 días</option><option value={30}>Últimos 30 días</option><option value={90}>Últimos 90 días</option></select></div>

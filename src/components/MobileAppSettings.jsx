@@ -29,7 +29,7 @@ export default function MobileAppSettings({textSize,onTextSize,notices,userId,on
                 <span>{label}</span>
               </label>)}
           </div>
-          <p className="mobile-text-example">Así se verá el texto de MiBatute.</p>
+          <p className="mobile-text-example">Así se verá el texto de Mercaremate.</p>
           {textSize !== 'normal' && <button type="button" className="mobile-settings-reset" onClick={() => onTextSize('normal')}>Volver al tamaño normal</button>}
         </fieldset>
         <section aria-labelledby="mobile-settings-notifications">

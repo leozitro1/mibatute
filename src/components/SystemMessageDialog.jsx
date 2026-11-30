@@ -28,7 +28,7 @@ export default function SystemMessageDialog({ message, onClose, onToggleRead, on
       data-system-message-receipt={message.receipt_id} className="system-message-dialog" onKeyDown={handleKeys} onClick={event => event.stopPropagation()}>
       <header className="system-message-header">
         <span className="system-message-brand" aria-hidden="true"><Bell size={20} /></span>
-        <div><strong>MiBatute</strong><span>Avisos del sistema</span></div>
+        <div><strong>Mercaremate</strong><span>Avisos del sistema</span></div>
         <button type="button" className="system-message-close" aria-label="Cerrar aviso" onClick={onClose}><X size={19} /></button>
       </header>
       <div className="system-message-content">

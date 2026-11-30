@@ -1,5 +1,5 @@
-export const PUBLICATION_CONTACT_NOTICE='No publiques teléfonos, correos, usuarios ni enlaces de redes sociales en el título, la descripción o las fotos. Usa el chat interno de MiBatute. Incumplir esta norma puede generar sanciones, previa revisión del equipo.';
-const CONTACT_ERROR='No publiques datos de contacto, correos ni redes sociales. Corrige el título o la descripción y usa el chat interno de MiBatute.';
+export const PUBLICATION_CONTACT_NOTICE='No publiques teléfonos, correos, usuarios ni enlaces de redes sociales en el título, la descripción o las fotos. Usa el chat interno de Mercaremate. Incumplir esta norma puede generar sanciones, previa revisión del equipo.';
+const CONTACT_ERROR='No publiques datos de contacto, correos ni redes sociales. Corrige el título o la descripción y usa el chat interno de Mercaremate.';
 const RULE_ERROR='El texto contiene una palabra o frase no permitida. Corrígelo antes de publicar; si crees que es un error, contacta al equipo desde tu buzón.';
 const NUMBER_WORDS={cero:'0',uno:'1',dos:'2',tres:'3',cuatro:'4',cinco:'5',seis:'6',siete:'7',ocho:'8',nueve:'9'};
 

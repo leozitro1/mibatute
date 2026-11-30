@@ -17,7 +17,7 @@ export async function shareArticle({ id, title, href, navigator: browser }) {
   if (!url) throw new Error('No se pudo crear el enlace.');
   if (typeof browser.share === 'function') {
     try {
-      await browser.share({ title: `${title || 'Publicación'} · MiBatute`, url });
+      await browser.share({ title: `${title || 'Publicación'} · Mercaremate`, url });
       return { status: 'shared', url };
     } catch (error) {
       if (error?.name === 'AbortError') return { status: 'cancelled', url };

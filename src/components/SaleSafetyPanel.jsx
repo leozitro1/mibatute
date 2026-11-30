@@ -86,7 +86,7 @@ export default function SaleSafetyPanel({ articleId, chatId = null, onUpdated, o
           ? await submitChatReport(supabase, state.chat, 'otro', chatDetail)
           : await submitArticleReport(supabase, articleId, 'Otro', detail);
         if (!active.current) return;
-        setNotice(result.alreadyExists ? 'Ya tienes un reporte pendiente de revisión.' : 'Reporte enviado a MiBatute.');
+        setNotice(result.alreadyExists ? 'Ya tienes un reporte pendiente de revisión.' : 'Reporte enviado a Mercaremate.');
         setForm(''); setReason('');
       }
     } catch (err) { if (active.current) setError(err.message); }
@@ -100,7 +100,7 @@ export default function SaleSafetyPanel({ articleId, chatId = null, onUpdated, o
     <div className="flex items-center justify-between gap-2"><strong className="flex items-center gap-1.5 text-[#315b28]"><ShieldCheck size={15} aria-hidden="true" />Acciones</strong><button type="button" className="profile-delivery-button profile-delivery-chat w-11" disabled={busy} onClick={refresh} aria-label="Actualizar acciones de seguridad"><RefreshCw size={16} aria-hidden="true" /></button></div>
     {!state && !error && <p className="mt-2" role="status">Comprobando reserva…</p>}
     {state && <>
-      <p className="mt-2">{state.active ? 'Esta reserva está activa.' : state.paused ? 'Existe una revisión anterior pendiente. Contacta a MiBatute desde el buzón.' : 'Esta reserva ha finalizado.'}</p>
+      <p className="mt-2">{state.active ? 'Esta reserva está activa.' : state.paused ? 'Existe una revisión anterior pendiente. Contacta a Mercaremate desde el buzón.' : 'Esta reserva ha finalizado.'}</p>
       {state.cancelReason && <p className="mt-2">Motivo de cancelación: {state.cancelReason}</p>}
       {state.blocked && <p className="mt-2">Este comprador no puede reservar de nuevo esta publicación.</p>}
       {!form && <>
@@ -146,7 +146,7 @@ export default function SaleSafetyPanel({ articleId, chatId = null, onUpdated, o
         </div>
       </form>}
     </>}
-    <p className="mt-3">Acuerda el pago y la entrega con la otra persona. MiBatute no recibe ni verifica los pagos entre usuarios.</p>
+    <p className="mt-3">Acuerda el pago y la entrega con la otra persona. Mercaremate no recibe ni verifica los pagos entre usuarios.</p>
     {notice && <p className="mt-2" role="status">{notice}</p>}
     {error && <p className="mt-2 text-red-700" role="alert">{error}</p>}
   </section>;

@@ -89,12 +89,12 @@ export default function WompiTopupDialog({onClose,onConfirmed,reference=null,tra
     {balanceError?<p role="alert" className="mt-2 text-sm text-red-700">{balanceError}</p>:<p role="status" className="mt-2 text-3xl font-black text-green-900">{balance===null?'Consultando…':balance}</p>}
    </div>}
    <p className="mt-3 rounded-xl border border-[#e1e7dc] bg-[#f8faf5] p-3 text-xs leading-relaxed text-[#596b51]"><strong className="font-semibold">Identificación del pago.</strong> {WOMPI_MERCHANT_NOTICE}</p>
-   {!enabled?<p className="my-4 text-sm text-gray-600">{accountCredits?'Para recibir ayuda con una recarga, contacta a MiBatute.':'Puedes consultar tu saldo en el perfil. Para recibir ayuda con una recarga, contacta a MiBatute.'}</p>:<>
+   {!enabled?<p className="my-4 text-sm text-gray-600">{accountCredits?'Para recibir ayuda con una recarga, contacta a Mercaremate.':'Puedes consultar tu saldo en el perfil. Para recibir ayuda con una recarga, contacta a Mercaremate.'}</p>:<>
     {LOCAL_WOMPI_SANDBOX&&<p className="my-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><strong>Sandbox: prueba sin dinero real.</strong> Usa únicamente los datos de prueba de Wompi. Los créditos de esta prueba solo afectan la base local.</p>}
     {error&&<p role="alert" className="my-3 text-sm text-red-700">{error}</p>}
     {approved?<div role="status" className="my-4 rounded-xl bg-green-50 p-4 text-green-900"><strong>Recarga confirmada</strong><p className="mt-2 text-sm">{data.order.credits} créditos abonados. Saldo actual: {data.balance}.</p><button type="button" onClick={()=>{verification.current={reference:null,transactionId:null};setData(null);setError('');}} className="mt-4 min-h-11 w-full rounded-xl bg-forest-green px-4 py-3 text-sm font-semibold text-white">Hacer otra recarga</button></div>:<>
      <fieldset disabled={busy} className="my-4 grid grid-cols-3 gap-2"><legend className="mb-3 text-sm font-semibold">Elige un paquete</legend>{CREDIT_PACKS.map(pack=><label key={pack.credits} className={`cursor-pointer rounded-xl border p-3 text-center text-sm ${credits===pack.credits?'border-green-700 bg-green-50':'border-gray-200'}`}><input type="radio" name="wompi-pack" value={pack.credits} checked={credits===pack.credits} onChange={()=>{setCredits(pack.credits);setData(null);setError('');}}/><strong className="mt-2 block">{pack.credits} {pack.credits===1?'crédito':'créditos'}</strong><span className="mt-1 block">{formatCOP(pack.amountCOP)}</span></label>)}</fieldset>
-     <p className="mb-4 text-sm text-gray-600">Total del paquete seleccionado: <strong>{formatCOP(selected.amountCOP)} COP</strong>. Sin suscripciones. MiBatute solo confirma el abono tras verificar el pago con Wompi.</p>
+     <p className="mb-4 text-sm text-gray-600">Total del paquete seleccionado: <strong>{formatCOP(selected.amountCOP)} COP</strong>. Sin suscripciones. Mercaremate solo confirma el abono tras verificar el pago con Wompi.</p>
      {status&&<p role="status" className="my-3 text-sm font-semibold">{status}{data.paymentStatus==='PENDING'?'. Aún no se han abonado créditos; no vuelvas a pagar.':''}</p>}
      {pending?LOCAL_WOMPI_SANDBOX?<button type="button" disabled={busy} onClick={openSandbox} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest-green p-3 text-sm font-semibold text-white disabled:opacity-50"><ExternalLink size={16}/>{busy?'Procesando…':'Continuar en Wompi'}</button>:<a href={data.checkoutUrl} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest-green p-3 text-sm font-semibold text-white"><ExternalLink size={16}/>Continuar en Wompi</a>:<button type="button" onClick={prepare} disabled={busy} className="min-h-11 w-full rounded-xl bg-forest-green p-3 text-sm font-semibold text-white disabled:opacity-50">{busy?'Consultando…':LOCAL_WOMPI_SANDBOX?'Preparar pago de prueba':'Preparar pago'}</button>}
     </>}
@@ -104,7 +104,7 @@ export default function WompiTopupDialog({onClose,onConfirmed,reference=null,tra
    </>}
    <WompiTopupHistory environment={LOCAL_WOMPI_SANDBOX?'test':'prod'} updatedAt={data?.order?.credited_at}/>
    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
-    <ContactButton className="text-sm font-semibold text-forest-green underline" subject="Consulta sobre recargas">Contactar a MiBatute</ContactButton>
+    <ContactButton className="text-sm font-semibold text-forest-green underline" subject="Consulta sobre recargas">Contactar a Mercaremate</ContactButton>
     <button type="button" onClick={onClose} className="min-h-11 rounded-xl bg-forest-green px-6 py-3 text-sm font-semibold text-white">Cerrar</button>
    </div>
   </section>

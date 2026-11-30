@@ -1,60 +1,46 @@
-.install-suggestion { position:fixed; inset:auto 0 0; width:100%; max-width:520px; max-height:88dvh; margin:0 auto; padding:0; border:1px solid #dce6d6; border-bottom:0; border-radius:26px 26px 0 0; color:#253d2e; background:#fff; box-shadow:0 -12px 55px #152b2426; overflow:hidden; }
+.install-suggestion { position:fixed; inset:auto 0 0; width:100%; max-width:520px; max-height:88dvh; margin:0 auto; padding:0; border:1px solid var(--border-neutral); border-bottom:0; border-radius:26px 26px 0 0; color:var(--brand-dark); background:var(--card-background); box-shadow:0 -12px 55px #152b2426; overflow:hidden; }
 .install-suggestion[open] { display:flex; flex-direction:column; animation:install-suggestion-enter .28s ease-out; }
 .install-suggestion::backdrop { background:#14251b66; }
 .install-suggestion-heading { display:flex; align-items:center; justify-content:space-between; flex-shrink:0; gap:10px; min-height:62px; padding:10px 14px 8px 24px; font-size:12px; font-weight:600; color:#62745a; }
-.install-suggestion-heading.is-guide { border-bottom:1px solid #e4ebdf; padding-left:12px; color:#2d5a27; }
+.install-suggestion-heading.is-guide { border-bottom:1px solid #e4ebdf; padding-left:12px; color:var(--brand-green); }
 .install-suggestion-heading.is-guide>span { flex:1; font-size:14px; }
-.install-suggestion-close,.install-suggestion-back { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; width:44px; height:44px; border-radius:50%; background:#f0f5eb; color:#506349; }
+.install-suggestion-close,.install-suggestion-back { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; width:44px; height:44px; border-radius:50%; background:var(--brand-light); color:#506349; }
 .install-suggestion-body { overflow-y:auto; overscroll-behavior:contain; min-height:0; padding:0 24px 22px; }
-.install-suggestion-art { display:flex; justify-content:center; align-items:center; gap:22px; height:134px; margin-bottom:12px; }
-.install-suggestion-app-icon { display:grid; place-items:center; width:76px; height:76px; border:1px solid #d5e2ca; border-radius:20px; background:#f0f5eb; box-shadow:0 5px 14px #2d5a2710; }
-.install-suggestion-app-icon img { width:57px; height:57px; object-fit:contain; }
-.install-suggestion-arrow { flex-shrink:0; color:#b58a2e; animation:install-suggestion-arrow 1.6s ease-in-out .5s 3; }
-.install-suggestion-phone { position:relative; width:76px; height:126px; padding:6px; border:2px solid #2d5a27; border-radius:17px; background:#fff; transform:rotate(5deg); }
-.install-suggestion-phone-speaker { width:22px; height:4px; margin:0 auto 7px; border-radius:8px; background:#bed0b2; }
-.install-suggestion-phone-screen { display:flex; align-items:center; flex-direction:column; justify-content:center; height:91px; border-radius:9px; background:#f0f5eb; }
-.install-suggestion-phone-screen>img { width:38px; height:38px; object-fit:contain; }
-.install-suggestion-phone-screen>span { margin-top:4px; font-size:8px; font-weight:650; }
-.install-suggestion-phone-screen>div { display:flex; gap:5px; margin-top:10px; }
-.install-suggestion-phone-screen i { width:9px; height:9px; border-radius:3px; background:#d3e1c8; }
-.install-suggestion-phone-check { display:grid; place-items:center; position:absolute; right:-9px; bottom:8px; width:29px; height:29px; border:3px solid #fff; border-radius:50%; background:#2d5a27; color:#fff; }
 .install-suggestion h2 { margin:0; font-size:27px; font-weight:750; line-height:1.18; letter-spacing:-.5px; text-align:center; }
 .install-suggestion-intro { max-width:36ch; margin:13px auto 0; font-size:15px; line-height:1.6; text-align:center; color:#62745a; }
-.install-suggestion-intro strong { color:#354a3a; font-weight:650; }
-.install-suggestion-benefit { display:flex; justify-content:center; align-items:center; gap:6px; margin-top:18px; font-size:12px; line-height:1.5; color:#2d5a27; }
+.install-suggestion-intro strong { color:var(--text-main); font-weight:650; }
+.install-suggestion-benefit { display:flex; justify-content:center; align-items:center; gap:6px; margin-top:18px; font-size:12px; line-height:1.5; color:var(--brand-green); }
 .install-suggestion-benefit svg { flex-shrink:0; }
-.install-suggestion-notifications { margin-top:18px; padding:16px; border-radius:12px; background:#f0f5eb; border:1px solid #dce6d6; }
-.install-suggestion-notifications h3 { display:flex; align-items:center; gap:8px; color:#2d5a27; font-size:15px; font-weight:650; }
+.install-suggestion-notifications { margin-top:18px; padding:16px; border-radius:12px; background:var(--brand-light); border:1px solid var(--border-neutral); }
+.install-suggestion-notifications h3 { display:flex; align-items:center; gap:8px; color:var(--brand-green); font-size:15px; font-weight:650; }
 .install-suggestion-notifications h3 svg { flex-shrink:0; }
 .install-suggestion-notifications ol { list-style:decimal; padding-left:18px; margin-top:12px; font-size:13px; line-height:1.7; color:#52634b; }
 .install-suggestion-notifications li+li { margin-top:9px; }
 .install-suggestion-notifications>p { margin-top:12px; font-size:12px; line-height:1.6; color:#62745a; }
-.install-suggestion-actions { display:grid; gap:6px; flex-shrink:0; padding:16px 24px max(16px,env(safe-area-inset-bottom)); border-top:1px solid #e4ebdf; background:#fff; }
-.install-suggestion-primary { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; min-height:52px; padding:12px 18px; border-radius:13px; background:#2d5a27; color:#fff; font-size:16px; font-weight:650; }
+.install-suggestion-actions { display:grid; gap:6px; flex-shrink:0; padding:16px 24px max(16px,env(safe-area-inset-bottom)); border-top:1px solid #e4ebdf; background:var(--card-background); }
+.install-suggestion-primary { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; min-height:52px; padding:12px 18px; border-radius:13px; background:var(--brand-green); color:var(--card-background); font-size:16px; font-weight:650; }
 .install-suggestion-primary:hover { background:#244a20; }
 .install-suggestion-later { min-height:44px; color:#62745a; font-size:13px; }
 .install-suggestion .install-suggestion-guide-title { padding-top:22px; font-size:23px; text-align:left; }
-.install-suggestion-browser { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:16px; font-size:13px; color:#2d5a27; }
+.install-suggestion-browser { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:16px; font-size:13px; color:var(--brand-green); }
 .install-suggestion-browser-note { margin:10px 0 22px; padding:12px 14px; border-left:3px solid #d1b16a; background:#fff8e9; color:#78612e; font-size:12px; line-height:1.6; }
 .install-suggestion-guide { display:grid; gap:26px; list-style:none; padding:0; margin:0; }
 .install-suggestion-step-title { display:flex; align-items:center; gap:9px; margin-bottom:12px; }
-.install-suggestion-step-title>span { display:grid; place-items:center; width:27px; height:27px; flex-shrink:0; border-radius:50%; background:#2d5a27; color:white; font-size:13px; font-weight:600; }
+.install-suggestion-step-title>span { display:grid; place-items:center; width:27px; height:27px; flex-shrink:0; border-radius:50%; background:var(--brand-green); color:white; font-size:13px; font-weight:600; }
 .install-suggestion-step-title h3 { font-size:15px; line-height:1.4; font-weight:650; }
 .install-step-illustration { display:block; width:100%; height:auto; max-height:200px; border-radius:12px; }
 .install-suggestion-guide li>p { margin-top:12px; color:#62745a; font-size:13px; line-height:1.7; }
 .install-suggestion-illustration-note { margin-top:22px; font-size:11px; line-height:1.6; color:#77836f; }
-.install-suggestion-finish { display:flex; gap:12px; align-items:center; margin-top:18px; padding:14px; border:1px solid #dce6d6; border-radius:12px; font-size:13px; line-height:1.6; }
-.install-suggestion-finish img { flex-shrink:0; object-fit:contain; }
-.install-suggestion-official { display:inline-flex; align-items:center; gap:4px; margin-top:12px; min-height:44px; font-size:12px; color:#2d5a27; text-decoration:underline; text-underline-offset:3px; }
+.install-suggestion-finish { margin-top:18px; padding:14px; border:1px solid var(--border-neutral); border-radius:12px; font-size:13px; line-height:1.6; }
+.install-suggestion-official { display:inline-flex; align-items:center; gap:4px; margin-top:12px; min-height:44px; font-size:12px; color:var(--brand-green); text-decoration:underline; text-underline-offset:3px; }
 .install-suggestion :is(button,a):focus-visible { outline:2px solid #b58a2e; outline-offset:3px; }
 @keyframes install-suggestion-enter { from { transform:translateY(35px); opacity:0; } to { transform:translateY(0); opacity:1; } }
-@keyframes install-suggestion-arrow { 0%,100% { transform:translateX(-9px); opacity:.55; } 55% { transform:translateX(9px); opacity:1; } }
-@media(max-width:350px) { .install-suggestion-body { padding-inline:18px; }.install-suggestion-art { gap:14px; }.install-suggestion h2 { font-size:24px; }.install-suggestion-benefit { align-items:flex-start; } }
-@media(prefers-reduced-motion:reduce) { .install-suggestion[open],.install-suggestion-arrow { animation:none; } }
-.install-app-bar { position:fixed; inset:auto 0 0; z-index:45; padding-bottom:env(safe-area-inset-bottom); background:#f0f5eb; border-top:1px solid #d2dfc8; box-shadow:0 -3px 16px #253d2e0d; }
-.install-app-bar>button { display:flex; align-items:center; gap:12px; width:100%; max-width:520px; min-height:64px; margin:auto; padding:12px 20px; color:#2d5a27; font-size:15px; font-weight:650; text-align:left; }
+@media(max-width:350px) { .install-suggestion-body { padding-inline:18px; }.install-suggestion h2 { font-size:24px; }.install-suggestion-benefit { align-items:flex-start; } }
+@media(prefers-reduced-motion:reduce) { .install-suggestion[open] { animation:none; } }
+.install-app-bar { position:fixed; inset:auto 0 0; z-index:45; padding-bottom:env(safe-area-inset-bottom); background:var(--brand-light); border-top:1px solid #d2dfc8; box-shadow:0 -3px 16px #253d2e0d; }
+.install-app-bar>button { display:flex; align-items:center; gap:12px; width:100%; max-width:520px; min-height:64px; margin:auto; padding:12px 20px; color:var(--brand-green); font-size:15px; font-weight:650; text-align:left; }
 .install-app-bar>button>span { flex:1; }
 .install-app-bar>button>svg { flex-shrink:0; }
-.install-app-bar>button:focus-visible { outline:2px solid #2d5a27; outline-offset:-5px; }
+.install-app-bar>button:focus-visible { outline:2px solid var(--brand-green); outline-offset:-5px; }
 .install-app-bar>button:hover { background:#e7f0e0; }
 .install-app-bar-space { height:calc(64px + env(safe-area-inset-bottom)); }

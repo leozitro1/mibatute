@@ -143,18 +143,18 @@
 }
 
 .mb-design-preview.catalog-proposal {
-  --catalog-ink: #20362b;
-  --catalog-green: #285a3e;
-  --catalog-line: #d7e1d8;
-  --catalog-wash: #edf4ed;
-  background: #fbfcfa;
+  --catalog-ink: var(--text-main);
+  --catalog-green: var(--brand-green);
+  --catalog-line: var(--border-neutral);
+  --catalog-wash: var(--brand-light);
+  background: var(--page-background);
 }
 
 .catalog-proposal.mb-design-preview > main {
   --catalog-gutter: 16px;
   max-width: none;
   padding-inline: var(--catalog-gutter);
-  padding-top: 18px;
+  padding-top: clamp(16px, 2.5vw, 28px);
   padding-bottom: 12px;
 }
 
@@ -219,8 +219,12 @@
 }
 
 .catalog-proposal-bar h1 {
-  color: var(--catalog-ink);
-  font-size: clamp(22px, 3vw, 32px);
+  flex-basis: 100%;
+  min-width: 0;
+  color: var(--brand-dark);
+  font-size: clamp(22px, 3vw, 34px);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
   font-weight: 700;
   line-height: 1.15;
 }
@@ -234,22 +238,27 @@
   min-height: 44px;
   padding: 0 11px;
   border: 1px solid var(--catalog-line);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   color: var(--catalog-green);
   background: white;
   font-size: 13px;
   font-weight: 600;
 }
 
-.catalog-proposal-types button:hover { background: var(--catalog-wash); }
-
-.catalog-proposal-types .catalog-reset-filters {
-  border-color: #d7b975;
-  color: #805b16;
-  background: #fff8e8;
+.catalog-proposal-types button:hover:not(:disabled) { background: var(--catalog-wash); }
+.catalog-proposal-types button:disabled {
+  color: var(--text-muted);
+  background: var(--page-background);
+  cursor: not-allowed;
 }
 
-.catalog-proposal-types .catalog-reset-filters:hover { background: #faedcb; }
+.catalog-proposal-types .catalog-reset-filters {
+  border-color: var(--border-neutral);
+  color: var(--brand-dark);
+  background: var(--page-background);
+}
+
+.catalog-proposal-types .catalog-reset-filters:hover { background: var(--brand-light); }
 
 .catalog-proposal-types button[aria-pressed="true"] {
   background: var(--catalog-green);
@@ -264,7 +273,7 @@
 
 .mb-design-preview.catalog-proposal > nav .navbar-search-field {
   background: white;
-  border-color: #789182;
+  border-color: var(--border-control);
 }
 
 .mb-design-preview.catalog-proposal .home-catalog [data-testid="home-listings"] {
@@ -311,7 +320,7 @@
   min-height: 44px;
   padding-inline: 10px;
   border: 1px solid var(--catalog-line);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: white;
   color: var(--catalog-green);
   cursor: pointer;
@@ -346,9 +355,9 @@
   overflow: auto;
   padding: 12px;
   border: 1px solid var(--catalog-line);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: white;
-  box-shadow: 0 8px 24px #20362b24;
+  box-shadow: var(--shadow-popover);
   font-size: 14px;
 }
 
@@ -414,7 +423,7 @@
   padding: 5px;
   border: 1px solid var(--catalog-line);
   border-radius: 10px;
-  background: #fbfcfa;
+  background: var(--page-background);
 }
 
 .catalog-saves-panel .catalog-saved-item-link {
@@ -448,28 +457,28 @@
 }
 
 .catalog-saved-item-copy { min-width: 0; overflow-wrap: anywhere; }
-.catalog-saved-item-copy small { display: flex; align-items: center; gap: 4px; color: #526459; }
+.catalog-saved-item-copy small { display: flex; align-items: center; gap: 4px; color: var(--text-muted); }
 .catalog-saved-item-copy small svg { flex-shrink: 0; }
 
 .catalog-saves-panel .catalog-saved-remove {
   flex: 0 0 44px;
   justify-content: center;
-  border-radius: 8px;
-  color: #526459;
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
 }
 
 .catalog-saves-panel .catalog-saved-remove:hover { background: #f9e9e7; color: #963a32; }
 
 .catalog-saved-search-hint {
   margin: 4px 0 10px;
-  color: #526459;
+  color: var(--text-muted);
   font-size: 12px;
   line-height: 1.45;
 }
 
 .catalog-saves-panel .catalog-save-search {
   padding-inline: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--catalog-wash);
   font-weight: 600;
   text-decoration: none;
@@ -504,7 +513,7 @@
 
   .catalog-proposal-types {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     width: 100%;
     gap: 4px;
   }
@@ -514,7 +523,7 @@
     justify-content: center;
     gap: 2px;
     padding: 3px 0;
-    font-size: clamp(9px, 3vw, 12px);
+    font-size: clamp(9px, 2.6vw, 11px);
     line-height: 1.1;
   }
 

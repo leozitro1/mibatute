@@ -4,7 +4,7 @@ import { cleanCatalogFavorites, favoriteLifecycle, isFavoriteFinished } from './
 // src/App.jsx
 import { Fragment, lazy, Suspense, useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { Routes, Route } from "react-router-dom";
-import { Clock, Heart, ImageOff, Trash2, Eye, EyeOff, ChevronLeft, ChevronRight, ChevronDown, LayoutGrid, MapPin, SlidersHorizontal, Gift, Tag, Star, BadgeCheck, RotateCcw } from "lucide-react";
+import { Clock, Heart, ImageOff, Trash2, Eye, EyeOff, ChevronLeft, ChevronRight, ChevronDown, LayoutGrid, MapPin, SlidersHorizontal, BriefcaseBusiness, Gift, Tag, Star, BadgeCheck, RotateCcw } from "lucide-react";
 import { articleShareUrl, sharedArticleId } from "./components/articleShare.js";
 import Navbar from "./components/Navbar";
 import Footer from './components/Footer.jsx';
@@ -110,9 +110,10 @@ function readCatalogSaves() {
 
 const PUBLICATION_TYPES = [
   { key: "todo", label: "Todas", icon: <LayoutGrid size={16} aria-hidden="true" /> },
-  { key: "donacion", label: "Donaciones", icon: <Gift size={16} aria-hidden="true" /> },
   { key: "venta", label: "Ventas", icon: <Tag size={16} aria-hidden="true" /> },
   { key: "destacado", label: "Destacadas", icon: <Star size={16} aria-hidden="true" /> },
+  { key: "servicios", label: "Servicios", icon: <BriefcaseBusiness size={16} aria-hidden="true" />, disabled: true },
+  { key: "donacion", label: "Donaciones", icon: <Gift size={16} aria-hidden="true" /> },
 ];
 // ✅ helper: id robusto
 function getArticuloId(item) {
@@ -1853,13 +1854,13 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     };
     other.sort((left, right) => score(left) - score(right));
     return [
-      { title: 'Destacados de la categoría', items: featured },
-      { title: 'Otros hallazgos en la ciudad', items: other.slice(0, 2) },
+      { title: 'Publicaciones destacadas de la categoría', items: featured },
+      { title: 'Otras publicaciones en la ciudad', items: other.slice(0, 2) },
     ].filter(group => group.items.length);
   }, [catalogProposal, isUserBlocked, selectedProduct, loadedPublicItems]);
 
   if (loading) {
-    return <div className="h-screen flex items-center justify-center font-black uppercase">Cargando MiBatute...</div>;
+    return <div className="h-screen flex items-center justify-center font-black uppercase">Cargando Mercaremate...</div>;
   }
 
   const favoritesMenu = catalogProposal && (
@@ -2110,7 +2111,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       <Route
         path="/"
         element={
-          <div className={`marketplace-shell min-h-screen bg-[#F5F5F5] mb-design-preview${catalogProposal ? ' catalog-proposal' : ''}`} data-realtime-state={realtimeStatus} data-realtime-revision={realtimeRevision}>
+          <div className={`marketplace-shell min-h-screen bg-smoke-white mb-design-preview${catalogProposal ? ' catalog-proposal' : ''}`} data-realtime-state={realtimeStatus} data-realtime-revision={realtimeRevision}>
             <InstallSuggestion />
             <Navbar
               searchAccessory={mobileApp ? null : savedSearchMenu}
@@ -2249,10 +2250,14 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                   {!catalogProposal && homeBanner}
                   {catalogProposal && (
                     <div className="catalog-proposal-bar">
-                      {!selectedSeller&&<h1>Explora en {selectedCity}</h1>}
+                      {!selectedSeller&&<h1>Encuentra lo que buscas en {selectedCity}</h1>}
                       <div className="catalog-proposal-types" role="group" aria-label="Tipo de publicación">
-                        {PUBLICATION_TYPES.map(({ key, label, icon }) => (
-                          <button key={key} type="button" aria-pressed={quickTipo === key} onClick={() => setQuickTipo(key)}>
+                        {PUBLICATION_TYPES.map(({ key, label, icon, disabled }) => (
+                          <button key={key} type="button" disabled={disabled}
+                            aria-label={disabled ? `${label}, próximamente` : undefined}
+                            title={disabled ? 'Próximamente' : undefined}
+                            aria-pressed={disabled ? undefined : quickTipo === key}
+                            onClick={disabled ? undefined : () => setQuickTipo(key)}>
                             {icon}<span>{label}</span>
                           </button>
                         ))}
@@ -2413,7 +2418,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                         summary={`${PUBLICATION_TYPES.find(type => type.key === quickTipo)?.label} / ${onlyVerified ? 'Solo cuentas verificadas' : 'Todas las cuentas'}`}>
                         <div className="space-y-4">
                           <div role="radiogroup" aria-label="Tipo de publicación" className="grid grid-cols-2 gap-2">
-                            {PUBLICATION_TYPES.map(type => (
+                            {PUBLICATION_TYPES.filter(type => !type.disabled).map(type => (
                               <label key={type.key} className="relative cursor-pointer min-w-0">
                                 <input type="radio" name="publication-type" value={type.key}
                                   checked={quickTipo === type.key} onChange={() => setQuickTipo(type.key)}
@@ -2489,7 +2494,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                         </h2>
                         <div className="flex flex-wrap items-center gap-3">
                           <span className="text-xs font-bold text-gray-400">
-                            {homePage.total} tesoros encontrados
+                            {homePage.total} {homePage.total === 1 ? 'publicación encontrada' : 'publicaciones encontradas'}
                           </span>
                           {currentUser?.id && (
                             <button

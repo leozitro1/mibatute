@@ -21,22 +21,21 @@ const packs = CREDIT_PACKS.map(pack => ({
 }));
 const questions = [
   ['¿Qué pasa con mi cupo si elimino una publicación?', 'Puedes eliminarla durante las primeras 12 horas y recuperar el cupo inmediatamente. Si borras un aviso activo después, deja de verse pero el cupo permanece ocupado durante 10 días desde la eliminación. Aplica a ventas y donaciones. Borrar no devuelve los créditos utilizados. Antes de confirmar verás cuándo recuperas el cupo.'],
-  ['¿Cuál es el precio máximo de un artículo?', `MiBatute permite ventas de hasta ${SALE_PRICE_LIMIT_LABEL} por artículo, sin incluir auxilio de transporte. El límite se calcula con el salario oficial configurado para cada año. Las donaciones se ofrecen gratis. Si vendes, acuerdas el pago directamente con la otra persona; MiBatute no recauda el precio del artículo.`],
-  ['¿MiBatute cobra una comisión si vendo?', 'No. MiBatute no descuenta un porcentaje del precio de tu artículo. El crédito se usa para una función concreta, como una publicación adicional o un destacado; no es una comisión por concretar una venta.'],
+  ['¿Cuál es el precio máximo de un artículo?', `Mercaremate permite ventas de hasta ${SALE_PRICE_LIMIT_LABEL} por artículo, sin incluir auxilio de transporte. El límite se calcula con el salario oficial configurado para cada año. Las donaciones se ofrecen gratis. Si vendes, acuerdas el pago directamente con la otra persona; Mercaremate no recauda el precio del artículo.`],
+  ['¿Mercaremate cobra una comisión si vendo?', 'No. Mercaremate no descuenta un porcentaje del precio de tu artículo. El crédito se usa para una función concreta, como una publicación adicional o un destacado; no es una comisión por concretar una venta.'],
   ['¿Cuándo recupero un espacio gratuito para vender?', 'Tienes 3 cupos de venta gratuitos, o 4 mientras tengas al menos una donación disponible con foto y descripción. Las donaciones reservadas, pausadas, vencidas o en revisión no cuentan. Al finalizar una venta liberas un espacio. Si ya ocupaste tu límite gratuito, publicar otra venta requiere 1 crédito. Si tu donación deja de estar activa, las ventas existentes continúan sin cobros retroactivos; para reemplazar la cuarta gratis necesitarás otra donación disponible.'],
   ['¿Las 24 horas se reinician a medianoche?', 'No. Se cuentan las postulaciones gratuitas de las últimas 24 horas. Si usas una hoy a las 10:00 a. m., ese espacio vuelve a estar disponible mañana a las 10:00 a. m. La pantalla te indicará cuándo puedes volver a postularte gratis.'],
   ['¿Un crédito me asegura recibir una donación?', 'No. Una postulación adicional permite solicitar otro artículo disponible. Quien dona decide a quién entregarlo: pagar un crédito no te da prioridad ni garantiza que te elijan. El artículo donado sigue siendo gratis.'],
   ['¿Por qué limitar las solicitudes?', 'Los límites ayudan a reducir las solicitudes impulsivas y el acaparamiento. Además de las 2 postulaciones gratuitas en 24 horas, hay un máximo de 3 solicitudes pendientes a la vez, incluidas las que requieren créditos.'],
-  ['¿Quién paga y organiza el transporte?', 'Las personas acuerdan por el chat el lugar, la fecha y quién asume el transporte. MiBatute no presta el servicio de entrega. Si recoger un artículo genera un gasto, aclárenlo antes de aceptar: una donación gratuita no incluye transporte gratuito.'],
+  ['¿Quién paga y organiza el transporte?', 'Las personas acuerdan por el chat el lugar, la fecha y quién asume el transporte. Mercaremate no presta el servicio de entrega. Si recoger un artículo genera un gasto, aclárenlo antes de aceptar: una donación gratuita no incluye transporte gratuito.'],
 ];
 
 export default function HowItWorks({ onBack, reuseImpact }) {
   return <article className="marketplace-help how-guide">
     <header className="how-intro">
-      <span className="how-eyebrow">Una segunda oportunidad para tus artículos</span>
-      <h1>Así funciona MiBatute</h1>
+      <h1>Así funciona Mercaremate</h1>
       <button type="button" onClick={onBack} className="how-back"><ArrowLeft size={17} aria-hidden="true"/><span>Volver a los artículos</span></button>
-      <p>Un mercado de segunda mano para ventas de hasta {SALE_PRICE_LIMIT_LABEL} por artículo y donaciones gratuitas. Publica lo que ya no usas y dale otra oportunidad.</p>
+      <p>Compra, vende y dona en tu ciudad. Puedes publicar ventas de hasta {SALE_PRICE_LIMIT_LABEL} por artículo y ofrecer donaciones gratis.</p>
     </header>
 
     <section className="how-summary" aria-label="Lo esencial">
@@ -47,17 +46,17 @@ export default function HowItWorks({ onBack, reuseImpact }) {
 
     <section className="how-advantage" aria-labelledby="how-advantage-title">
       <h2 id="how-advantage-title">Una alternativa a Mercado Libre, sin comisión por venta</h2>
-      <p>En MiBatute no descontamos un porcentaje del precio de tu artículo cuando vendes. Tú acuerdas el precio con la otra persona. Solo usas créditos si eliges una función adicional, como publicar más ventas de las gratuitas o destacar un artículo.</p>
-      <p>MiBatute es tu <strong>mercado de pulgas digital</strong>: la idea de un mercado de pulgas, ahora en tu celular o computador. Explora sin recorrer puestos: busca algo específico por categoría y ubicación, o simplemente echa un vistazo y descubre un tesoro inesperado.</p>
+      <p>En Mercaremate no descontamos un porcentaje del precio de tu artículo cuando vendes. Tú acuerdas el precio con la otra persona. Solo usas créditos si eliges una función adicional, como publicar más ventas de las gratuitas o destacar un artículo.</p>
+      <p>En Mercaremate puedes <strong>buscar publicaciones por categoría y ubicación</strong> para comprar, vender o recibir una donación.</p>
       <h3>También una alternativa a Facebook Marketplace, cuidando tu privacidad</h3>
-      <p>Publica sin vincular tu perfil de Facebook ni exponer tu vida personal en esa red. El contacto se centra en los artículos: la conversación con la otra persona se habilita por el chat interno de MiBatute, según el proceso de reserva o donación. No tienes que compartir tu teléfono ni tu correo para hablar; tú decides qué datos compartir para coordinar la entrega.</p>
+      <p>Publica sin vincular tu perfil de Facebook ni exponer tu vida personal en esa red. El contacto se centra en los artículos: la conversación con la otra persona se habilita por el chat interno de Mercaremate, según el proceso de reserva o donación. No tienes que compartir tu teléfono ni tu correo para hablar; tú decides qué datos compartir para coordinar la entrega.</p>
     </section>
 
     <section className="how-card how-role" aria-labelledby="how-role-title">
-      <div className="how-section-title"><Handshake size={21} aria-hidden="true"/><h2 id="how-role-title">MiBatute es un puente de comunicación</h2></div>
-      <p>Facilitamos las publicaciones y el contacto por el chat interno. MiBatute no es quien vende o dona el artículo, no recauda ni custodia su precio y no organiza su transporte o entrega.</p>
+      <div className="how-section-title"><Handshake size={21} aria-hidden="true"/><h2 id="how-role-title">Mercaremate es un puente de comunicación</h2></div>
+      <p>Facilitamos las publicaciones y el contacto por el chat interno. Mercaremate no es quien vende o dona el artículo, no recauda ni custodia su precio y no organiza su transporte o entrega.</p>
       <p>Quien vende o dona es responsable de describir el artículo con honestidad y cumplir lo acordado. Quien compra o recibe debe revisar el artículo y las condiciones antes de aceptar. Ustedes acuerdan directamente el pago, el lugar y la forma de entrega, y cada participante responde por sus propias actuaciones.</p>
-      <p className="how-callout">MiBatute no garantiza el cumplimiento de los acuerdos entre usuarios. Esto no elimina las obligaciones que legalmente correspondan a la plataforma ni los derechos de los participantes. Consulta los <a href="/terminos">Términos y condiciones</a>.</p>
+      <p className="how-callout">Mercaremate no garantiza el cumplimiento de los acuerdos entre usuarios. Esto no elimina las obligaciones que legalmente correspondan a la plataforma ni los derechos de los participantes. Consulta los <a href="/terminos">Términos y condiciones</a>.</p>
     </section>
 
     <div className="how-modes">
@@ -66,7 +65,7 @@ export default function HowItWorks({ onBack, reuseImpact }) {
         <p>Publica hasta 3 artículos de venta activos al mismo tiempo, gratis y sin comisión por venta. Con al menos una donación disponible, con foto y descripción, puedes tener 4 ventas activas gratis. El precio máximo es de <strong>{SALE_PRICE_LIMIT_LABEL} por artículo</strong>.</p>
         <ol>
           <li><strong>Crea tu publicación.</strong> Agrega fotos reales, precio, ubicación y una descripción honesta del estado del artículo.</li>
-          <li><strong>Revisa a las personas interesadas.</strong> Consulta sus perfiles y acuerda los detalles por el chat de MiBatute.</li>
+          <li><strong>Revisa a las personas interesadas.</strong> Consulta sus perfiles y acuerda los detalles por el chat de Mercaremate.</li>
           <li><strong>Coordina la entrega.</strong> Confirma el acuerdo con la otra persona y marca la operación como finalizada cuando corresponda.</li>
         </ol>
         <p className="how-callout">¿Ya ocupaste tus 3 cupos gratuitos, o 4 con una donación disponible? Publicar otra requiere <strong>1 crédito ($2.500 COP)</strong>. Al finalizar una venta liberas un espacio gratuito.</p>
@@ -95,7 +94,7 @@ export default function HowItWorks({ onBack, reuseImpact }) {
 
     <section className="how-card how-privacy" aria-labelledby="how-privacy-title">
       <div className="how-section-title"><ShieldCheck size={21} aria-hidden="true"/><h2 id="how-privacy-title">El contacto es por el chat, por tu seguridad</h2></div>
-      <p>La comunicación entre las personas de una operación se realiza únicamente por el chat de MiBatute. No mostramos automáticamente a la contraparte tu correo, teléfono ni la dirección personal de tu cuenta.</p>
+      <p>La comunicación entre las personas de una operación se realiza únicamente por el chat de Mercaremate. No mostramos automáticamente a la contraparte tu correo, teléfono ni la dirección personal de tu cuenta.</p>
       <p>Quien vende o dona decide por el chat qué datos necesita compartir para coordinar la entrega. Cada persona controla sus propios datos: no tienes que entregar tu número de teléfono para conversar.</p>
       <p>No publiques teléfonos, correos ni usuarios o enlaces de redes sociales en títulos, descripciones o fotos. Usa el chat interno. Incumplir esta norma puede generar sanciones, previa revisión del equipo.</p>
       <p>No enviamos automáticamente datos de contacto de compradores, vendedores, donantes ni personas que reciben una donación a su contraparte. Ustedes deciden qué compartir por el chat para coordinarse. La información podrá suministrarse cuando corresponda por una obligación legal o un requerimiento de autoridad, conforme a la <a href="/privacidad">Política de privacidad</a>.</p>
@@ -125,7 +124,7 @@ export default function HowItWorks({ onBack, reuseImpact }) {
     <section className="how-packs" aria-labelledby="how-packs-title">
       <div className="how-section-title"><Coins size={21} aria-hidden="true"/><h2 id="how-packs-title">Elige tus cupos adicionales</h2></div>
       <p className="how-packs-intro">Un cupo adicional equivale a 1 crédito. Puedes usarlo para una publicación de venta adicional, un destacado o una postulación adicional, según los límites de cada función.</p>
-      <p className="how-support-copy"><strong>Desde $2.500 COP: menos que muchos cafés de cafetería.</strong> Al comprar créditos ayudas a mantener funcionando MiBatute y sus funciones gratuitas. Comprar es opcional.</p>
+      <p className="how-support-copy"><strong>Desde $2.500 COP: menos que muchos cafés de cafetería.</strong> Al comprar créditos ayudas a mantener funcionando Mercaremate y sus funciones gratuitas. Comprar es opcional.</p>
       <div className="how-pack-grid">{packs.map(pack=><div className="how-pack" key={pack.credits}>
         <h3>{pack.credits} {pack.credits===1?'cupo':'cupos'}</h3>
         <p className="how-pack-credits">{pack.credits} {pack.credits===1?'crédito':'créditos'}</p>

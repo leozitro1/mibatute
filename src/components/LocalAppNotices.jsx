@@ -70,7 +70,7 @@ export function LocalNoticeBanner({notice,onClose,onView,container,actionLabel})
   return createPortal(<aside ref={panel} key={`${notice.uid}:${notice.group}:${notice.at}`} className="local-notice-banner" data-kind={notice.kind} role="status" aria-live="polite" aria-atomic="true">
     <span className="local-notice-icon"><Icon size={22} aria-hidden="true" /></span>
     <div className="local-notice-content">
-      <span className="local-notice-eyebrow">MiBatute <span>· Ahora</span></span>
+      <span className="local-notice-eyebrow">Mercaremate <span>· Ahora</span></span>
       <strong>{notice.preview ? 'Así se verá un mensaje' : message ? 'Te llegó un mensaje' : accepted ? '¡Tu solicitud fue aceptada!' : 'Alguien está interesado'}</strong>
       {notice.context && <p className="local-notice-context">{notice.context}</p>}
       <p>{notice.body || LOCAL_NOTICE_TEXT[notice.kind]}</p>

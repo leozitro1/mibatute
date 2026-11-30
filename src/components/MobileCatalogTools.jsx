@@ -79,7 +79,7 @@ export default function MobileCatalogTools({ search, onSearch, value, onChange, 
       onCancel={event => {event.preventDefault();setOpen(false);}} onClose={() => setOpen(false)}
       onClick={event => {if (event.target === event.currentTarget) setOpen(false);}}>
       <form onSubmit={event => {event.preventDefault();onChange(draft);setOpen(false);}}>
-        <header><div><h2 id={titleId}>Encuentra tu próximo hallazgo</h2><p>Elige dónde y qué quieres ver.</p></div><button type="button" aria-label="Cerrar filtros" onClick={() => setOpen(false)}><X size={21} /></button></header>
+        <header><div><h2 id={titleId}>Filtra las publicaciones</h2><p>Elige dónde y qué quieres ver.</p></div><button type="button" aria-label="Cerrar filtros" onClick={() => setOpen(false)}><X size={21} /></button></header>
         <div className="mobile-catalog-sheet-body">
           <label htmlFor={`${fieldId}-city`}>Ciudad<select id={`${fieldId}-city`} value={draft.city} onChange={event => change({city:event.target.value})}>{cities.map(city => <option key={city.city}>{city.city}</option>)}</select></label>
           <label htmlFor={`${fieldId}-locality`}>Localidad<select id={`${fieldId}-locality`} value={draft.locality} onChange={event => change({locality:event.target.value})}><option value="Todas">Todas las localidades</option>{localities.map(locality => <option key={locality}>{locality}</option>)}</select></label>

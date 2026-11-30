@@ -47,7 +47,7 @@ export function mergeInboxNotifications(previous,messages,startedAt=Date.now()) 
   const receipts=(messages||[]).filter(message=>message.receipt_id).map(message=>({
     id:`inbox-${message.receipt_kind||'system'}-${message.receipt_id}`,type:'system_notice',
     receipt_id:message.receipt_id,receipt_kind:message.receipt_kind||'system',created_at:message.created_at,
-    title:String(message.title||'Mensaje de MiBatute').slice(0,512),
+    title:String(message.title||'Mensaje de Mercaremate').slice(0,512),
     read:!!message.read_at,unreadCount:message.read_at?0:1,
     ...(bellReads.has(receiptKey(message))?{bellRead:true}:{}),
   }));

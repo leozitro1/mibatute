@@ -18,7 +18,7 @@ const shortCategoryNames={
 };
 
 export default function FeaturedTicker({ items = [], onItemClick, category = 'Todo' }) {
-  const heading=category&&category!=='Todo'?`Destacados ${shortCategoryNames[category]||category.replaceAll('&','y')}`:'Destacados';
+  const heading=category&&category!=='Todo'?`Publicaciones destacadas en ${shortCategoryNames[category]||category.replaceAll('&','y')}`:'Publicaciones destacadas';
   const [seed] = useState(() => Math.floor(Math.random() * 0x100000000));
   const list = useMemo(() => orderFeaturedItems(items, seed), [items, seed]);
   const scroller = useRef(null);
@@ -28,17 +28,17 @@ export default function FeaturedTicker({ items = [], onItemClick, category = 'To
     <section aria-labelledby="featured-title" className="mb-6">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 id="featured-title" className="flex min-w-0 items-center gap-2 text-lg font-black text-gray-800">
-          <Star size={18} className="shrink-0 text-yellow-600 fill-yellow-400" aria-hidden="true" /><span>{heading}</span>
+          <Star size={18} className="featured-ticker-star shrink-0" aria-hidden="true" /><span>{heading}</span>
         </h2>
         {list.length > 1 && <div className="flex shrink-0 gap-2">
           <button type="button" aria-label="Destacados anteriores" title="Destacados anteriores"
             onClick={() => scroller.current?.scrollBy({ left: -scroller.current.clientWidth, behavior: 'smooth' })}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 hover:border-forest-green">
+            className="featured-ticker-control">
             <ArrowLeft size={16} aria-hidden="true" />
           </button>
           <button type="button" aria-label="Siguientes destacados" title="Siguientes destacados"
             onClick={() => scroller.current?.scrollBy({ left: scroller.current.clientWidth, behavior: 'smooth' })}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 hover:border-forest-green">
+            className="featured-ticker-control">
             <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>}
@@ -57,10 +57,10 @@ export default function FeaturedTicker({ items = [], onItemClick, category = 'To
           return <button key={item.id} type="button" aria-label={`Destacado: ${title}`}
             disabled={inReview} aria-disabled={inReview} title={inReview ? 'Publicación en revisión' : undefined}
             onClick={() => { if (!inReview) onItemClick?.(item); }}
-            className={`flex w-60 max-w-full shrink-0 snap-start flex-col overflow-hidden rounded-lg border border-yellow-200 bg-white text-left ${inReview ? 'cursor-not-allowed' : 'hover:border-yellow-500'} focus-visible:outline-forest-green`}>
+            className={`flex w-60 max-w-full shrink-0 snap-start flex-col overflow-hidden featured-ticker-card rounded-lg border bg-white text-left ${inReview ? 'cursor-not-allowed' : ''} focus-visible:outline-forest-green`}>
             <div className="relative aspect-[4/3] w-full shrink-0 bg-gray-100">
               {image && <img src={image} alt={title} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
-              <span className="absolute left-2 top-2 rounded bg-yellow-400 px-2 py-1 text-[10px] font-black text-gray-900">DESTACADO</span>
+              <span className="featured-ticker-label absolute left-2 top-2">Destacado</span>
               {!isSale && <span
                 title={`${requestCount} ${requestCount === 1 ? 'solicitud de donación' : 'solicitudes de donación'}`}
                 className="absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-lg bg-white/95 px-2 py-1 text-[11px] font-bold text-gray-800 shadow-sm">
@@ -72,11 +72,11 @@ export default function FeaturedTicker({ items = [], onItemClick, category = 'To
               </div>}
             </div>
             <div className={`w-full min-w-0 p-3 ${inReview ? 'opacity-70' : ''}`}>
-              <p className="mb-1 truncate text-xs text-forest-green">
+              <p className="mb-1 break-words text-xs text-forest-green">
                 {item.city || item.ciudad}{(item.locality || item.localidad_es) ? `, ${item.locality || item.localidad_es}` : ''}
               </p>
-              <h3 className="truncate text-sm font-black text-gray-800" title={title}>{title}</h3>
-              <p className="mt-2 text-sm font-black text-forest-green">
+              <h3 className="text-sm font-semibold text-gray-800" title={title}>{title}</h3>
+              <p className="listing-price mt-2">
                 {isSale ? Number(item.price ?? item.precio ?? 0).toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }) : 'GRATIS'}
               </p>
             </div>

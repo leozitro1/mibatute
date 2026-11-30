@@ -17,7 +17,7 @@ export default function StaffEmailPreview(){
   </div>
   <p className="staff-email-preview-subject"><strong>Asunto:</strong> {email.subject}</p>
   <div className="staff-email-preview-frame"><iframe title={`Vista previa: ${item.title}`} srcDoc={email.html} sandbox="" referrerPolicy="no-referrer" style={{width:mobile?'375px':'100%'}} /></div>
-  <p className="staff-item-detail">Los enlaces están desactivados en esta vista. El correo real abre MiBatute y pide iniciar sesión. El aspecto puede variar en Gmail, Outlook y otras aplicaciones; la recepción real se comprobará cuando autorices una prueba de envío.</p>
+  <p className="staff-item-detail">Los enlaces están desactivados en esta vista. El correo real abre Mercaremate y pide iniciar sesión. El aspecto puede variar en Gmail, Outlook y otras aplicaciones; la recepción real se comprobará cuando autorices una prueba de envío.</p>
   <details><summary>Ver versión de texto sin formato</summary><pre className="staff-email-preview-text">{email.text}</pre></details>
   </>}
  </details>;

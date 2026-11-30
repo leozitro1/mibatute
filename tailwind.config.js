@@ -7,9 +7,9 @@ export default {
   theme: {
     extend: {
       colors: {
-        'forest-green': '#2D5A27',
-        'treasure-gold': '#FFB703',
-        'smoke-white': '#F8F9FA',
+        'forest-green': 'var(--brand-green)',
+        'treasure-gold': 'var(--brand-gold)',
+        'smoke-white': 'var(--page-background)',
       },
     },
   },

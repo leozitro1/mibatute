@@ -13,11 +13,10 @@ export default function Footer({ onHowItWorks, hideBrand = false }) {
     <footer className="site-footer mt-8 border-t border-gray-200 bg-white">
       <div className="site-footer-content mx-auto max-w-7xl px-4 py-4">
         <div className="flex flex-col items-center gap-2">
-          {!hideBrand && <Link to="/" className="inline-flex w-fit items-center gap-2" aria-label="MiBatute, ir al inicio">
-            <img src="/logo.png" alt="" width="32" height="32" className="h-8 w-8 object-contain" />
+          {!hideBrand && <Link to="/" className="inline-flex w-fit items-center" aria-label="Mercaremate, ir al inicio">
             <span>
-              <span className="block text-lg font-extrabold text-gray-900">Mi<span className="text-forest-green">Batute</span></span>
-              <span className="block text-xs text-gray-500">mi basura, tu tesoro</span>
+              <span className="footer-brand">Mercaremate</span>
+              <span className="block text-xs text-gray-500">Compra libre. Vende sin comisiones.</span>
             </span>
           </Link>}
           <nav aria-label="Enlaces del pie de página" className="site-footer-nav w-full">
@@ -25,7 +24,7 @@ export default function Footer({ onHowItWorks, hideBrand = false }) {
             <Link className={`${linkClass} site-footer-advertising`} to="/publicidad">Publicidad</Link>
             <Link className={linkClass} to="/terminos">Términos y condiciones</Link>
             <Link className={linkClass} to="/privacidad">Privacidad</Link>
-            <Link className={linkClass} to="/privacidad#responsable">Responsable de MiBatute</Link>
+            <Link className={linkClass} to="/privacidad#responsable">Responsable de Mercaremate</Link>
             <Link className={linkClass} to="/pagos">Pagos y devoluciones</Link>
             <Link className={linkClass} to="/cookies">Cookies y preferencias</Link>
             <Link className={linkClass} to="/datos-personales">Solicitudes de datos</Link>
@@ -39,7 +38,7 @@ export default function Footer({ onHowItWorks, hideBrand = false }) {
           </nav>
         </div>
         <div className="mt-2 flex flex-wrap items-center justify-center gap-x-6 gap-y-1 border-t border-gray-100 pt-3 text-center text-xs text-gray-500">
-          <span>© {today.getFullYear()} MiBatute. Reutilizar es cuidar.</span>
+          <span>© {today.getFullYear()} Mercaremate</span>
           <time dateTime={today.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })}>{date}</time>
         </div>
       </div>

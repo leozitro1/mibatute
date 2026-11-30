@@ -21,7 +21,7 @@ const networks = [
 ];
 
 export default function SocialBar() {
-  return <section className="catalog-social-bar" aria-label="Redes sociales de MiBatute">
+  return <section className="catalog-social-bar" aria-label="Redes sociales de Mercaremate">
     <p>Síguenos en redes</p>
     <div className="catalog-social-icons">
       {networks.map(({ name, Icon }) => <button key={name} type="button" disabled aria-label={name} title={name}>

@@ -6,7 +6,7 @@ test('every transactional email has matching HTML and plain text, context-specif
  assert.equal(EMAIL_PREVIEWS.length,11);
  for(const example of EMAIL_PREVIEWS){
   const {subject,text,html}=renderActivityEmail(example);
-  assert.equal(subject,`MiBatute · ${example.title}`);
+  assert.equal(subject,`Mercaremate · ${example.title}`);
   assert.ok(text.includes(example.detail));assert.ok(html.includes(example.detail));
   assert.match(text,/Tu seguridad primero/);assert.match(html,/Tu seguridad primero/);
   assert.match(html,/<html lang="es">/);assert.match(html,/max-width:600px/);
@@ -42,7 +42,7 @@ test('publication highlights the individual price and credit notices distinguish
 test('only paid top-up emails identify MITRIAPP without treating it as the legal operator',()=>{
  const purchase=renderActivityEmail(EMAIL_PREVIEWS.find(item=>item.kind==='credits_purchase'));
  assert.match(purchase.text,/comercio puede aparecer como MITRIAPP/);assert.match(purchase.html,/comercio puede aparecer como MITRIAPP/);
- assert.match(purchase.text,/recarga de créditos de MiBatute/);
+ assert.match(purchase.text,/recarga de créditos de Mercaremate/);
  for(const item of EMAIL_PREVIEWS.filter(item=>item.kind!=='credits_purchase'))assert.doesNotMatch(renderActivityEmail(item).text,/MITRIAPP/);
 });
 

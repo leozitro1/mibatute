@@ -10,7 +10,7 @@ const TYPES = {
   request: { icon: HandHeart, label: 'Solicitud' },
   accepted: { icon: CheckCheck, label: 'Aceptación' },
   delivery: { icon: Truck, label: 'Entrega' },
-  system: { icon: ShieldCheck, label: 'MiBatute' },
+  system: { icon: ShieldCheck, label: 'Mercaremate' },
   publication: { icon: Package, label: 'Publicación' },
 };
 

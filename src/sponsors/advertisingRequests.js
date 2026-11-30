@@ -2,7 +2,7 @@ import { safeSponsorUrl } from './model.js';
 
 export const AD_FORMATS = [
   { id: 'sidebar', label: 'Menú lateral', detail: 'Espacio junto a los filtros', icon: 'sidebar', explanation: 'Tu aviso aparecerá en el bloque publicitario del menú lateral de la página principal, junto a los filtros. Rotará con otros anuncios y podrá mostrarse en la categoría, ciudad y localidad que elijas. No es una publicación destacada ni garantiza una posición fija.' },
-  { id: 'listing', label: 'Lista de productos', detail: 'Tarjeta dentro del catálogo', icon: 'listing', explanation: 'Tu aviso aparecerá como una tarjeta identificada con Publicidad, entre los artículos de la página principal y los resultados relacionados con la categoría y ubicación que elijas. Habrá como máximo una publicidad por página, con posición aleatoria que permanece fija durante la lectura. El botón abrirá tu enlace en otra pestaña; no creará una compra ni un chat en MiBatute.' },
+  { id: 'listing', label: 'Lista de productos', detail: 'Tarjeta dentro del catálogo', icon: 'listing', explanation: 'Tu aviso aparecerá como una tarjeta identificada con Publicidad, entre los artículos de la página principal y los resultados relacionados con la categoría y ubicación que elijas. Habrá como máximo una publicidad por página, con posición aleatoria que permanece fija durante la lectura. El botón abrirá tu enlace en otra pestaña; no creará una compra ni un chat en Mercaremate.' },
 ];
 export const AD_REQUEST_STATES = { pending: 'Pendiente de revisión', approved: 'Aprobada', changes_requested: 'Cambios solicitados', rejected: 'Rechazada' };
 export function advertisingFormatLabel(id) {

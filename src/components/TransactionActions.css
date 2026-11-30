@@ -1,14 +1,14 @@
 .profile-delivery-button { display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 12px;border:1px solid transparent;border-radius:6px;font-size:12px;font-weight:600;line-height:1.3; }
 .profile-delivery-button svg { flex-shrink:0; }
-.profile-delivery-button:focus-visible { outline:2px solid #26734d;outline-offset:3px; }
+.profile-delivery-button:focus-visible { outline:2px solid var(--brand-green);outline-offset:3px; }
 .profile-delivery-button:disabled { opacity:.5;cursor:wait; }
-.profile-delivery-confirm { background:#26734d;color:#fff;border-color:#26734d; }
+.profile-delivery-confirm { background:var(--brand-green);color:var(--card-background);border-color:var(--brand-green); }
 .profile-delivery-confirm:hover:not(:disabled) { background:#1d603e; }
-.profile-delivery-cancel { background:#fff;color:#b42318;border-color:#edc6c3; }
+.profile-delivery-cancel { background:var(--card-background);color:#b42318;border-color:#edc6c3; }
 .profile-delivery-cancel:hover:not(:disabled) { background:#fff1f0; }
-.profile-delivery-chat { background:#fff;color:#374151;border-color:#c9cdd2; }
-.profile-delivery-chat:hover:not(:disabled) { background:#f3f8f4;border-color:#26734d; }
-.sale-management-actions { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid #e5e7eb;padding-top:12px; }
+.profile-delivery-chat { background:var(--card-background);color:#374151;border-color:#c9cdd2; }
+.profile-delivery-chat:hover:not(:disabled) { background:#f3f8f4;border-color:var(--brand-green); }
+.sale-management-actions { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--border-neutral);padding-top:12px; }
 .sale-management-actions .profile-delivery-button:disabled { cursor:not-allowed; }
 @media(max-width:639px) {
   .profile-delivery-button { min-width:0;padding-inline:8px;gap:6px; }
@@ -21,15 +21,15 @@
   .product-detail[data-owner-management="true"] .donation-mobile-label { display:none; }
   .product-detail[data-owner-management="true"] .donation-desktop-label { display:inline; }
   .product-detail[data-owner-management="true"] .donation-desktop-icon { display:block;flex-shrink:0; }
-  .product-detail[data-owner-management="true"] .donation-management-status { padding:0 0 12px;margin-bottom:14px;border:0;border-bottom:1px solid #e1e7dc;border-radius:0;background:transparent; }
-  .product-detail[data-owner-management="true"] .donation-management-status > p:first-child { font-size:13px;font-weight:600;color:#345737; }
-  .product-detail[data-owner-management="true"] .donation-management-status > p:last-child { font-size:12px;font-weight:400;line-height:1.5;color:#69756a; }
+  .product-detail[data-owner-management="true"] .donation-management-status { padding:0 0 12px;margin-bottom:14px;border:0;border-bottom:1px solid var(--border-neutral);border-radius:0;background:transparent; }
+  .product-detail[data-owner-management="true"] .donation-management-status > p:first-child { font-size:13px;font-weight:600;color:var(--brand-dark); }
+  .product-detail[data-owner-management="true"] .donation-management-status > p:last-child { font-size:12px;font-weight:400;line-height:1.5;color:var(--text-muted); }
   .product-detail[data-owner-management="true"] .donation-management-recipient { padding:0;border:0;border-radius:0;background:transparent; }
-  .product-detail[data-owner-management="true"] .donation-management-actions { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;border-top:1px solid #e1e7dc;padding-top:12px; }
-  .product-detail[data-owner-management="true"] .donation-management-actions > button { display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-width:0;min-height:44px;margin:0;padding:8px;border:1px solid #c9cdd2;border-radius:8px;background:#fff;color:#374151;font-size:12px;font-weight:600;line-height:1.3;text-transform:none;letter-spacing:0;box-shadow:none; }
-  .product-detail[data-owner-management="true"] .donation-management-actions > .donation-action-deliver { border-color:#26734d;background:#26734d;color:#fff; }
-  .product-detail[data-owner-management="true"] .donation-management-actions > .donation-action-cancel { border-color:#edc6c3;background:#fff;color:#b42318; }
-  .product-detail[data-owner-management="true"] .donation-management-actions > .donation-action-chat:hover:not(:disabled) { border-color:#26734d;background:#f3f8f4; }
+  .product-detail[data-owner-management="true"] .donation-management-actions { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;border-top:1px solid var(--border-neutral);padding-top:12px; }
+  .product-detail[data-owner-management="true"] .donation-management-actions > button { display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-width:0;min-height:44px;margin:0;padding:8px;border:1px solid #c9cdd2;border-radius:8px;background:var(--card-background);color:#374151;font-size:12px;font-weight:600;line-height:1.3;text-transform:none;letter-spacing:0;box-shadow:none; }
+  .product-detail[data-owner-management="true"] .donation-management-actions > .donation-action-deliver { border-color:var(--brand-green);background:var(--brand-green);color:var(--card-background); }
+  .product-detail[data-owner-management="true"] .donation-management-actions > .donation-action-cancel { border-color:#edc6c3;background:var(--card-background);color:#b42318; }
+  .product-detail[data-owner-management="true"] .donation-management-actions > .donation-action-chat:hover:not(:disabled) { border-color:var(--brand-green);background:#f3f8f4; }
   .product-detail[data-owner-management="true"] .donation-management-actions > .donation-action-deliver:hover:not(:disabled) { background:#1d603e; }
   .product-detail[data-owner-management="true"] .donation-management-actions > .donation-action-cancel:hover:not(:disabled) { background:#fff1f0; }
 

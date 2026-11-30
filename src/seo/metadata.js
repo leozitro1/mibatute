@@ -2,20 +2,20 @@ import { LEGAL_READY } from '../legal/config.js';
 import { policies } from '../legal/policies.js';
 
 export const SITE_URL = 'https://www.mibatute.com';
-export const HOME_TITLE = 'MiBatute | Publica gratis y dale otra oportunidad';
-export const HOME_DESCRIPTION = 'Lo que ya no usas puede ser un gran hallazgo. Publica gratis, vende sin comisión por venta o dona tus artículos en MiBatute y dales una segunda oportunidad.';
+export const HOME_TITLE = 'Mercaremate | Compra, vende y dona cerca de ti';
+export const HOME_DESCRIPTION = 'Encuentra avisos de tu ciudad. Publica gratis, vende sin comisión por venta o dona tus artículos en Mercaremate.';
 export const LEGAL_PATHS = [...Object.keys(policies), '/datos-personales'];
 export const PRIVATE_PATHS = ['/gestion/operaciones', '/gestion/direccion', '/auth/callback', '/reset-password'];
 export function metadataFor(pathname) {
-  if (pathname === '/publicidad') return { title: 'Publicidad | MiBatute', description: 'Solicitudes de pauta en MiBatute.', path: pathname, index: false };
+  if (pathname === '/publicidad') return { title: 'Publicidad | Mercaremate', description: 'Solicitudes de pauta en Mercaremate.', path: pathname, index: false };
   if (pathname === '/') return { title: HOME_TITLE, description: HOME_DESCRIPTION, path: '/', index: true };
   if (LEGAL_PATHS.includes(pathname)) {
-    const page = policies[pathname] || { title: 'Solicitudes de datos personales', intro: 'Solicita acceso, corrección o supresión de tus datos personales en MiBatute.' };
-    return { title: `${page.title} | MiBatute`, description: page.intro, path: pathname, index: LEGAL_READY };
+    const page = policies[pathname] || { title: 'Solicitudes de datos personales', intro: 'Solicita acceso, corrección o supresión de tus datos personales en Mercaremate.' };
+    return { title: `${page.title} | Mercaremate`, description: page.intro, path: pathname, index: LEGAL_READY };
   }
-  return { title: 'Acceso privado | MiBatute', description: 'Área de acceso de MiBatute.', path: pathname, index: false };
+  return { title: 'Acceso privado | Mercaremate', description: 'Área de acceso de Mercaremate.', path: pathname, index: false };
 }
 export const organization = {
-  '@context': 'https://schema.org', '@type': 'WebSite', name: 'MiBatute',
-  alternateName: 'Mi Batute', url: SITE_URL, inLanguage: 'es-CO', description: HOME_DESCRIPTION,
+  '@context': 'https://schema.org', '@type': 'WebSite', name: 'Mercaremate',
+  alternateName: 'Mercaremate.com', url: SITE_URL, inLanguage: 'es-CO', description: HOME_DESCRIPTION,
 };
