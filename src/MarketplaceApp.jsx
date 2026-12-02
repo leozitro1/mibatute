@@ -1,10 +1,12 @@
+import { CATALOG_ORDER, EMPTY_PRICE_RANGE, rememberSearch } from './components/catalogSearch.js';
+import { CatalogPriceEditor } from './components/CatalogPriceFields.jsx';
 import { assertArticleEditable } from './supabase/articleEditing.js';
 import { isCatalogReservationHidden } from './components/catalogVisibility.js';
 import { cleanCatalogFavorites, favoriteLifecycle, isFavoriteFinished } from './components/catalogFavorites.js';
 // src/App.jsx
 import { Fragment, lazy, Suspense, useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { Routes, Route } from "react-router-dom";
-import { Clock, Heart, ImageOff, Trash2, Eye, EyeOff, ChevronLeft, ChevronRight, ChevronDown, LayoutGrid, MapPin, SlidersHorizontal, BriefcaseBusiness, Gift, Tag, Star, BadgeCheck, RotateCcw } from "lucide-react";
+import { Clock, Heart, ImageOff, Trash2, Eye, EyeOff, ChevronLeft, ChevronRight, ChevronDown, LayoutGrid, MapPin, SlidersHorizontal, Gift, Tag, Star, BadgeCheck, RotateCcw } from "lucide-react";
 import { articleShareUrl, sharedArticleId } from "./components/articleShare.js";
 import Navbar from "./components/Navbar";
 import Footer from './components/Footer.jsx';
@@ -50,7 +52,7 @@ import { readArticleContext, donationNotificationTarget, readNotificationChatCon
 import { saleDeletionBlocked, isSaleApproved } from './components/articleState.js';
 import { queryArticlesWithCondition } from "./supabase/articleQuery";
 
-import { CATEGORY_TREE } from "./data/categories.js";
+import useProductTaxonomy from "./data/useProductTaxonomy.js";
 import useLocations from "./data/useLocations.js";
 import { supabase } from "./supabase/supabaseClient";
 import { readAccountProfile, publicationAccessError, articleOwnerMarketPaused } from './supabase/accountProfile.js';
@@ -112,7 +114,6 @@ const PUBLICATION_TYPES = [
   { key: "todo", label: "Todas", icon: <LayoutGrid size={16} aria-hidden="true" /> },
   { key: "venta", label: "Ventas", icon: <Tag size={16} aria-hidden="true" /> },
   { key: "destacado", label: "Destacadas", icon: <Star size={16} aria-hidden="true" /> },
-  { key: "servicios", label: "Servicios", icon: <BriefcaseBusiness size={16} aria-hidden="true" />, disabled: true },
   { key: "donacion", label: "Donaciones", icon: <Gift size={16} aria-hidden="true" /> },
 ];
 // ✅ helper: id robusto
@@ -213,6 +214,7 @@ function resolveInterestedMax(item) {
 }
 
 export default function MarketplaceApp() {
+  const CATEGORY_TREE = useProductTaxonomy();
   const { ACTIVE_COLOMBIA_DATA: COLOMBIA_DATA } = useLocations();
   const mobileApp = useMobileApp();
   const publicationNow = usePublicationClock();
@@ -243,6 +245,57 @@ export default function MarketplaceApp() {
     }
   }, []);
 
+  const [accountFavorites, setAccountFavorites] = useState({ uid: null, items: [] });
+  const [favoriteError, setFavoriteError] = useState('');
+  const favoriteRequest = useRef(0);
+  const uidForFavorites = currentUser?.id;
+  const favorites = uidForFavorites
+    ? (accountFavorites.uid === uidForFavorites ? accountFavorites.items : [])
+    : catalogSaves.favorites;
+
+  const refreshFavorites = useCallback(async uid => {
+    const request = ++favoriteRequest.current;
+    const { data, error } = await supabase.rpc('my_article_favorites');
+    if (!error && request === favoriteRequest.current) setAccountFavorites({ uid, items: data || [] });
+    return error;
+  }, []);
+
+  useEffect(() => {
+    if (!uidForFavorites) return;
+    let active = true;
+    const refresh = () => void refreshFavorites(uidForFavorites);
+    async function sync() {
+      const guest = readCatalogSaves();
+      const ids = guest.favorites.map(item => item.id).filter(id => articleShareUrl(id, window.location.href));
+      if (ids.length) {
+        const { error } = await supabase.rpc('merge_article_favorites', { p_articles: ids });
+        if (!active) return;
+        if (!error) updateCatalogSaves({ ...readCatalogSaves(), favorites: [] });
+        else setFavoriteError('No se pudieron importar los favoritos locales.');
+      }
+      refresh();
+    }
+    void sync();
+    window.addEventListener('focus', refresh);
+    const timer = window.setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+    return () => { active = false; window.removeEventListener('focus', refresh); window.clearInterval(timer); };
+  }, [uidForFavorites, refreshFavorites, updateCatalogSaves]);
+
+  async function toggleFavorite(favorite, remove) {
+    if (!uidForFavorites) {
+      updateCatalogSaves({ ...catalogSaves, favorites: remove
+        ? favorites.filter(item => item.id !== favorite.id) : [...favorites, favorite] });
+      return;
+    }
+    setFavoriteError('');
+    const table = supabase.from('article_favorites');
+    const result = remove ? await table.delete().eq('user_id', uidForFavorites).eq('article_id', favorite.id)
+      : await table.insert({ user_id: uidForFavorites, article_id: favorite.id });
+    if ((result.error && result.error.code !== '23505') || await refreshFavorites(uidForFavorites)) {
+      setFavoriteError('No se pudieron actualizar los favoritos.');
+    }
+  }
+
   const mobileViewHistory = useRef(['home']);
   useEffect(() => {
     const history = mobileViewHistory.current;
@@ -260,7 +313,7 @@ export default function MarketplaceApp() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   useEffect(() => {
     const favorites = cleanCatalogFavorites(catalogSaves.favorites,
-      selectedProduct ? [...products, selectedProduct] : products, publicationNow);
+      selectedProduct ? [...products, selectedProduct] : products, publicationNow, { retainUnavailable: true });
     if (favorites !== catalogSaves.favorites) updateCatalogSaves({ ...catalogSaves, favorites });
   }, [catalogSaves, products, selectedProduct, publicationNow, updateCatalogSaves]);
   const sharedArticleRef = useRef(sharedArticleId(window.location.href));
@@ -276,6 +329,7 @@ export default function MarketplaceApp() {
   useDetailScroll(!!selectedProduct);
 
   function openCatalogArticle(item) {
+    rememberSearch(searchTerm);
     if (!isUserBlocked) setSelectedProduct(item);
   }
 
@@ -293,7 +347,8 @@ export default function MarketplaceApp() {
   const [minCondition, setMinCondition] = useState(0);
   const [conditionDraft, setConditionDraft] = useState(0);
   const [hiddenAdsOwnerId, setHiddenAdsOwnerId] = useState(null);
-  const [sortOrder, setSortOrder] = useState("random"); // random | newest | oldest
+  const [sortOrder, setSortOrder] = useState("random");
+  const [priceRange,setPriceRange] = useState(EMPTY_PRICE_RANGE);
   const [mobileCatalog, setMobileCatalog] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   useEffect(() => {
     const media = window.matchMedia('(max-width: 767px)');
@@ -315,17 +370,18 @@ export default function MarketplaceApp() {
   const [realtimeRevision, setRealtimeRevision] = useState(0);
   const reconnectTimerRef = useRef(null);
   const homeRequestRef = useRef(0);
+  const homeSearchAbort = useRef(null);
   const listingCacheRef = useRef(null);
   if (!listingCacheRef.current) listingCacheRef.current = createListingCache();
   const personalArticlesRef = useRef({ uid: null, rows: null });
   const listingRef = useRef(null);
   const hasCatalogFilters = selectedCategory !== 'Todo' || !!selectedSubcategory || selectedLocality !== 'Todas'
-    || quickTipo !== 'todo' || onlyVerified || minCondition > 0 || sortOrder !== 'random' || !!selectedSeller
+    || quickTipo !== 'todo' || onlyVerified || minCondition > 0 || sortOrder !== 'random' || !!selectedSeller || !!priceRange.minPrice || !!priceRange.maxPrice
     || (!!currentUser?.id && hiddenAdsOwnerId === currentUser.id);
   const resetCatalogFilters = () => {
     setSelectedCategory('Todo');setSelectedSubcategory('');setExpandedCategory(null);
     setSelectedLocality('Todas');setQuickTipo('todo');setOnlyVerified(false);
-    setMinCondition(0);setConditionDraft(0);setSortOrder('random');setHiddenAdsOwnerId(null);
+    setMinCondition(0);setConditionDraft(0);setSortOrder('random');setPriceRange(EMPTY_PRICE_RANGE);setHiddenAdsOwnerId(null);
     setSelectedSeller(null);setPageSelection({key:'',page:1});
   };
 
@@ -335,16 +391,20 @@ export default function MarketplaceApp() {
   }, [searchTerm]);
 
   const listingCampaigns = useSponsorSlots('listing', {city:selectedCity,locality:selectedLocality,category:selectedCategory}, currentView==='home' && !selectedSeller);
-  const listingCampaign = listingCampaigns.find(campaign=>listingCampaignMatches(campaign,debouncedSearch));
-  const localSponsoredEligible = !!listingCampaign;
+  const mobileListing = mobileCatalog || mobileApp;
+  const visibleCampaigns = listingCampaigns.filter(campaign => (!mobileListing || campaign.badge !== 'desktop-local-preview') && listingCampaignMatches(campaign, debouncedSearch))
+    .slice(0, mobileListing ? 1 : 2);
+  const sponsorSlotCount = visibleCampaigns.length;
   const homeFilters = useMemo(() => ({
     sellerId: selectedSeller?.id || null,
+    ...priceRange,
     search: debouncedSearch, category: selectedCategory, subcategory: selectedSubcategory,
     city: selectedCity, locality: selectedLocality, kind: quickTipo, onlyActive: false, onlyVerified, minCondition,
     hideOwn: !!currentUser?.id && hiddenAdsOwnerId === currentUser.id, sort: sortOrder, featuredSeed,
-    layout: mobileCatalog || mobileApp ? 'mobile' : 'desktop', desktopPageSize: localSponsoredEligible ? 11 : 12, mobilePageRows: mobileApp ? 10 : 4, mobileUniformGrid: true,
+    layout: mobileListing ? 'mobile' : 'desktop',
+    desktopPageSize: mobileListing ? 12 - sponsorSlotCount : 18, mobilePageRows: mobileApp ? 10 : 4, mobileUniformGrid: true,
   }), [debouncedSearch, selectedCategory, selectedSubcategory, selectedCity, selectedLocality,
-    quickTipo, onlyVerified, minCondition, hiddenAdsOwnerId, sortOrder, featuredSeed, currentUser?.id, mobileCatalog, mobileApp, localSponsoredEligible, selectedSeller]);
+    quickTipo, onlyVerified, minCondition, hiddenAdsOwnerId, sortOrder, priceRange, featuredSeed, currentUser?.id, mobileListing, mobileApp, sponsorSlotCount, selectedSeller]);
   const homeFilterKey = JSON.stringify([homeFilters, currentUser?.id]);
   useEffect(() => {
     if (homeBusy || homeError || searchTerm !== debouncedSearch || currentView !== 'home' || document.visibilityState !== 'visible') return;
@@ -365,7 +425,6 @@ export default function MarketplaceApp() {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editArticle, setEditArticle] = useState(null);
 
-  const saleInFlightRef = useRef(false);
 
   // ✅ Chat global
   const [chatOpen, setChatOpen] = useState(null);
@@ -1150,6 +1209,9 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
 
   const load = useCallback(async ({ refreshPersonal = false, reuseCached = false } = {}) => {
     const request = ++homeRequestRef.current;
+    homeSearchAbort.current?.abort();
+    const controller = new AbortController();
+    homeSearchAbort.current = controller;
     const catalogVersion = catalogVersionRef.current;
     const cacheKey = JSON.stringify([homeFilters, requestedPage, currentUser?.id || null]);
     if (!reuseCached || refreshPersonal) listingCacheRef.current.clear();
@@ -1167,7 +1229,8 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     try {
     const { data: pageData, error: pageError } = await supabase.rpc("home_article_page", {
       p_filters: homeFilters, p_page: requestedPage,
-    });
+    }).abortSignal(controller.signal);
+    if (controller.signal.aborted || request !== homeRequestRef.current) return;
     if (pageError) throw pageError;
     if (homeFilters.sellerId && pageData?.sellerId !== homeFilters.sellerId) throw new Error('Falta activar el filtro de vendedor en el catálogo.');
     const sharedId = sharedArticleRef.current;
@@ -1175,7 +1238,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     const pageIds = [...new Set([...pageData.ids, ...pageData.featuredIds, ...(sharedId ? [sharedId] : [])])];
     // ✅ Solo columnas necesarias para el listado — sin select("*")
     const columns = `article_view_totals(view_count),id, titulo, title, mode, tipo, estado, status, size_class,
-         city, locality, location_reference, description,
+         city, locality, location_reference, description, catalog_attributes, inventory_available, inventory_reserved, inventory_added, inventory_limit, inventory_sold, inventory_withdrawn,
          price, interested_count, usuario_id, owner_id, buyer_id,
          ganador_id, winner_id, recipient_id,
          reserved_at, delivered_at, updated_at, created_at, publication_expires_at, catalog_hide_at,
@@ -1213,7 +1276,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     if (ownerIds.length) {
       const { data: owners, error: ownersErr } = await supabase
         .from("usuarios_publicos")
-        .select("id,nombre,foto_url,ciudad,localidad,account_verified,seller_registered,is_blocked,bloqueado,ban_until")
+        .select("id,nombre,foto_url,ciudad,localidad,account_verified,seller_registered,is_blocked,bloqueado,ban_until,member_since")
         .in("id", ownerIds);
 
       if (ownersErr) console.log("Error cargando usuarios_publicos:", ownersErr);
@@ -1506,6 +1569,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
   }, [selectedCity, COLOMBIA_DATA]);
 
   const handlePublishClick = () => {
+    if (!CATEGORY_TREE.some(category => category.subs.length)) return alert("El catálogo aún no está disponible. Recarga e intenta de nuevo.");
     if (!currentUser) return setIsAuthOpen(true);
     const error = publicationAccessError(currentUser);
     if (error) return alert(error);
@@ -1603,34 +1667,19 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     load({ refreshPersonal: true });
   };
 
-  const handleBuy = async (productId, useCredit = false) => {
-    const uid = getActiveUid();
-    if (!uid) {
-      setIsAuthOpen(true);
-      return { success: false, error: "Debes iniciar sesion para comprar." };
-    }
-    if (isUserBlocked) return { success: false, error: "Tu cuenta esta bloqueada." };
-    if (saleInFlightRef.current) return { success: false, error: "Ya hay una compra en proceso." };
-    const product = products.find(item => String(item.id) === String(productId)) || selectedProduct;
-    if (product && isInReview(product)) {
-      return { success: false, error: "Este articulo esta en revision." };
-    }
-
-    saleInFlightRef.current = true;
-    try {
-      const { article, balance } = await transitionSale(supabase, productId, "reserve", useCredit);
-      if (Number.isInteger(balance)) notifyCreditBalance(uid, balance);
-      applyArticleUpdate(article);
+  const handleSaleContact = async (item, quantity) => {
+    if (!getActiveUid()) {
       setSelectedProduct(null);
-      alert("Solicitud de compra enviada. Para hablar con el vendedor, él debe aprobar la compra y abrir el chat.");
-      loadNotifications().catch(error => console.error("Error actualizando notificaciones:", error));
-      return { success: true, data: article };
-    } catch (error) {
-      if (!['SALE_CREDIT_REQUIRED', 'SALE_LIMIT_REACHED', 'INSUFFICIENT_CREDITS'].includes(error.code)) console.error("Error reservando venta:", error);
-      return { success: false, error: error.message || "No se pudo reservar el articulo.", code: error.code, quote: error.quote };
-    } finally {
-      saleInFlightRef.current = false;
+      setIsAuthOpen(true);
+      return { success: true };
     }
+    const { data, error } = await supabase.rpc('contact_sale_seller', {
+      p_article: getArticuloId(item), p_quantity: quantity,
+    });
+    if (error) return { success: false, error: error.message };
+    await openChatByArticleAndBuyer({ article: item, expectedChatId: data.id, fromInbox: true });
+    setSelectedProduct(null);
+    return { success: true };
   };
 
   // ✅ ELIMINAR PUBLICACIÓN
@@ -1700,7 +1749,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     const uid = getActiveUid();
 
     const base = products.filter((item) => {
-      if (!homePage.ids.includes(item.id)) return false;
+      if (!homePage.ids.includes(item.id) || item.inventory_available === 0) return false;
       if (articleOwnerMarketPaused(item, currentUser, publicationNow)) return false;
       if (isPublicationExpired(item, publicationNow)) return false;
       if (isCatalogReservationHidden(item, publicationNow)) return false;
@@ -1758,20 +1807,29 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
 
   // ✅ Artículos destacados (filtrados por búsqueda/categoría/ciudad igual que la lista principal)
   const featuredProducts = useMemo(() => {
-    return products.filter(p => homePage.featuredIds.includes(p.id) && p.isFeatured
+    return products.filter(p => homePage.featuredIds.includes(p.id) && p.isFeatured && p.inventory_available !== 0
       && (!selectedSeller || String(p.usuario_id || p.owner_id) === String(selectedSeller.id))
       && !articleOwnerMarketPaused(p, currentUser, publicationNow)
       && !isPublicationExpired(p, publicationNow)
       && ![p.estado, p.status].some(value => normEstado(value || "") === "reservado")
-      && normEstado(p.estado || p.status || "") !== "entregado");
+      && normEstado(p.estado || p.status || "") !== "entregado")
+      .sort((a,b)=>homePage.featuredIds.indexOf(a.id)-homePage.featuredIds.indexOf(b.id));
   }, [products, homePage.featuredIds, publicationNow, currentUser, selectedSeller]);
 
-  const showLocalSponsored = localSponsoredEligible && filteredProducts.length >= 4;
-  const localSponsoredIndex = showLocalSponsored ? localSponsoredInsertionIndex({
-    count: filteredProducts.length, layout: homeFilters.layout,
+  const hasSecondSponsor = visibleCampaigns.length > 1 && filteredProducts.length >= 7;
+  const sponsoredIndex = localSponsoredInsertionIndex({
+    count: filteredProducts.length - (hasSecondSponsor ? 2 : 0), layout: homeFilters.layout,
     seed: `${homeFilterKey}:${homePage.page}`,
-  }) : null;
-  const displayedCatalogCount = filteredProducts.length + (showLocalSponsored ? 1 : 0);
+  });
+  const sponsoredByIndex = new Map();
+  if (sponsoredIndex !== null && visibleCampaigns.length) {
+    sponsoredByIndex.set(sponsoredIndex, visibleCampaigns[0]);
+    if (hasSecondSponsor) {
+      const secondIndex = Math.min(filteredProducts.length - 2, Math.max(sponsoredIndex + 2, Math.floor(filteredProducts.length * 0.72)));
+      sponsoredByIndex.set(secondIndex, visibleCampaigns[1]);
+    }
+  }
+  const displayedCatalogCount = filteredProducts.length + sponsoredByIndex.size;
   const totalPages = homePage.pageCount ?? Math.max(1, Math.ceil(homePage.total / homeFilters.desktopPageSize));
   const changeHomePage = page => {
     setPageSelection({ key: homeFilterKey, page });
@@ -1793,7 +1851,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
   const savedSearchFilters = {
     term: searchTerm.trim(), city: selectedCity, locality: selectedLocality,
     category: selectedCategory, subcategory: selectedSubcategory, kind: quickTipo,
-    onlyVerified, minCondition, sort: sortOrder,
+    onlyVerified, minCondition, sort: sortOrder, ...priceRange,
   };
   const savedSearchId = JSON.stringify(savedSearchFilters);
   const loadedPublicItems = catalogProposal ? products.filter(item =>
@@ -1817,6 +1875,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     setMinCondition(search.minCondition);
     setConditionDraft(search.minCondition);
     setSortOrder(search.sort);
+    setPriceRange({minPrice:search.minPrice || '',maxPrice:search.maxPrice || ''});
   }
 
   function countSavedSearchMatches(search) {
@@ -1867,19 +1926,23 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     <details className="catalog-saves catalog-saves--favorites">
       <summary aria-label="Favoritos" title="Favoritos">
         <Heart size={19} aria-hidden="true" />
-        {catalogSaves.favorites.length > 0 && <span>{catalogSaves.favorites.length}</span>}
+        {favorites.length > 0 && <span>{favorites.length}</span>}
       </summary>
       <section className="catalog-saves-panel">
         <h2>Favoritos</h2>
-        <p>{catalogSaves.favorites.length}/{FAVORITES_LIMIT} guardados solo en este navegador.</p>
-        {catalogSaves.favorites.length === 0 && <p>Guarda artículos con el corazón.</p>}
+        <p>{uidForFavorites ? `${favorites.length} guardados en tu cuenta` : `${favorites.length}/${FAVORITES_LIMIT} guardados en este navegador`}</p>
+        {favorites.length === 0 && <p>Guarda artículos con el corazón.</p>}
         <ul>
-          {catalogSaves.favorites.map(favorite => {
+          {favorites.map(favorite => {
             const article = loadedPublicItems.find(item => String(getArticuloId(item)) === String(favorite.id));
             const loadedImage = article?.image_url || article?.imagen_url_principal || article?.imagenes || article?.imagenes_db;
             const image = favorite.image || (loadedImage ? cardImageUrl(pickImageSrc(loadedImage)) : null);
             const location = favorite.location || [article?.city || article?.ciudad, article?.locality || article?.localidad_es]
               .filter(Boolean).join(', ');
+            const life = favorite.lifecycle || {};
+            const favoriteState = { 'no-disponible': 'No disponible', agotado: 'Agotado', pausado: 'Pausado', paused: 'Pausado',
+              vendido: 'Vendido', sold: 'Vendido', entregado: 'Vendido', delivered: 'Vendido' }[life.status]
+              || (isFavoriteFinished(life, publicationNow) ? 'Vencido' : '');
             const content = (
               <>
                 <span className="catalog-saved-thumbnail" aria-hidden="true">
@@ -1889,6 +1952,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                 </span>
                 <span className="catalog-saved-item-copy">
                   <strong>{favorite.title}</strong>
+                  {favoriteState && <small>{favoriteState}</small>}
                   {location && <small><MapPin size={13} aria-hidden="true" />{location}</small>}
                 </span>
               </>
@@ -1899,14 +1963,14 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                   : <a className="catalog-saved-item-link" href={`/?articulo=${encodeURIComponent(favorite.id)}&design=catalogo`}>{content}</a>}
                 <button type="button" className="catalog-saved-remove" title="Quitar de favoritos"
                   aria-label={`Quitar de favoritos: ${favorite.title}`}
-                  onClick={() => updateCatalogSaves({ ...catalogSaves,
-                    favorites: catalogSaves.favorites.filter(item => item.id !== favorite.id) })}>
+                  onClick={() => void toggleFavorite(favorite, true)}>
                   <Trash2 size={17} aria-hidden="true" />
                 </button>
               </li>
             );
           })}
         </ul>
+        {favoriteError && <p role="status">{favoriteError}</p>}
         {catalogStorageError && <p role="status">El navegador no permitió conservar los cambios al cerrar la página.</p>}
       </section>
     </details>
@@ -1984,15 +2048,13 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     if ([item?.estado, item?.status].some(value => normEstado(value) === 'reservado')) return null;
     if (!catalogProposal || isUserBlocked || !articleShareUrl(id, window.location.href)) return null;
     const title = item.title || item.titulo || 'Artículo';
-    const isFavorite = catalogSaves.favorites.some(favorite => favorite.id === id);
+    const isFavorite = favorites.some(favorite => favorite.id === id);
     const image = item.image_url || item.imagen_url_principal || item.imagenes || item.imagenes_db;
     const location = [item.city || item.ciudad, item.locality || item.localidad_es].filter(Boolean).join(', ');
     return (
       <button type="button" className="catalog-favorite" aria-pressed={isFavorite}
         aria-label={`${isFavorite ? 'Quitar de favoritos' : 'Guardar en favoritos'}: ${title}`}
-        onClick={() => updateCatalogSaves({ ...catalogSaves, favorites: isFavorite
-          ? catalogSaves.favorites.filter(favorite => favorite.id !== id)
-          : [...catalogSaves.favorites, { id, title, location, image: image ? cardImageUrl(pickImageSrc(image)) : null, lifecycle: favoriteLifecycle(item) }] })}>
+        onClick={() => void toggleFavorite({ id, title, location, image: image ? cardImageUrl(pickImageSrc(image)) : null, lifecycle: favoriteLifecycle(item) }, isFavorite)}>
         <Heart size={18} fill={isFavorite ? 'currentColor' : 'none'} aria-hidden="true" />
       </button>
     );
@@ -2063,19 +2125,14 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
           listingRef.current?.focus({preventScroll:true});
         });
       }}
+      onContactSeller={handleSaleContact}
       onSolicitar={async (item, message, useCredit = false) => {
         const id = getArticuloId(item);
         if (!id) return alert("Este artículo no tiene id válido.");
 
-        const isVenta = normTipo(item?.mode || item?.tipo) === "venta";
-
-        if (isVenta) {
-          return handleBuy(id, useCredit);
-        } else {
-          const applyRes = await handleApply(id, message, useCredit);
-          if (applyRes?.success) setSelectedProduct(null);
-          return applyRes;
-        }
+        const applyRes = await handleApply(id, message, useCredit);
+        if (applyRes?.success) setSelectedProduct(null);
+        return applyRes;
       }}
       onOpenChat={async (item) => {
         // ✅ BLOQUEO REVISIÓN (detalle)
@@ -2237,13 +2294,13 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                     searchAccessory={savedSearchMenu}
                     filterAccessory={favoritesMenu}
                     value={{category:selectedCategory,subcategory:selectedSubcategory,city:selectedCity,locality:selectedLocality,
-                      kind:quickTipo,onlyVerified,minCondition,sort:sortOrder,hideOwn:!!currentUser?.id && hiddenAdsOwnerId === currentUser.id}}
+                      kind:quickTipo,onlyVerified,minCondition,sort:sortOrder,...priceRange,hideOwn:!!currentUser?.id && hiddenAdsOwnerId === currentUser.id}}
                     onChange={next => {
                       if(next.city!==selectedCity||next.locality!==selectedLocality)setSelectedSeller(null);
                       setSelectedCategory(next.category);setSelectedSubcategory(next.subcategory);setExpandedCategory(null);
                       setSelectedCity(next.city);setSelectedLocality(next.locality);setQuickTipo(next.kind);
                       setOnlyVerified(next.onlyVerified);setMinCondition(next.minCondition);setConditionDraft(next.minCondition);
-                      setSortOrder(next.sort);setHiddenAdsOwnerId(next.hideOwn ? currentUser?.id : null);
+                      setSortOrder(next.sort);setPriceRange(previous => previous.minPrice === next.minPrice && previous.maxPrice === next.maxPrice ? previous : {minPrice:next.minPrice,maxPrice:next.maxPrice});setHiddenAdsOwnerId(next.hideOwn ? currentUser?.id : null);
                     }}
                     categories={CATEGORY_TREE} cities={COLOMBIA_DATA} signedIn={!!currentUser?.id}
                     onSubmitSearch={() => listingRef.current?.scrollIntoView({behavior:'smooth',block:'start'})} />}
@@ -2252,12 +2309,8 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                     <div className="catalog-proposal-bar">
                       {!selectedSeller&&<h1>Encuentra lo que buscas en {selectedCity}</h1>}
                       <div className="catalog-proposal-types" role="group" aria-label="Tipo de publicación">
-                        {PUBLICATION_TYPES.map(({ key, label, icon, disabled }) => (
-                          <button key={key} type="button" disabled={disabled}
-                            aria-label={disabled ? `${label}, próximamente` : undefined}
-                            title={disabled ? 'Próximamente' : undefined}
-                            aria-pressed={disabled ? undefined : quickTipo === key}
-                            onClick={disabled ? undefined : () => setQuickTipo(key)}>
+                        {PUBLICATION_TYPES.map(({ key, label, icon }) => (
+                          <button key={key} type="button" aria-pressed={quickTipo === key} onClick={() => setQuickTipo(key)}>
                             {icon}<span>{label}</span>
                           </button>
                         ))}
@@ -2310,7 +2363,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                           {CATEGORY_TREE.map((cat) => {
                             const isActive = selectedCategory === cat.key;
                             const isExpanded = expandedCategory === cat.key;
-                            const panelId = `category-subs-${CATEGORY_TREE.indexOf(cat)}`;
+                            const panelId = `category-subs-${cat.id}`;
                             return (
                               <div key={cat.key} className="pt-1">
                                 <button
@@ -2331,8 +2384,8 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                                       : "bg-white text-gray-600 border-gray-200 hover:border-forest-green"
                                   }`}
                                 >
-                                  <CategoryIcon category={cat.key} />
-                                  <span className="min-w-0 flex-1 break-words">{cat.key}</span>
+                                  <CategoryIcon category={cat.key} icon={cat.icon} />
+                                  <span className="min-w-0 flex-1 break-words">{cat.label}</span>
                                   <ChevronDown size={16} className={`shrink-0 transition-transform motion-reduce:transition-none ${isExpanded ? 'rotate-180' : ''}`} aria-hidden="true" />
                                 </button>
 
@@ -2364,7 +2417,9 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                                         }`}
                                       >
                                         <span className={`text-[10px] ${selectedSubcategory === sub ? "text-white/90" : "text-gray-400"}`}>•</span>
-                                        <span className="truncate">{sub}</span>
+                                        {cat.children.find(child => child.key === sub)?.icon &&
+                                          <CategoryIcon icon={cat.children.find(child => child.key === sub).icon} />}
+                                        <span className="truncate">{cat.children.find(child => child.key === sub)?.label || sub}</span>
                                       </button>
                                     ))}
                                   </div>
@@ -2418,7 +2473,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                         summary={`${PUBLICATION_TYPES.find(type => type.key === quickTipo)?.label} / ${onlyVerified ? 'Solo cuentas verificadas' : 'Todas las cuentas'}`}>
                         <div className="space-y-4">
                           <div role="radiogroup" aria-label="Tipo de publicación" className="grid grid-cols-2 gap-2">
-                            {PUBLICATION_TYPES.filter(type => !type.disabled).map(type => (
+                            {PUBLICATION_TYPES.map(type => (
                               <label key={type.key} className="relative cursor-pointer min-w-0">
                                 <input type="radio" name="publication-type" value={type.key}
                                   checked={quickTipo === type.key} onChange={() => setQuickTipo(type.key)}
@@ -2444,12 +2499,14 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                             <span className="text-sm font-semibold text-gray-700">Orden</span>
                             <select aria-label="Orden de publicaciones" value={sortOrder} onChange={event => setSortOrder(event.target.value)}
                               className="min-w-0 min-h-11 max-w-[70%] rounded-md border border-gray-200 bg-white px-2 py-2 text-sm text-gray-700 focus-visible:outline-2 focus-visible:outline-forest-green">
-                              <option value="random">Aleatorias</option>
-                              <option value="newest">Más recientes</option>
-                              <option value="oldest">Más antiguas</option>
+                              {CATALOG_ORDER.map(([value,label])=><option key={value} value={value}>{label}</option>)}
                             </select>
                           </label>
                         </div>
+                      </FilterSection>
+                      <FilterSection id="price-filters" title="Precio unitario"
+                        summary={priceRange.minPrice || priceRange.maxPrice ? 'Rango aplicado' : 'Cualquier precio'}>
+                        <CatalogPriceEditor key={JSON.stringify(priceRange)} value={priceRange} onApply={setPriceRange} />
                       </FilterSection>
                       <FilterSection id="condition-filters" title="Estado del artículo"
                         icon={<BadgeCheck size={18} className="shrink-0 text-forest-green" aria-hidden="true" />}
@@ -2482,6 +2539,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                       {!selectedSeller && <FeaturedTicker
                         key={JSON.stringify([searchTerm.trim().toLowerCase(), selectedCategory, selectedSubcategory, selectedCity, selectedLocality, quickTipo, onlyVerified, hiddenAdsOwnerId, currentUser?.id])}
                         items={featuredProducts}
+                        preserveOrder={!!debouncedSearch.trim() || sortOrder !== 'random'}
                         category={selectedCategory}
                         onItemClick={openCatalogArticle}
                       />}
@@ -2552,9 +2610,10 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       title={item.title || item.titulo || "Sin título"}
       description={item.description || item.descripcion || ''}
       location={resolvedLocation}
-      category={getCategoria(item)}
+      category={CATEGORY_TREE.find(category => category.key === getCategoria(item))?.label || getCategoria(item)}
       mode={normTipo(item.mode || item.tipo || "donacion")}
       price={item.price || 0}
+      inventoryAvailable={item.inventory_available}
       image={resolvedImage}
       isFeatured={item.isFeatured || false}
       ownerVerified={item.owner_public?.account_verified===true}
@@ -2577,7 +2636,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       }}
     />
   </div>
-  {index === localSponsoredIndex && showLocalSponsored && <Suspense fallback={null}><ListingSponsoredCampaign key={listingCampaign.id} campaign={listingCampaign} /></Suspense>}
+  {sponsoredByIndex.has(index) && <Suspense fallback={null}><ListingSponsoredCampaign key={sponsoredByIndex.get(index).id} campaign={sponsoredByIndex.get(index)} /></Suspense>}
   </Fragment>
 );
 
@@ -2586,7 +2645,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                       ) : (
                         <div className="text-center py-20">
                           <p className="text-gray-400 font-bold">
-                            No encontramos nada con ese filtro. ¡Sé el primero en publicarlo!
+                            No encontramos publicaciones que coincidan con tu búsqueda y filtros.
                           </p>
                         </div>
                       )}
@@ -2714,6 +2773,11 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                 setIsManageOpen(false);
                 setManageArticle(null);
               }}
+              onAcquireCredits={() => {
+                setIsManageOpen(false);
+                setManageArticle(null);
+                setMobileCreditsUser({ id:currentUser.id, balance:currentUser.saldo });
+              }}
               onCancelSaleSuccess={async (updatedArticle) => {
                 const id = getArticuloId(updatedArticle || manageArticle);
                 const fresh = updatedArticle ? { success: true, data: updatedArticle } : await getArticleWithImages(id);
@@ -2770,7 +2834,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
 
       {['/terminos','/privacidad','/pagos','/cookies','/datos-personales','/normas'].map(path=><Route key={path} path={path} element={<Terms key={path} path={path}/>} />)}
       </Routes>
-      {mobileApp && mobileCreditsUser && mobileCreditsUser.id === currentUser?.id && !isUserBlocked && !wompiReturn &&
+      {mobileCreditsUser && mobileCreditsUser.id === currentUser?.id && !isUserBlocked && !wompiReturn &&
         <WompiReturnDialog key={`mobile-credits-${mobileCreditsUser.id}`} accountCredits={mobileCreditsUser} onClose={() => setMobileCreditsUser(null)}
           onConfirmed={balance => notifyCreditBalance(currentUser.id,balance)} />}
       {wompiReturn&&<WompiReturnDialog reference={wompiReturn.reference} transactionId={wompiReturn.transactionId}

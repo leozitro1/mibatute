@@ -42,7 +42,7 @@ try{
       if(url.pathname.endsWith('/postulaciones')&&url.searchParams.has('usuario_id'))rescueReads++;
     });
     await page.goto(appUrl);await page.getByRole('button',{name:'Ver perfil',exact:true}).click();
-    const tabs=page.locator('.profile-tabs'),pub=tabs.getByRole('button',{name:'Mis Publicaciones',exact:true}),rescue=tabs.getByRole('button',{name:'Mis Rescates',exact:true}),inbox=tabs.getByRole('button').nth(2);
+    const tabs=page.locator('.profile-tabs'),pub=tabs.getByRole('button',{name:'Mis Publicaciones',exact:true}),rescue=tabs.getByRole('button',{name:'Mis Compras',exact:true}),inbox=tabs.getByRole('button').nth(2);
     const badge=button=>button.locator('.bg-red-600');
     await badge(pub).filter({hasText:/^1$/}).waitFor();await badge(rescue).filter({hasText:/^1$/}).waitFor();await badge(inbox).filter({hasText:/^1$/}).waitFor();
     assert.equal(inboxReads,0,'Inbox badge appears before loading its body');assert.equal(rescueReads,0,'Rescue badge needs no rescue tab query');

@@ -3,7 +3,7 @@ import { createElement,useEffect,useRef,useState } from 'react';
 import { RefreshCw,Search,Eye,ShoppingBag,Gift,Package,MapPin,Tag,TrendingUp } from 'lucide-react';
 import { staffRpc } from './staffClient.js';
 import useLocations from "../data/useLocations.js";
-import { ARTICLE_CATEGORIES } from './moderation.js';
+import useProductTaxonomy from '../data/useProductTaxonomy.js';
 import './StaffStatistics.css';
 
 const number=value=>new Intl.NumberFormat('es-CO').format(value??0);
@@ -21,6 +21,7 @@ function Ranking({title,icon,rows,secondary}) {
 }
 
 export default function StaffStatistics({revision,onReady,onAccessExpired}) {
+ const categories=useProductTaxonomy();
   const { COLOMBIA_DATA } = useLocations();
   const [filters,setFilters]=useState({days:30,city:'',locality:'',category:''});
   const [refresh,setRefresh]=useState(0),[metric,setMetric]=useState('searches');
@@ -55,7 +56,7 @@ export default function StaffStatistics({revision,onReady,onAccessExpired}) {
         <option value={7}>Últimos 7 días</option><option value={30}>Últimos 30 días</option><option value={90}>Últimos 90 días</option></select></div>
       <div><label htmlFor="stats-city">Ciudad</label><StyledSelect id="stats-city" value={filters.city} onChange={event=>change('city',event.target.value)}><option value="">Todas las ciudades</option>{COLOMBIA_DATA.map(item=><option key={item.city}>{item.city}</option>)}</StyledSelect></div>
       <div><label htmlFor="stats-locality">Localidad</label><select id="stats-locality" value={filters.locality} disabled={!filters.city} onChange={event=>change('locality',event.target.value)}><option value="">Todas las localidades</option>{(COLOMBIA_DATA.find(item=>item.city===filters.city)?.localities||[]).map(item=><option key={item}>{item}</option>)}</select></div>
-      <div><label htmlFor="stats-category">Categoría</label><select id="stats-category" value={filters.category} onChange={event=>change('category',event.target.value)}><option value="">Todas las categorías</option>{ARTICLE_CATEGORIES.map(item=><option key={item}>{item}</option>)}</select></div>
+      <div><label htmlFor="stats-category">Categoría</label><select id="stats-category" value={filters.category} onChange={event=>change('category',event.target.value)}><option value="">Todas las categorías</option>{categories.map(item=><option key={item.key} value={item.key}>{item.label}</option>)}</select></div>
       <button type="button" className="staff-icon-button" title="Actualizar estadísticas" aria-label="Actualizar estadísticas" disabled={busy} onClick={()=>{setBusy(true);setError('');setRefresh(value=>value+1);}}><RefreshCw size={17} /></button>
     </div>
     {error&&<p className="staff-error" role="alert">{error}</p>}

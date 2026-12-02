@@ -10,7 +10,7 @@ export default function ProfileListFilters({ value, onChange, rescates = false, 
   const active = Object.keys(DEFAULT_PROFILE_FILTERS).some(key => value[key] !== DEFAULT_PROFILE_FILTERS[key]);
   const inputClass = 'h-11 min-w-0 w-full rounded-lg border border-gray-200 bg-white px-2 text-xs text-gray-700 focus:border-forest-green focus:outline-none';
   return (
-    <section aria-label={rescates ? 'Filtros de mis rescates' : 'Filtros de mis publicaciones'} className="profile-list-filters" data-has-featured={!rescates}>
+    <section aria-label={rescates ? 'Filtros de mis compras' : 'Filtros de mis publicaciones'} className="profile-list-filters" data-has-featured={!rescates}>
       <div className="profile-list-toolbar">
         <label className="profile-list-search min-w-0">
           <span className="sr-only">Buscar</span>
@@ -56,7 +56,7 @@ export default function ProfileListFilters({ value, onChange, rescates = false, 
         <label className="min-w-0">
           <span className="mb-1 block text-xs font-semibold text-gray-600">Tipo</span>
           <select value={value.type} onChange={event => update('type', event.target.value)} className={inputClass}>
-            <option value="todos">Venta y regalo</option><option value="venta">Venta</option><option value="donacion">Donación / regalo</option>
+            <option value="todos">Ventas y donaciones</option><option value="venta">Venta</option><option value="donacion">Donación / regalo</option>
           </select>
         </label>
         <label className="min-w-0">

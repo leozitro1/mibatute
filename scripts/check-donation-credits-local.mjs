@@ -68,7 +68,7 @@ try {
   assert.equal((await status()).balance,2);
   assert.equal((await status()).freeAvailable,false);
   await page.getByRole('button',{name:'Ver perfil',exact:true}).click();
-  await page.getByRole('button',{name:'Mis Rescates',exact:true}).click();
+  await page.getByRole('button',{name:'Mis Compras',exact:true}).click();
   await page.getByText('2/3 solicitudes pendientes',{exact:true}).waitFor();
   await page.getByText('1 crédito retenido en solicitudes pendientes. El saldo muestra los disponibles.',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

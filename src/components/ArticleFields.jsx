@@ -1,4 +1,5 @@
-import { MAX_VENTA_COP, SALE_PRICE_LIMIT_LABEL } from '../config/salePriceLimit.js';
+import { categoryFields } from '../data/productTaxonomy.js';
+import ProductAttributeFields from './ProductAttributeFields.jsx';
 import ArticleSizeField from "./ArticleSizeField.jsx";
 import StyledSelect from "./StyledSelect.jsx";
 import { useId } from "react";
@@ -11,15 +12,17 @@ import "./ProductCondition.css";
 
 
 
-export default function ArticleFields({ formData, setFormData, categories, disabled = false, lockMode = false, section = 'all', hideMode = false, preserveLocation = false }) {
+export default function ArticleFields({ formData, setFormData, categories, disabled = false, lockMode = false, section = 'all', hideMode = false, preserveLocation = false, lockIdentity = false }) {
   const { LOCATIONS } = useLocations();
   const fieldId = useId();
   const CATEGORY_TREE = categories;
-  const CATEGORY_OPTIONS = categories.map(c => c.key);
+  const CATEGORY_OPTIONS = categories.filter(c => c.subs.length);
+  const active = categories.find(c => c.key === formData.category);
+  const conditionMode = active?.condition || 'required';
+  const attributes = categoryFields(categories, formData.category, formData.subcategory);
   const getSubsForCategory = (tree, category) => tree.find(c => c.key === category)?.subs || [];
   const subOptions = getSubsForCategory(categories, formData.category);
   const localities = LOCATIONS[formData.city] || [];
-  const exceedsMaxVenta = formData.mode === "venta" && Number(formData.price) > MAX_VENTA_COP;
   const condition = productCondition(formData.conditionScore) || productCondition(8);
   const rules=usePublicationRules();
   const titleError=publicationTextIssue(formData.title,rules);
@@ -41,7 +44,7 @@ export default function ArticleFields({ formData, setFormData, categories, disab
                 aria-invalid={!!titleError}
                 placeholder="Ej: Licuadora funcionando / repuestos..."
                 className="w-full border-2 border-gray-100 rounded-xl p-3 outline-none focus:border-forest-green"
-                disabled={disabled}
+                disabled={disabled || lockIdentity}
               />
               {titleError&&<p id={`${fieldId}-title-error`} role="status" className="mt-1 text-xs text-red-700">{titleError}</p>}
             </div>
@@ -59,16 +62,15 @@ export default function ArticleFields({ formData, setFormData, categories, disab
                       ...prev,
                       category: nextCategory,
                       subcategory: subs[0] || "",
+                      catalogAttributes: {},
+                      conditionScore: categories.find(c => c.key === nextCategory)?.condition === 'optional' ? null : prev.conditionScore ?? 8,
                     }));
                   }}
                   className="w-full border-2 border-gray-100 rounded-xl p-3 outline-none"
-                  disabled={disabled}
+                  disabled={disabled || lockIdentity}
                 >
-                  {CATEGORY_OPTIONS.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
+                  {!active && formData.category && <option value={formData.category}>{formData.category}</option>}
+                  {CATEGORY_OPTIONS.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
                 </select>
               </div>
 
@@ -77,20 +79,19 @@ export default function ArticleFields({ formData, setFormData, categories, disab
                 <label htmlFor={`${fieldId}-subcategory`} className="block text-[10px] font-black text-gray-400 uppercase mb-1">Subcategoría</label>
                 <select id={`${fieldId}-subcategory`}
                   value={formData.subcategory}
-                  onChange={(e) => setFormData({ ...formData, subcategory: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, subcategory: e.target.value, catalogAttributes: {} })}
                   className="w-full border-2 border-gray-100 rounded-xl p-3 outline-none"
-                  disabled={disabled}
+                  disabled={disabled || lockIdentity}
                 >
-                  {subOptions.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
+                  {formData.subcategory && !subOptions.includes(formData.subcategory) && <option>{formData.subcategory}</option>}
+                  {subOptions.map(key => <option key={key} value={key}>{active?.children?.find(child => child.key === key)?.label || key}</option>)}
                 </select>
               </div>
             </div>
-            <p className="text-xs text-gray-500">Elige la categoría más cercana. Si ninguna subcategoría encaja, selecciona «Otros».</p>
+            <p className="text-xs text-gray-500">Publica productos físicos. Los servicios, inmuebles, arriendos y vehículos motorizados completos y animales vivos no están permitidos.</p>
 
+            <ProductAttributeFields fields={attributes} values={formData.catalogAttributes} disabled={disabled || lockIdentity}
+              onChange={(id,value) => setFormData(previous => ({ ...previous, catalogAttributes: { ...previous.catalogAttributes, [id]: value } }))} />
             {/* Modo + precio */}
             {(!hideMode||formData.mode==='venta')&&<div className={hideMode?"grid grid-cols-1 gap-4":"grid grid-cols-1 sm:grid-cols-2 gap-4"}>
               {!hideMode&&<div>
@@ -104,8 +105,8 @@ export default function ArticleFields({ formData, setFormData, categories, disab
                   className="w-full border-2 border-gray-100 rounded-xl p-3 outline-none"
                   disabled={disabled || lockMode}
                 >
-                  <option value="donacion">Donación</option>
                   <option value="venta">Venta</option>
+                  <option value="donacion">Donación</option>
                 </select>
               </div>}
 
@@ -115,14 +116,11 @@ export default function ArticleFields({ formData, setFormData, categories, disab
                   value={formData.price}
                   onChange={(e) => setFormData({ ...formData, price: e.target.value })}
                   type="number"
-                  min="1" max={MAX_VENTA_COP}
+                  min="0" step="any"
                   placeholder="Ej: 20000"
-                  className={`w-full border-2 rounded-xl p-3 outline-none ${
-                    exceedsMaxVenta ? "border-red-300" : "border-gray-100"
-                  }`}
+                  className="w-full border-2 border-gray-100 rounded-xl p-3 outline-none"
                   disabled={disabled || formData.mode !== "venta"}
                 />
-                <p className={`text-[11px] mt-1 ${exceedsMaxVenta ? "text-red-600" : "text-gray-500"}`}>Tope por artículo: {SALE_PRICE_LIMIT_LABEL}.</p>
               </div>}
             </div>}
 
@@ -182,7 +180,11 @@ export default function ArticleFields({ formData, setFormData, categories, disab
             </>}
             {section!=='location'&&<>
             {/* Condición */}
-            <div style={{ '--condition-color': condition.color }}>
+            {conditionMode === 'optional' && <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={formData.conditionScore != null} disabled={disabled || lockIdentity}
+                onChange={event => setFormData(previous => ({ ...previous, conditionScore: event.target.checked ? 8 : null }))} />
+              Indicar la condición del producto</label>}
+            {conditionMode !== 'none' && (conditionMode !== 'optional' || formData.conditionScore != null) && <div style={{ '--condition-color': condition.color }}>
               <label htmlFor={`${fieldId}-conditionScore`} className="block text-[10px] font-black text-gray-400 uppercase mb-1">Estado del producto (1-10)</label>
               <input id={`${fieldId}-conditionScore`}
                 type="range"
@@ -195,7 +197,7 @@ export default function ArticleFields({ formData, setFormData, categories, disab
                 style={{ accentColor: condition.color }}
                 aria-valuetext={`${condition.score} de 10: ${condition.label}. ${condition.description}`}
                 aria-describedby={`${fieldId}-condition-guide`}
-                disabled={disabled}
+                disabled={disabled || lockIdentity}
               />
               <div className="product-condition-endpoints" aria-hidden="true"><span>1 · Muy deteriorado</span><span>10 · Nuevo</span></div>
               <div id={`${fieldId}-condition-guide`} className="product-condition-guide" aria-live="polite" aria-atomic="true">
@@ -205,6 +207,7 @@ export default function ArticleFields({ formData, setFormData, categories, disab
               </div>
             </div>
 
+            }
             <ArticleSizeField value={formData.sizeClass || ''} name={`${fieldId}-size`} onChange={sizeClass => setFormData(previous => ({ ...previous, sizeClass }))} disabled={disabled} />
 
             {/* Descripción */}

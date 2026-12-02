@@ -12,6 +12,10 @@ export function publicationDeletionMessage(status) {
   if (status.holdsSlot) {
     const date = new Date(status.releaseAt);
     if (!Number.isFinite(date.getTime())) throw new Error('No se pudo comprobar la fecha de liberación del cupo.');
+    if (status.retainsSaleCycle) {
+      message += `\n\nEl cupo de venta seguirá ocupado hasta el ${date.toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' })}.`;
+      return message;
+    }
     message += `\n\nYa pasaron las primeras 12 horas. El aviso dejará de verse, pero el cupo seguirá ocupado durante 10 días desde el borrado, hasta aproximadamente el ${date.toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' })}.`;
   } else if (status.active) {
     message += '\n\nSi el borrado se completa dentro de las primeras 12 horas, recuperas el cupo inmediatamente. Después de ese plazo, se retiene durante 10 días.';

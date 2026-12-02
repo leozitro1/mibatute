@@ -396,6 +396,8 @@ test('daily donation quota and paid publication rules are enforced by PostgreSQL
   });
   await t.test('half minimum wage applies to publication and direct edits without changing credits or donations', async()=>{
     await db.exec('reset role');
+    await db.exec('alter table public.articulos add column titulo text, add column categoria text, alter column price type numeric(12,2)');
+    await db.exec(await migration('2026-10-21-article-photo-order'));
     const sql=await migration('2026-11-24-half-minimum-wage-sale-limit');
     await db.exec(sql);await db.exec(sql);
     await reset();
@@ -412,6 +414,34 @@ test('daily donation quota and paid publication rules are enforced by PostgreSQL
     await db.exec("insert into market_minimum_wages values(2027,2000000,'test future configuration')");
     assert.equal(Number((await db.query('select sale_price_limit_cop(2027) as n')).rows[0].n),1000000);
     assert.equal(Number((await db.query('select sale_price_limit_cop(2026) as n')).rows[0].n),875452);
+  });
+  await t.test('the new price rule accepts large prices on publish and edit without changing credits or donations', async()=>{
+    await db.exec('reset role');
+    const sql=await migration('2026-11-30-remove-sale-price-cap');
+    await db.exec(sql);await db.exec(sql);
+    await reset();
+
+    for (const [index, price] of [50_000, 5_000_000, 500_000_000].entries()) {
+      const result=await publish(310+index,false,{price});
+      assert.equal(result.cost,0);
+      assert.equal(Number(result.article.price),price);
+    }
+    await reset();
+    const highPrice=12_345_678_901.25;
+    assert.equal((await publish(303,false,{price:highPrice})).cost,0);
+    await db.query('insert into articulo_imagenes(id,articulo_id,url,position) values($1,$2,$3,0)',[id(304),id(303),'https://example.com/test.jpg']);
+    const editedPrice=highPrice+100;
+    const {rows:[{article}]}=await db.query('select owner_save_article_photo_order($1,$2,$3) as article',
+      [id(303),[id(304)],{...payload('venta'),price:editedPrice}]);
+    assert.equal(Number(article.price),editedPrice);
+    await db.query('update articulos set price=$1 where id=$2',[highPrice,id(303)]);
+    assert.equal(Number((await db.query('select price from articulos where id=$1',[id(303)])).rows[0].price),highPrice);
+    for(const invalid of [0,-1,'NaN','Infinity']){
+      await assert.rejects(publish(305,false,{price:invalid}),/precio de venta/);
+      await assert.rejects(db.query('update articulos set price=$1 where id=$2',[invalid,id(303)]),/precio de venta/);
+    }
+    assert.equal((await publish(306,false,{mode:'donacion',price:0})).cost,0);
+    assert.equal((await sales()).balance,5);
   });
   await t.test('republication lasts exactly thirty days, preserves the original article and obeys expiry and quotas',async()=>{
     await db.exec('reset role;alter table public.articulos add column if not exists categoria text');

@@ -1,3 +1,4 @@
+import { formatSalePrice } from '../config/salePrice.js';
 import './ProductCardSummary.css';
 // src/components/ProductCard.jsx
 import { MapPin, Lock, Clock } from "lucide-react";
@@ -56,16 +57,7 @@ export function pickImageSrc(image) {
 
 function formatPrice(modeNorm, price) {
   if (modeNorm !== "venta") return "GRATIS";
-  const n = Number(price || 0);
-  try {
-    return new Intl.NumberFormat("es-CO", {
-      style: "currency",
-      currency: "COP",
-      maximumFractionDigits: 0,
-    }).format(isNaN(n) ? 0 : n);
-  } catch {
-    return `$${isNaN(n) ? 0 : n}`;
-  }
+  return formatSalePrice(price);
 }
 
 function toIntSafe(v) {
@@ -104,6 +96,7 @@ export default function ProductCard({
   location,
   mode,
   price,
+  inventoryAvailable,
   // ✅ NUEVO: estado del producto (1–10)
   conditionScore,
   condition,
@@ -300,7 +293,9 @@ export default function ProductCard({
         </div>
 
         <div className="product-card-actions flex items-center justify-between gap-2">
-          <span className="listing-price">{formattedPrice}</span>
+          <span className="listing-price">{formattedPrice}
+            {modeNorm === 'venta' && inventoryAvailable > 1 && <small className="block text-xs font-normal">por unidad · {inventoryAvailable} disponibles</small>}
+          </span>
 
           <button
             type="button"

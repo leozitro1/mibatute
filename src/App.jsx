@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import {LEGAL_LINKS} from './legal/config.js';
 import { STAFF_PATHS } from './staff/routes.js';
 
@@ -10,6 +10,8 @@ const AdvertisingPage=lazy(()=>import('./pages/AdvertisingPage.jsx'));
 
 export default function App() {
   const {pathname}=useLocation();
+  if(pathname==='/servicios'||pathname==='/servicios/')return <Navigate to="/" replace/>;
+  if(pathname==='/publicidad/servicios'||pathname==='/publicidad/servicios/')return <Navigate to="/publicidad" replace/>;
   if(pathname==='/publicidad')return <Suspense fallback={<p role="status">Cargando publicidad...</p>}><AdvertisingPage/></Suspense>;
   if(LEGAL_LINKS.some(([path])=>path===pathname))return <Suspense fallback={<p role="status">Cargando documento...</p>}><LegalPage key={pathname} path={pathname}/></Suspense>;
   if(pathname==='/admin'||pathname.startsWith('/master')) {

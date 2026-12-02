@@ -1,3 +1,4 @@
+import { taxonomyError } from '../data/productTaxonomy.js';
 // src/components/EditArticleModal.jsx
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -93,6 +94,9 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
       setLoading(false);
       return alert("Selecciona ciudad y localidad.");
     }
+    const taxonomyIssue = categories.some(row => row.key === formData.category)
+      ? taxonomyError(categories,formData,value=>validatePublicationText(value,'',cachedPublicationRules())) : '';
+    if (taxonomyIssue) { setLoading(false); return alert(taxonomyIssue); }
     const originalMode = getEditableArticle(fullArticle || article).mode;
     const payload = {
       ...formData,
@@ -306,7 +310,10 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
           </div>
 
           {orderChanged&&<p className="text-sm text-forest-green" role="status">Tienes un nuevo orden de fotos pendiente de guardar.</p>}
-          <ArticleFields formData={formData} setFormData={setFormData} categories={categories} preserveLocation
+          {(fullArticle || article)?.inventory_limit != null && <p className="rounded-xl bg-gray-50 p-3 text-sm text-gray-700">
+            Puedes corregir el precio, la descripción y las fotos del mismo producto. Usa «Gestionar inventario» en tu perfil para agregar, retirar o registrar ventas.
+          </p>}
+          <ArticleFields formData={formData} setFormData={setFormData} categories={categories} preserveLocation lockIdentity={(fullArticle || article)?.inventory_limit != null}
             disabled={refreshBusy || loading || addingBusy || !!imgBusyId} lockMode />
           {/* Guardar */}
           <button

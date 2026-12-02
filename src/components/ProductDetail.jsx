@@ -1,3 +1,6 @@
+import useProductTaxonomy from '../data/useProductTaxonomy.js';
+import { categoryFields } from '../data/productTaxonomy.js';
+import { formatSalePrice } from '../config/salePrice.js';
 import { AccountVerificationBadge } from './AccountVerification.jsx';
 import AutoCloseDetails from './AutoCloseDetails.jsx';
 // src/components/ProductDetail.jsx
@@ -87,20 +90,6 @@ function getCategory(item) {
 function getSubcategory(item) {
   return String(item?.subcategory ?? item?.subcategoria ?? "").trim();
 }
-function formatCOP(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return "";
-  try {
-    return new Intl.NumberFormat("es-CO", {
-      style: "currency",
-      currency: "COP",
-      maximumFractionDigits: 0,
-    }).format(n);
-  } catch {
-    return `$ ${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
-  }
-}
-
 function getConditionScore(item) {
   const raw =
     item?.estado_producto ??
@@ -117,6 +106,7 @@ export default function ProductDetail({
   isOpen,
   onClose,
   onSolicitar,
+  onContactSeller,
   user,
   onCategoryClick,
   onSubcategoryClick,
@@ -133,13 +123,13 @@ export default function ProductDetail({
   onSurfaceKeyDown,
 }) {
   const detailTitleId = useId();
+  const taxonomy = useProductTaxonomy();
   const requestPreview = !!requestContent;
   const publicationNow = usePublicationClock();
 
   const [message, setMessage] = useState("");
   const [msgContactError, setMsgContactError] = useState(null); // ✅ validación contacto en vivo
-  const [reserveConfirmOpen, setReserveConfirmOpen] = useState(false); // ✅ modal confirmación reserva
-  const [purchaseCreditQuote, setPurchaseCreditQuote] = useState(null);
+  const [interest, setInterest] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeImg, setActiveImg] = useState(0);
   const [compactGallery, setCompactGallery] = useState(false);
@@ -217,7 +207,9 @@ export default function ProductDetail({
   const isReviewing = estadoNorm === "en_revision";
 
   const priceRaw = item?.price ?? item?.precio ?? item?.valor ?? 0;
-  const priceCOP = formatCOP(priceRaw);
+  const priceCOP = formatSalePrice(priceRaw);
+  const availableUnits = item?.inventory_available ?? 1;
+  const interestQuantity = Math.min(interest, Math.max(1, availableUnits));
   const showPrice = tipoNorm === "venta" && Number(priceRaw) > 0;
 
   const isUnderReview = estadoNorm === "en_revision";
@@ -262,7 +254,6 @@ export default function ProductDetail({
     setCompactGallery(false);
     informationRef.current?.scrollTo({ top: 0 });
     setPhotoViewerOpen(false);
-    setPurchaseCreditQuote(null);
     submitLock.current = false;
 
     setHasApplied(false);
@@ -421,12 +412,13 @@ export default function ProductDetail({
     if (!calificarModal || calificarEstrellas < 1 || !user?.id) return;
     setCalificarLoading(true);
     try {
-      await supabase.from("reputacion").insert({
+      const { error } = await supabase.from("reputacion").insert({
         reviewer_id: user.id,
         reviewed_id: calificarModal.reviewedId,
         articulo_id: calificarModal.articuloId,
         estrellas: calificarEstrellas,
       });
+      if (error) throw error;
       setYaCalifiqueItem(true);
       setCalificarModal(null);
       setCalificarEstrellas(0);
@@ -560,48 +552,16 @@ export default function ProductDetail({
     }
   };
 
-  const handleReserve = async (useCredit = false) => {
-    if (submitLock.current) return;
+  const contactSeller = async () => {
+    if (submitLock.current || !onContactSeller) return;
     submitLock.current = true;
-
-    if (!user?.id) {
-      alert("Debes iniciar sesión para reservar este artículo.");
-      submitLock.current = false;
-      return;
-    }
-
-    if (isOwner) {
-      alert("Esta es tu publicación. No puedes reservar tu propio artículo.");
-      submitLock.current = false;
-      return;
-    }
-
-    if (isUnderReview) {
-      alert("Este artículo está EN REVISIÓN por moderación. Por ahora no se puede reservar.");
-      submitLock.current = false;
-      return;
-    }
-
-    if (!isAvailable) {
-      submitLock.current = false;
-      return;
-    }
-
+    setIsSubmitting(true);
     try {
-      setIsSubmitting(true);
-      if (useCredit && !window.confirm('Se retendra 1 credito para esta compra. Solo se devuelve si el vendedor rechaza o cancela la venta. ¿Continuar?')) return;
-      const result = await onSolicitar?.(item, "", useCredit);
-      if (result?.code === 'SALE_CREDIT_REQUIRED') {
-        setPurchaseCreditQuote(result.quote);
-        return;
-      }
-      if (!result?.success) throw new Error(result?.error || "No se pudo confirmar la compra.");
-    } catch (e) {
-      console.error("Error reservando:", e);
-      alert(e?.message || "No se pudo reservar. Intenta de nuevo.");
+      const result = await onContactSeller(item, interestQuantity);
+      if (!result?.success) alert(result?.error || 'No se pudo abrir la conversación.');
     } finally {
-      setIsSubmitting(false);
       submitLock.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -647,7 +607,7 @@ export default function ProductDetail({
   const descripcion = item?.descripcion || item?.description || "";
 
   const conditionScore = getConditionScore(item);
-  const condition = productCondition(conditionScore);
+  const condition = taxonomy.find(row => row.key === getCategory(item))?.condition === 'none' ? null : productCondition(conditionScore);
   const size = articleSize(item?.size_class);
 
   const ownerName = String(ownerNameResolved || "").trim().replace(/\s+/g, " ") || "Vendedor";
@@ -657,6 +617,11 @@ export default function ProductDetail({
   const cat = getCategory(item);
   const sub = getSubcategory(item);
   const hasCatTrail = !!(cat || sub);
+  const categoryEntry = taxonomy.find(row => row.key === cat);
+  const attributes = categoryFields(taxonomy,cat,sub).filter(field => {
+    const value = item.catalog_attributes?.[field.id];
+    return value != null && value !== '' && (!Array.isArray(value) || value.length);
+  });
 
   return (
     <>
@@ -816,7 +781,7 @@ export default function ProductDetail({
             <div className="mb-4 bg-yellow-50 border border-yellow-100 rounded-2xl p-4">
               <p className="text-sm font-black text-yellow-900">🚧 Publicación en revisión</p>
               <p className="text-xs text-yellow-900/80 font-bold mt-1">
-                Moderación está revisando este anuncio. Por ahora no se puede solicitar ni reservar.
+                Moderación está revisando este anuncio. {isGift ? 'Por ahora no se puede solicitar.' : 'Por ahora no se puede comprar.'}
               </p>
               <button onClick={safeClose} className="mt-3 w-full bg-gray-900 text-white py-3 rounded-2xl font-black" type="button">
                 CERRAR
@@ -837,7 +802,7 @@ export default function ProductDetail({
                   className={`text-[10px] font-black uppercase tracking-widest ${cat ? "text-forest-green hover:underline" : "text-gray-500"}`}
                   title={cat ? `Ver ${cat}` : "Sin categoría"}
                 >
-                  {cat || "Sin categoría"}
+                  {categoryEntry?.label || cat || "Sin categoría"}
                 </button>
 
                 {sub ? (
@@ -851,7 +816,7 @@ export default function ProductDetail({
                       className="text-[10px] font-black uppercase tracking-widest text-forest-green hover:underline"
                       title={`Ver ${cat ? `${cat} / ` : ""}${sub}`}
                     >
-                      {sub}
+                      {categoryEntry?.children?.find(row => row.key === sub)?.label || sub}
                     </button>
                   </>
                 ) : null}
@@ -898,7 +863,7 @@ export default function ProductDetail({
           {showPrice && (
             <div className="product-detail-price mb-6">
               <div className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-forest-green/10 border border-forest-green/20">
-                <span className="text-[10px] font-black uppercase tracking-widest text-forest-green">Precio</span>
+                <span className="text-[10px] font-black uppercase tracking-widest text-forest-green">Precio por unidad</span>
                 <span className="text-lg font-black text-gray-900">{priceCOP}</span>
               </div>
               <p className="mt-2 text-[10px] text-gray-400 font-bold uppercase tracking-widest">
@@ -907,6 +872,13 @@ export default function ProductDetail({
             </div>
           )}
 
+          {attributes.length > 0 && <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm mb-6">
+            {attributes.map(field => {
+              const value = item.catalog_attributes[field.id];
+              const display = Array.isArray(value) ? value.join(', ') : typeof value === 'boolean' ? (value ? 'Sí' : 'No') : String(value);
+              return <div key={field.id} className="min-w-0 break-words"><dt className="text-xs text-gray-500">{field.name}</dt><dd>{display}{field.unit && value !== 'Otra' && (field.type !== 'select' || /^\d+(?:[.,]\d+)?$/.test(display)) ? ` ${field.unit}` : ''}</dd></div>;
+            })}
+          </dl>}
           <div className="product-detail-description bg-smoke-white p-4 rounded-2xl mb-6">
             <h3 className="text-xs font-black text-gray-400 uppercase mb-2">Descripción de la publicación</h3>
             <p className="text-gray-600 text-sm leading-relaxed italic">
@@ -931,6 +903,9 @@ export default function ProductDetail({
               <AccountVerificationBadge userId={isOpen?ownerId:null} identity={
                 ownerId&&(staffPreview?onOpenOwner:onOpenSeller)?<button type="button" className="product-detail-owner-link product-detail-owner-name" title={staffPreview?'Abrir ficha del vendedor':`Ver publicaciones de ${ownerName}`} onClick={()=>{const seller={id:ownerId,nombre:ownerName};if(staffPreview)onOpenOwner(seller);else onOpenSeller({...seller,photo:ownerPhotoResolved,city:item?.owner_public?.ciudad,locality:item?.owner_public?.localidad,verified:item?.owner_public?.account_verified===true,sellerRegistered:item?.owner_public?.seller_registered===true,reputation:ownerReputacion});}}>{ownerName}</button>:<p className="product-detail-owner-name text-sm font-black text-gray-800" title={ownerName}>{ownerName}</p>
               } />
+              {item?.owner_public?.member_since && <p className="mt-1 text-xs text-gray-600">
+                En Mercaremate desde {new Intl.DateTimeFormat('es-CO', {month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(item.owner_public.member_since))}
+              </p>}
               {ownerReputacion !== null && (
                 <div className="flex items-center gap-0.5 mt-1">
                   {[1,2,3,4,5].map(s => (
@@ -1122,30 +1097,27 @@ export default function ProductDetail({
             </div>
           )}
 
-          {!requestPreview && !staffPreview && !isGift && isAvailable && !isOwner && !isUnderReview && !isPausado && (
+          {!requestPreview && !staffPreview && !isGift && onContactSeller && isAvailable && !isOwner && !isUnderReview && !isPausado && (
             <div className="mt-auto space-y-3 pt-6 border-t">
-              {purchaseCreditQuote ? (
-                <div className="space-y-3 text-sm text-gray-700">
-                  <p>Tus 5 cupos gratuitos están ocupados. Puedes tener hasta 3 compras adicionales, a 1 crédito cada una.</p>
-                  <p className="text-xs text-gray-500">El crédito se retiene hasta la entrega. Solo se devuelve si el vendedor rechaza o cancela; no si cancelas tú.</p>
-                  <p className="text-xs font-semibold">Saldo disponible: {purchaseCreditQuote.balance} créditos.</p>
-                  <button type="button" disabled={isSubmitting || purchaseCreditQuote.balance < 1} onClick={() => handleReserve(true)} className="min-h-11 w-full rounded-lg bg-forest-green px-3 py-3 font-semibold text-white disabled:opacity-50">Reservar con 1 crédito</button>
-                  {purchaseCreditQuote.balance < 1 && <p className="text-xs text-gray-500">Recarga desde tu perfil para usar un cupo adicional.</p>}
-                  <button type="button" onClick={() => setPurchaseCreditQuote(null)} className="min-h-11 text-xs font-semibold text-forest-green">Revisar cupos gratuitos</button>
-                </div>
-              ) : (
+              <p className="text-sm font-semibold">{availableUnits === 0 ? (item?.inventory_reserved > 0 ? 'Sin unidades disponibles por ahora' : 'Agotado') : `${availableUnits} ${availableUnits === 1 ? 'unidad disponible' : 'unidades disponibles'}`}</p>
+              {availableUnits > 1 && <label className="flex flex-wrap items-center gap-3 text-sm">
+                Cantidad de interés
+                <select className="rounded-lg border p-2" value={interestQuantity} onChange={event => setInterest(Number(event.target.value))}>
+                  {Array.from({length: availableUnits}, (_, index) => <option key={index + 1}>{index + 1}</option>)}
+                </select>
+                <span>Total orientativo: {formatSalePrice(Number(priceRaw) * interestQuantity)}</span>
+              </label>}
               <button
-                onClick={() => setReserveConfirmOpen(true)}
-                disabled={isSubmitting}
+                onClick={contactSeller}
+                disabled={isSubmitting || availableUnits === 0}
                 className="w-full bg-forest-green text-white py-4 rounded-2xl font-black text-lg hover:shadow-xl hover:-translate-y-1 transition-all disabled:opacity-50"
                 type="button"
               >
-                {isSubmitting ? "RESERVANDO..." : "RESERVAR"}
+                {isSubmitting ? "Abriendo chat…" : "Contactar vendedor"}
               </button>
-              )}
 
               <p className="text-[10px] text-center text-gray-400 font-bold uppercase tracking-widest">
-                Reserva primero y coordina el pago con el vendedor.
+                El precio es por unidad. Contactar es gratis. Acuerda el pago y la entrega con el vendedor.
               </p>
             </div>
           )}
@@ -1329,57 +1301,6 @@ export default function ProductDetail({
       <ArticlePhotoViewer images={images} activeIndex={activeImg} title={titulo} fallbackImage={FALLBACK_IMAGE} onChange={setActiveImg} onClose={() => setPhotoViewerOpen(false)} />
     )}
 
-    {/* ✅ Modal confirmación de reserva */}
-    {reserveConfirmOpen && (
-      <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
-        <div
-          className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-          onClick={() => { if (!isSubmitting) setReserveConfirmOpen(false); }}
-        />
-        <div role="dialog" aria-modal="true" aria-label="Confirmar reserva" className="marketplace-surface marketplace-modal reserve-confirmation relative w-full max-w-sm bg-white rounded-3xl shadow-2xl overflow-hidden">
-
-          <div className="marketplace-modal-header bg-forest-green px-6 pt-6 pb-5 text-white">
-            <p className="text-[10px] font-black uppercase tracking-widest opacity-75">Confirmación</p>
-            <h3 className="text-lg font-black mt-1 leading-snug">¿Confirmas la reserva?</h3>
-          </div>
-
-          <div className="px-6 py-5 space-y-3">
-            <p className="text-sm text-gray-700 font-medium leading-relaxed">
-              Al reservar este producto te comprometes a seguir la negociación cumpliendo con los términos de Mercaremate.
-            </p>
-            <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3">
-              <span className="text-base mt-0.5">⚠️</span>
-              <p className="text-xs text-amber-800 font-bold leading-snug">
-                Para hablar con el vendedor, él debe aprobar la compra y abrir el chat. El artículo quedará reservado mientras esperas.
-              </p>
-            </div>
-          </div>
-
-          <div className="px-6 pb-6 flex gap-3">
-            <button
-              type="button"
-              onClick={() => setReserveConfirmOpen(false)}
-              disabled={isSubmitting}
-              className="flex-1 py-3 rounded-2xl border-2 border-gray-200 text-gray-700 text-sm font-black uppercase tracking-wide hover:bg-gray-50 transition disabled:opacity-50"
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => {
-                setReserveConfirmOpen(false);
-                handleReserve();
-              }}
-              className="flex-1 py-3 rounded-2xl bg-forest-green text-white text-sm font-black uppercase tracking-wide hover:opacity-90 transition disabled:opacity-50"
-            >
-              {isSubmitting ? "Reservando..." : "Sí, comprar"}
-            </button>
-          </div>
-
-        </div>
-      </div>
-    )}
     </>
   );
 }

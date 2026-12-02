@@ -1,21 +1,23 @@
 .featured-ticker-track { min-width: 0; }
 .featured-ticker-track h3 { line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; }
 .featured-ticker-star { color: var(--premium-ink); fill: var(--brand-gold); }
-.featured-ticker-control {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--border-neutral);
-  border-radius: var(--radius-control);
-  background: var(--card-background);
-  color: var(--brand-dark);
+@media (pointer: fine) {
+  .featured-ticker-track,
+  .featured-ticker-card:not(:disabled) { cursor: grab; user-select: none; }
 }
-.featured-ticker-control:hover { border-color: var(--brand-green); background: var(--brand-light); }
+.featured-ticker-track.featured-ticker-track--dragging { scroll-snap-type: none; }
+.featured-ticker-track--dragging,
+.featured-ticker-track--dragging .featured-ticker-card:not(:disabled) { cursor: grabbing; }
 .featured-ticker-card { border-color: var(--premium-border); border-radius: var(--radius-card); }
 .featured-ticker-card:hover:not(:disabled) { border-color: var(--premium-ink); }
 .featured-ticker-label { padding: 4px 7px; background: var(--brand-gold); color: var(--text-main); border-radius: 6px; font-size: 10px; font-weight: 700; }
 .featured-ticker-card .listing-price { font-size: 1.125rem; }
+
+@media (max-width: 767px) {
+  .home-catalog #featured-title { gap: 4px; font-size: clamp(13px, 4vw, 16px); letter-spacing: -.015em; }
+  #featured-title .featured-ticker-star { width: 14px; height: 14px; }
+  #featured-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 
 @media (max-width: 767px), (display-mode: standalone) and (max-width: 1023px) {
   .featured-ticker-track { gap: 12px; }

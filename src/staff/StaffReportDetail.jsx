@@ -54,7 +54,7 @@ export default function StaffReportDetail({report,onClose,onOpenArticle,onResolv
             {data.sale_dispute.kind==='cancellation'&&<option value="restore_buyer">Cerrar y permitir que el comprador reserve de nuevo</option>}
             {data.sale_dispute.canCancel&&<option value="cancel_reservation">Cancelar esta reserva y volver a disponible</option>}
           </select></label>
-          <p>Retirar la pausa recupera el estado anterior cuando no quedan otros casos de pago abiertos. No certifica pagos, no marca entregas ni aplica sanciones. Una cancelación autorizada devuelve únicamente el crédito adicional de reserva, si existía.</p>
+          <p>Retirar la pausa recupera el estado anterior cuando no quedan otros casos de pago abiertos. No certifica pagos, no marca entregas ni aplica sanciones. Si una reserva antigua tiene un crédito retenido, la cancelación autorizada conserva la devolución aplicable.</p>
           <label>Motivo de la decisión<textarea className="staff-input" value={reason} onChange={event=>setReason(event.target.value)} required minLength={8} maxLength={500} rows={3} /></label>
           <p>Esta respuesta será visible para ambos participantes en el estado de su reserva.</p>
           <button type="submit" className="staff-button" disabled={busy}>{busy?'Guardando…':'Resolver caso'}</button>

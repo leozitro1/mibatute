@@ -6,7 +6,7 @@ import AdvertisingPreview from '../components/AdvertisingPreview.jsx';
 import AdvertisingReviewDialog from '../components/AdvertisingReviewDialog.jsx';
 import AdvertisingSubmission from '../components/AdvertisingSubmission.jsx';
 import useLocations from '../data/useLocations.js';
-import { CATEGORY_TREE } from '../data/categories.js';
+import useProductTaxonomy from '../data/useProductTaxonomy.js';
 import { supabase } from '../supabase/supabaseClient.js';
 import { uploadArticleImage } from '../supabase/articleService.js';
 import { databaseActionError } from '../supabase/databaseActionError.js';
@@ -25,6 +25,7 @@ async function rpc(name, args) {
 }
 
 export default function AdvertisingPage() {
+  const CATEGORY_TREE = useProductTaxonomy();
   const [searchParams, setSearchParams] = useSearchParams();
   const summaryRequested = searchParams.has('solicitud'), requestedId = searchParams.get('solicitud')?.toLowerCase() || '';
   const historyOnly = searchParams.get('vista') === 'solicitudes';
@@ -123,7 +124,7 @@ export default function AdvertisingPage() {
   const ownDetails = details?.key === detailKey ? details.request : null;
   const summaryError = !isAdvertisingRequestId(requestedId) ? 'El enlace de la solicitud no es válido.' : detailError?.key === detailKey ? detailError.message : '';
   return <div className="advertising-page">
-    <header className="advertising-header"><Link to="/" className="advertising-logo"><img src="/mercaremate.svg" alt="" width="30" height="30" />Mercaremate</Link><Link to="/" className="advertising-back"><ArrowLeft size={16} />Volver al catálogo</Link></header>
+    <header className="advertising-header"><Link to="/" className="advertising-logo" aria-label="Mercaremate, ir al inicio"><img src="/mercaremate-logo-verde.svg" alt="" width="132" height="43" /></Link><Link to="/" className="advertising-back"><ArrowLeft size={16} />Volver al catálogo</Link></header>
     <main className="advertising-main">
       {summaryRequested ? <AdvertisingSubmission request={ownDetails} loading={!authReady || (!!user && !ownDetails && !summaryError)} error={summaryError} signedIn={!!user}
         onLogin={() => setAuthOpen(true)} onRetry={() => { setDetails(null); setDetailError(null); setRevision(value => value + 1); }}
@@ -148,7 +149,7 @@ export default function AdvertisingPage() {
           <fieldset disabled={busy}><legend>Cobertura y vigencia solicitada</legend><div className="advertising-fields">
             <label>Ciudad<select value={draft.city} required onChange={event => { change('city', event.target.value); change('locality', ''); }}>{COLOMBIA_DATA.map(item => <option key={item.city}>{item.city}</option>)}</select></label>
             <label>Localidad<select value={draft.locality} onChange={event => change('locality', event.target.value)}><option value="">Toda la ciudad</option>{(COLOMBIA_DATA.find(item => item.city === draft.city)?.localities || []).map(locality => <option key={locality}>{locality}</option>)}</select></label>
-          </div><label>Categoría<select value={draft.category} required onChange={event => change('category', event.target.value)}><option value="">Seleccionar categoría</option>{CATEGORY_TREE.map(item => <option key={item.key}>{item.key}</option>)}</select></label>
+          </div><label>Categoría<select value={draft.category} required onChange={event => change('category', event.target.value)}><option value="">Seleccionar categoría</option>{CATEGORY_TREE.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
           <div className="advertising-fields"><label>Desde<input type="date" min={today()} required value={draft.starts_on} onChange={event => change('starts_on', event.target.value)} /></label><label>Hasta<input type="date" min={draft.starts_on || today()} required value={draft.ends_on} onChange={event => change('ends_on', event.target.value)} /></label></div></fieldset>
           <label className="advertising-consent"><input type="checkbox" required checked={draft.consent} disabled={busy} onChange={event => change('consent', event.target.checked)} /><span>Autorizo el uso de estos datos para gestionar mi solicitud de publicidad. <Link to="/privacidad">Privacidad</Link></span></label>
           <section className="advertising-payment-note" aria-labelledby="advertising-payment-title"><h2 id="advertising-payment-title">Activación y pago</h2><p>Después de revisar y aprobar tu anuncio, coordinaremos contigo el enlace de pago, el valor y la vigencia. La pauta se activará cuando confirmemos el pago y la programación. Crear la solicitud no genera ningún cobro.</p>{import.meta.env.DEV&&<p className="advertising-submission-note">En esta prueba local no se envían enlaces ni se procesan pagos.</p>}</section>

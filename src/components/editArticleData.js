@@ -12,6 +12,7 @@ export function getEditableArticle(article = {}) {
     price: article.price ?? article.precio ?? "",
     is_featured: !!(article.is_featured ?? article.isFeatured),
     sizeClass: article.size_class || "",
-    conditionScore: article.estado_producto ?? 8,
+    conditionScore: Object.hasOwn(article, 'estado_producto') ? article.estado_producto : 8,
+    catalogAttributes: article.catalog_attributes || {},
   };
 }

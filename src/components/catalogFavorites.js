@@ -6,7 +6,8 @@ const statusOf = article => String(article?.estado || article?.status || '').tri
 
 export function favoriteLifecycle(article) {
   const lifecycle = {};
-  const status = statusOf(article);
+  const status = article?.inventory_available === 0 && article.inventory_reserved === 0
+    && ['disponible','available'].includes(statusOf(article)) ? 'agotado' : statusOf(article);
   if (status) lifecycle.status = status;
   for (const key of ['created_at','publication_expires_at','updated_at']) {
     if (article?.[key] === null) lifecycle[key] = null;
@@ -21,7 +22,7 @@ export function isFavoriteFinished(article, now = Date.now()) {
 }
 
 // Missing rows are not proof of delivery/deletion: only use confirmed states and known deadlines.
-export function cleanCatalogFavorites(favorites, articles, now = Date.now()) {
+export function cleanCatalogFavorites(favorites, articles, now = Date.now(), { retainUnavailable = false } = {}) {
   const latest = new Map();
   for (const article of articles) {
     const id = idOf(article), previous = latest.get(id);
@@ -33,7 +34,7 @@ export function cleanCatalogFavorites(favorites, articles, now = Date.now()) {
     const known = favorite.lifecycle || {}, article = latest.get(String(favorite.id));
     const stale = article && Date.parse(article.updated_at || '') < Date.parse(known.updated_at || '');
     const lifecycle = article && !stale ? {...known,...favoriteLifecycle(article)} : known;
-    if (isFavoriteFinished(lifecycle,now)) { changed = true; continue; }
+    if (!retainUnavailable && isFavoriteFinished(lifecycle,now)) { changed = true; continue; }
     if (JSON.stringify(known) !== JSON.stringify(lifecycle)) {
       changed = true; result.push({...favorite,lifecycle});
     } else result.push(favorite);

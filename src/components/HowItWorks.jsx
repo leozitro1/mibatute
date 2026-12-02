@@ -1,4 +1,3 @@
-import {SALE_PRICE_LIMIT_LABEL} from '../config/salePriceLimit.js';
 import { CREDIT_PACKS, CREDIT_UNIT_PRICE_COP, formatCOP } from '../config/creditPricing.js';
 import { ArrowLeft, Gift, Tag, Sparkles, Coins, Handshake, ShieldCheck, ShieldAlert } from 'lucide-react';
 import './HowItWorks.css';
@@ -8,6 +7,7 @@ const costs = [
   ['Publicar una donación', 'Gratis', 'Máximo 3 donaciones activas. Ofrecer tu artículo no requiere créditos.'],
   ['Mantener 3 ventas activas, o 4 con una donación disponible', 'Gratis', 'Sin comisión por la venta. El cuarto cupo requiere una donación disponible con foto y descripción.'],
   ['Publicar otra venta cuando ocupaste tus cupos gratuitos', '1 crédito', '$2.500 COP por esa publicación adicional.'],
+  ['Buscar, solicitar una compra y contactar al vendedor', 'Gratis', 'No necesitas créditos. El pago y la entrega se acuerdan entre las partes.'],
   ['Destacar una publicación', '1 crédito', 'Opcional; no garantiza una venta ni solicitudes.'],
   ['Postularte a 2 donaciones en 24 horas', 'Gratis', 'Son 2 postulaciones por persona, no por artículo.'],
   ['Una postulación adicional a una donación', '1 crédito', 'Sujeta al límite de solicitudes pendientes.'],
@@ -20,8 +20,8 @@ const packs = CREDIT_PACKS.map(pack => ({
     ? formatCOP(pack.credits * CREDIT_UNIT_PRICE_COP - pack.amountCOP) : null,
 }));
 const questions = [
-  ['¿Qué pasa con mi cupo si elimino una publicación?', 'Puedes eliminarla durante las primeras 12 horas y recuperar el cupo inmediatamente. Si borras un aviso activo después, deja de verse pero el cupo permanece ocupado durante 10 días desde la eliminación. Aplica a ventas y donaciones. Borrar no devuelve los créditos utilizados. Antes de confirmar verás cuándo recuperas el cupo.'],
-  ['¿Cuál es el precio máximo de un artículo?', `Mercaremate permite ventas de hasta ${SALE_PRICE_LIMIT_LABEL} por artículo, sin incluir auxilio de transporte. El límite se calcula con el salario oficial configurado para cada año. Las donaciones se ofrecen gratis. Si vendes, acuerdas el pago directamente con la otra persona; Mercaremate no recauda el precio del artículo.`],
+  ['¿Qué pasa con mi cupo si elimino una publicación?', 'Si eliminas una venta vigente, el cupo sigue ocupado hasta el vencimiento del aviso y se respeta la retención existente cuando corresponda. En donaciones, recuperas el cupo si borras durante las primeras 12 horas. Después, se retiene 10 días desde el borrado. Borrar no devuelve los créditos utilizados. Antes de confirmar verás cuándo recuperas el cupo.'],
+  ['¿Quién fija el precio de un artículo?', 'Tú decides el precio de venta de tu artículo. En Mercaremate, el comprador y el vendedor acuerdan directamente el pago. Las donaciones se ofrecen gratis.'],
   ['¿Mercaremate cobra una comisión si vendo?', 'No. Mercaremate no descuenta un porcentaje del precio de tu artículo. El crédito se usa para una función concreta, como una publicación adicional o un destacado; no es una comisión por concretar una venta.'],
   ['¿Cuándo recupero un espacio gratuito para vender?', 'Tienes 3 cupos de venta gratuitos, o 4 mientras tengas al menos una donación disponible con foto y descripción. Las donaciones reservadas, pausadas, vencidas o en revisión no cuentan. Al finalizar una venta liberas un espacio. Si ya ocupaste tu límite gratuito, publicar otra venta requiere 1 crédito. Si tu donación deja de estar activa, las ventas existentes continúan sin cobros retroactivos; para reemplazar la cuarta gratis necesitarás otra donación disponible.'],
   ['¿Las 24 horas se reinician a medianoche?', 'No. Se cuentan las postulaciones gratuitas de las últimas 24 horas. Si usas una hoy a las 10:00 a. m., ese espacio vuelve a estar disponible mañana a las 10:00 a. m. La pantalla te indicará cuándo puedes volver a postularte gratis.'],
@@ -35,7 +35,7 @@ export default function HowItWorks({ onBack, reuseImpact }) {
     <header className="how-intro">
       <h1>Así funciona Mercaremate</h1>
       <button type="button" onClick={onBack} className="how-back"><ArrowLeft size={17} aria-hidden="true"/><span>Volver a los artículos</span></button>
-      <p>Compra, vende y dona en tu ciudad. Puedes publicar ventas de hasta {SALE_PRICE_LIMIT_LABEL} por artículo y ofrecer donaciones gratis.</p>
+      <p>Compra, vende y dona en tu ciudad. Tú fijas el precio de tus ventas y puedes ofrecer donaciones gratis.</p>
     </header>
 
     <section className="how-summary" aria-label="Lo esencial">
@@ -62,7 +62,7 @@ export default function HowItWorks({ onBack, reuseImpact }) {
     <div className="how-modes">
       <section className="how-card" aria-labelledby="how-sell">
         <div className="how-section-title"><Tag size={21} aria-hidden="true"/><h2 id="how-sell">Quiero vender</h2></div>
-        <p>Publica hasta 3 artículos de venta activos al mismo tiempo, gratis y sin comisión por venta. Con al menos una donación disponible, con foto y descripción, puedes tener 4 ventas activas gratis. El precio máximo es de <strong>{SALE_PRICE_LIMIT_LABEL} por artículo</strong>.</p>
+        <p>Publica hasta 3 artículos de venta activos al mismo tiempo, gratis y sin comisión por venta. Con al menos una donación disponible, con foto y descripción, puedes tener 4 ventas activas gratis.</p>
         <ol>
           <li><strong>Crea tu publicación.</strong> Agrega fotos reales, precio, ubicación y una descripción honesta del estado del artículo.</li>
           <li><strong>Revisa a las personas interesadas.</strong> Consulta sus perfiles y acuerda los detalles por el chat de Mercaremate.</li>
@@ -72,7 +72,7 @@ export default function HowItWorks({ onBack, reuseImpact }) {
       </section>
       <section className="how-card" aria-labelledby="how-donate">
         <div className="how-section-title"><Gift size={21} aria-hidden="true"/><h2 id="how-donate">Quiero donar</h2></div>
-        <p>Puedes tener hasta 3 donaciones activas gratis; las pausadas y reservadas también ocupan un cupo. Entregar o dejar vencer una libera espacio. Si eliminas durante las primeras 12 horas recuperas el cupo; después, queda ocupado durante 10 días desde la eliminación, tanto en ventas como en donaciones. Quien recibe el artículo no paga un precio por él: no se permite exigir dinero ni ocultar precios. Si esperas un pago, publícalo como venta.</p>
+        <p>Puedes tener hasta 3 donaciones activas gratis; las pausadas y reservadas también ocupan un cupo. Entregar o dejar vencer una libera espacio. Si eliminas durante las primeras 12 horas recuperas el cupo; después, queda ocupado durante 10 días desde la eliminación, para donaciones. Quien recibe el artículo no paga un precio por él: no se permite exigir dinero ni ocultar precios. Si esperas un pago, publícalo como venta.</p>
         <ol>
           <li><strong>Elige «Donación» al publicar.</strong> Explica qué entregas, en qué estado está y dónde se recoge.</li>
           <li><strong>Recibe las postulaciones.</strong> Revisa los perfiles y los mensajes de quienes están interesados.</li>

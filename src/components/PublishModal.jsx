@@ -1,4 +1,4 @@
-import { MAX_VENTA_COP, SALE_PRICE_LIMIT_LABEL } from '../config/salePriceLimit.js';
+import { formatSalePrice, isValidSalePrice, SALE_PRICE_ERROR } from '../config/salePrice.js';
 // src/components/PublishModal.jsx
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { X, Trash2, Tag, Gift, Check, ArrowLeft, ArrowRight, Sparkles, Camera, Scan, ZoomOut, ZoomIn } from "lucide-react";
@@ -8,7 +8,6 @@ import { publicationAccessError, readAccountProfile } from '../supabase/accountP
 import { publicationStatus, publicationQuote } from "../supabase/publicationCredits.js";
 import { encodeCanvasImage } from '../imagekit/canvasImage.js';
 import { publishArticle } from "../supabase/articleService";
-import { CATEGORY_TREE as FALLBACK_CATEGORY_TREE } from "../data/categories.js";
 import useLocations from "../data/useLocations.js";
 import { productCondition } from "./productCondition.js";
 import { articleSize } from "../data/articleSizes.js";
@@ -89,10 +88,10 @@ async function getCroppedSquareFile({ imageSrc, cropPixels, originalName }) {
 
 export default function PublishModal({ isOpen, onClose, onPublish, currentCity, user, categories }) {
   const { LOCATIONS } = useLocations();
-  const CATEGORY_TREE = Array.isArray(categories) && categories.length ? categories : FALLBACK_CATEGORY_TREE;
-  const CATEGORY_OPTIONS = useMemo(() => CATEGORY_TREE.map((c) => c.key), [CATEGORY_TREE]);
+  const CATEGORY_TREE = categories;
+  const CATEGORY_OPTIONS = useMemo(() => CATEGORY_TREE.filter(c => c.subs.length).map(c => c.key), [CATEGORY_TREE]);
 
-  const defaultCategory = CATEGORY_OPTIONS[0] || "Hogar & Muebles";
+  const defaultCategory = CATEGORY_OPTIONS[0] || "";
   const defaultSub = getSubsForCategory(CATEGORY_TREE, defaultCategory)[0] || "";
 
   const [formData, setFormData] = useState({
@@ -101,13 +100,25 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
     subcategory: defaultSub,
     mode: "donacion",
     price: "",
+    inventoryQuantity: 1,
     city: currentCity || "",
     locality: "",
     locationReference: "",
     description: "",
-    conditionScore: 8, // 1-10
+    conditionScore: CATEGORY_TREE.find(c => c.key === defaultCategory)?.condition === 'optional' ? null : 8,
+    catalogAttributes: {},
     sizeClass: "",
   });
+
+  const [inventoryLimit, setInventoryLimit] = useState(5);
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    supabase.rpc('sale_inventory_limit').then(({data}) => {
+      if (active && Number.isInteger(data)) setInventoryLimit(data);
+    });
+    return () => { active = false; };
+  }, [isOpen]);
 
   const [step,setStep] = useState(0);
   const [selectedMode,setSelectedMode] = useState(null);
@@ -278,11 +289,13 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
       subcategory: sub,
       mode: "donacion",
       price: "",
+      inventoryQuantity: 1,
       city: currentCity || "",
       locality: "",
       locationReference: "",
       description: "",
-      conditionScore: 8,
+      catalogAttributes: {},
+      conditionScore: CATEGORY_TREE.find(c => c.key === defaultCategory)?.condition === 'optional' ? null : 8,
       sizeClass: "",
     });
 
@@ -419,21 +432,8 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
 
     const modeNorm3 = normalizeMode(formData.mode);
 
-    if (modeNorm3 === "venta") {
-      const p = Number(formData.price);
-
-      if (!Number.isFinite(p) || p <= 0) {
-        alert("Ingresa un precio válido (mayor a 0).");
-        return;
-      }
-
-      if (p > MAX_VENTA_COP) {
-        alert(
-          `Tope de venta: ${SALE_PRICE_LIMIT_LABEL}.\n\n` +
-            "Esta plataforma es más social que comercial. Para ventas mayores te recomendamos Marketplace o Mercado Libre."
-        );
-        return;
-      }
+    if (modeNorm3 === "venta" && !isValidSalePrice(formData.price)) {
+      return alert(SALE_PRICE_ERROR);
     }
 
     if (limitError || !publicationLimit) return alert(limitError || 'Espera mientras comprobamos tus publicaciones.');
@@ -473,12 +473,14 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
         categoria: formData.category,
         subcategoria: formData.subcategory,
         tipo: modeNorm3,
-        precio: modeNorm3 === "venta" && formData.price ? Number(formData.price) : null,
+        precio: modeNorm3 === "venta" ? formData.price : null,
         ciudad: formData.city,
         localidad_es: formData.locality,
         location_reference: (formData.locationReference || "").trim(),
         descripcion: formData.description,
-        estado_producto: Number(formData.conditionScore) || 8,
+        estado_producto: formData.conditionScore,
+        catalog_attributes: formData.catalogAttributes || {},
+        inventory_added: Math.min(formData.inventoryQuantity || 1, inventoryLimit),
         size_class: formData.sizeClass || null,
         is_featured: false,
       };
@@ -488,12 +490,13 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
         category: formData.category,
         subcategory: formData.subcategory,
         mode: modeNorm3,
-        price: modeNorm3 === "venta" && formData.price ? Number(formData.price) : null,
+        price: modeNorm3 === "venta" ? formData.price : null,
         city: formData.city,
         locality: formData.locality,
         location_reference: (formData.locationReference || "").trim(),
         description: formData.description,
-        estado_producto: Number(formData.conditionScore) || 8,
+        estado_producto: formData.conditionScore,
+        catalog_attributes: formData.catalogAttributes || {},
         size_class: formData.sizeClass || null,
         is_featured: false,
       };
@@ -535,7 +538,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
   return (
     <>
       <div className="marketplace-overlay article-form-overlay fixed inset-0 bg-black/60 backdrop-blur-sm z-[150] flex items-center justify-center p-4">
-        <div role="dialog" aria-modal="true" aria-label="Publicar artículo" className="marketplace-surface marketplace-modal publish-article-dialog bg-white rounded-3xl w-full max-w-xl overflow-hidden shadow-2xl animate-in zoom-in duration-200">
+        <div role="dialog" aria-modal="true" aria-label="Publicar artículo" data-publish-step={sellerFormOpen ? undefined : step} className="marketplace-surface marketplace-modal publish-article-dialog bg-white rounded-3xl w-full max-w-xl overflow-hidden shadow-2xl animate-in zoom-in duration-200">
           <div className="marketplace-modal-header p-4 border-b flex justify-between items-center bg-smoke-white">
             <h2 className="font-black text-gray-800 uppercase text-sm tracking-widest">Publica tu artículo</h2>
             <button
@@ -554,7 +557,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
             <div className="publish-step-heading"><p>Paso {step+1} de {PUBLICATION_STEPS.length}</p><h3 ref={stepHeading} tabIndex={-1}>{PUBLICATION_STEPS[step].title}</h3><p>{PUBLICATION_STEPS[step].hint}</p></div>
             {stepError&&<p className="publish-step-error" role="alert">{stepError}</p>}
             {step===0&&<div className="publish-mode-options" role="group" aria-label="Tipo de publicación">
-              <button type="button" disabled={isSubmitting} aria-pressed={selectedMode==='venta'} onClick={()=>{setSelectedMode('venta');setFormData(previous=>({...previous,mode:'venta'}));setUsePublicationCredit(false);setStepError('');}}><Tag size={25} aria-hidden="true"/><strong>Venta</strong><span>Vende lo que ya no usas por un máximo de <b>{SALE_PRICE_LIMIT_LABEL}</b> por artículo.</span><small>3 ventas activas gratis, o 4 si tienes una donación disponible. Las adicionales requieren 1 crédito.</small><em>{selectedMode==='venta'?'Seleccionada':'Elegir venta'}</em></button>
+              <button type="button" disabled={isSubmitting} aria-pressed={selectedMode==='venta'} onClick={()=>{setSelectedMode('venta');setFormData(previous=>({...previous,mode:'venta'}));setUsePublicationCredit(false);setStepError('');}}><Tag size={25} aria-hidden="true"/><strong>Venta</strong><span>Publica un artículo al precio que tú decidas. Acuerda el pago directamente con el comprador.</span><small>3 ventas activas gratis, o 4 si tienes una donación disponible. Las adicionales requieren 1 crédito.</small><em>{selectedMode==='venta'?'Seleccionada':'Elegir venta'}</em></button>
               <button type="button" disabled={isSubmitting} aria-pressed={selectedMode==='donacion'} onClick={()=>{setSelectedMode('donacion');setFormData(previous=>({...previous,mode:'donacion',price:''}));setUsePublicationCredit(false);setStepError('');}}><Gift size={25} aria-hidden="true"/><strong>Donación</strong><span>No botes lo que ya no usas: materiales sobrantes, electrodomésticos o herramientas dañadas, papel y más.</span><small>Máximo 3 donaciones activas gratis. No se permite exigir dinero ni ocultar precios.</small><em>{selectedMode==='donacion'?'Seleccionada':'Elegir donación'}</em></button>
             </div>}
             {step===1&&<>
@@ -603,12 +606,19 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
 
             </>}
             {(step===2||step===3)&&<ArticleFields formData={formData} setFormData={setFormData} categories={CATEGORY_TREE} section={step===2?'details':'location'} hideMode lockMode disabled={isSubmitting || isCropping || cropOpen} />}
+            {step === 2 && selectedMode === 'venta' && <label className="block text-sm">
+              Unidades idénticas · precio por unidad
+              <select className="mt-1 block w-full rounded-xl border p-3" value={Math.min(formData.inventoryQuantity || 1, inventoryLimit)}
+                onChange={event => setFormData(previous => ({...previous,inventoryQuantity:Number(event.target.value)}))}>
+                {Array.from({length:inventoryLimit},(_, index) => <option key={index+1}>{index+1}</option>)}
+              </select>
+            </label>}
             {step===4&&<>
             <section className="publish-review" aria-label="Resumen de tu publicación">
               <div className="publish-review-photos">{previews.map((src,index)=><img key={src} src={src} alt={`Foto ${index+1} del artículo`}/>)}</div>
               <div className="publish-review-line"><span>{selectedMode==='venta'?'Venta':'Donación'}</span><button type="button" onClick={()=>goToStep(0)}>Cambiar tipo</button></div>
-              <h4>{formData.title}</h4><strong className="publish-review-price">{selectedMode==='venta'?new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}).format(Number(formData.price)):'Gratis'}</strong>
-              <dl><dt>Categoría</dt><dd>{formData.category} · {formData.subcategory}</dd><dt>Estado</dt><dd>{formData.conditionScore}/10 · {productCondition(formData.conditionScore)?.label}</dd><dt>Tamaño</dt><dd>{articleSize(formData.sizeClass)?.label || "Sin especificar"}</dd><dt>Ubicación</dt><dd>{formData.city}, {formData.locality}{formData.locationReference?.trim() && <span className="block mt-1">{formData.locationReference.trim()}</span>}</dd></dl>
+              <h4>{formData.title}</h4><strong className="publish-review-price">{selectedMode==='venta'?`${formatSalePrice(formData.price)} por unidad · ${Math.min(formData.inventoryQuantity || 1, inventoryLimit)} unidades`:'Gratis'}</strong>
+              <dl><dt>Categoría</dt><dd>{CATEGORY_TREE.find(c => c.key === formData.category)?.label || formData.category} · {CATEGORY_TREE.find(c => c.key === formData.category)?.children?.find(c => c.key === formData.subcategory)?.label || formData.subcategory}</dd>{formData.conditionScore != null && CATEGORY_TREE.find(c => c.key === formData.category)?.condition !== 'none' && <><dt>Estado</dt><dd>{formData.conditionScore}/10 · {productCondition(formData.conditionScore)?.label}</dd></>}<dt>Tamaño</dt><dd>{articleSize(formData.sizeClass)?.label || "Sin especificar"}</dd><dt>Ubicación</dt><dd>{formData.city}, {formData.locality}{formData.locationReference?.trim() && <span className="block mt-1">{formData.locationReference.trim()}</span>}</dd></dl>
               <p className="publish-review-description">{formData.description}</p>
               <div className="publish-review-edit"><button type="button" onClick={()=>goToStep(1)}>Editar fotos</button><button type="button" onClick={()=>goToStep(2)}>Editar artículo</button><button type="button" onClick={()=>goToStep(3)}>Editar ubicación</button></div>
             </section>
@@ -625,7 +635,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
 
             <aside className="publish-highlight-note"><Sparkles size={20} aria-hidden="true"/><div><strong>Dale más visibilidad a tu publicación</strong><p>Destacar cuesta <b>1 crédito ($2.500 COP)</b>, ayuda a promocionar tu artículo y a sostener Mercaremate y sus funciones gratuitas. Es opcional y no garantiza ventas ni solicitudes.</p><button type="button" className="publish-feature-toggle" aria-pressed={featureOnPublish} disabled={!featureOnPublish&&(!quote.canAddFeature||!!limitError)} onClick={()=>{setFeatureOnPublish(value=>!value);setStepError('');}}>{featureOnPublish?<><Check size={16} aria-hidden="true"/>Destacado seleccionado · Quitar</>:<>Destacar por 1 crédito</>}</button>{!quote.canAddFeature&&!featureOnPublish&&publicationLimit&&<p>No tienes saldo suficiente para añadir el destacado. Puedes continuar sin seleccionarlo.</p>}</div></aside>
             <div className="publish-cost-summary" aria-live="polite"><span>Publicación: <b>{quote.publicationCost?'1 crédito':'Gratis'}</b></span><span>Destacado: <b>{featureOnPublish?'1 crédito':'No seleccionado'}</b></span><strong>Total al confirmar: {quote.total} {quote.total===1?'crédito':'créditos'}</strong><span>Saldo disponible: {quote.balance} {quote.balance===1?'crédito':'créditos'}</span>{featureOnPublish&&!quote.sufficient&&<p role="alert">Tu saldo no alcanza para ambas opciones. Quita el destacado o revisa tus créditos.</p>}</div>
-            <p className="publish-review-hint">Si eliminas el aviso dentro de las primeras 12 horas, recuperas el cupo. Después, se retiene 10 días desde el borrado. Borrar no devuelve los créditos usados.</p>
+            <p className="publish-review-hint">{selectedMode === 'venta' ? 'Si eliminas una venta vigente, el cupo sigue ocupado hasta el vencimiento o el fin de la retención, lo que ocurra después.' : 'Si eliminas la donación en las primeras 12 horas, recuperas el cupo. Después, se retiene 10 días desde el borrado.'} Borrar no devuelve los créditos usados.</p>
             <p className="publish-review-hint">El costo indicado se descuenta al confirmar la publicación. Coordina la entrega y el pago por el chat, compartiendo solo lo necesario.</p>
             </>}
             <div className="publish-wizard-actions">

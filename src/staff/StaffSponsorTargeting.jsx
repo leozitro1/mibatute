@@ -2,12 +2,14 @@ import StyledSelect from "../components/StyledSelect.jsx";
 import { useState } from 'react';
 import { Plus,X } from 'lucide-react';
 import useLocations from "../data/useLocations.js";
-import { ARTICLE_CATEGORIES } from './moderation.js';
+import useProductTaxonomy from '../data/useProductTaxonomy.js';
 
 export default function StaffSponsorTargeting({draft,change,busy}) {
+  const taxonomy = useProductTaxonomy();
   const { COLOMBIA_DATA } = useLocations();
   const [city,setCity]=useState(''),[locality,setLocality]=useState('');
   const zones=draft.target_locations||[],categories=draft.target_categories||[];
+  const options = [...new Map([...categories.map(key => [key,key]), ...taxonomy.map(row => [row.key,row.label])])];
   const add=()=>{
     if(!city)return;
     const rest=zones.filter(zone=>zone.city!==city||(locality&&zone.locality&&zone.locality!==locality));
@@ -24,7 +26,7 @@ export default function StaffSponsorTargeting({draft,change,busy}) {
     </fieldset>
     <fieldset className="staff-sponsor-targeting" disabled={busy}><legend>Categorías</legend>
       <label className="staff-permission"><input type="checkbox" checked={!categories.length} onChange={()=>change('target_categories',[])} />Todas las categorías</label>
-      <div className="staff-sponsor-fields">{ARTICLE_CATEGORIES.map(category=><label key={category} className="staff-permission"><input type="checkbox" checked={categories.includes(category)} onChange={event=>change('target_categories',event.target.checked?[...categories,category]:categories.filter(item=>item!==category))} />{category}</label>)}</div>
+      <div className="staff-sponsor-fields">{options.map(([category,label])=><label key={category} className="staff-permission"><input type="checkbox" checked={categories.includes(category)} onChange={event=>change('target_categories',event.target.checked?[...categories,category]:categories.filter(item=>item!==category))} />{label}</label>)}</div>
     </fieldset>
   </>;
 }

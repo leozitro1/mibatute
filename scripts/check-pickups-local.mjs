@@ -83,7 +83,7 @@ try {
       page.on('pageerror', e => errors.push(e.message));
       await page.goto(appUrl);
       await page.getByRole('button', { name: 'Ver perfil', exact: true }).click();
-      if (isBuyer) await page.getByRole('button', { name: /Mis Rescates/i }).click();
+      if (isBuyer) await page.getByRole('button', { name: /Mis Compras/i }).click();
       const row = page.locator('div').filter({ has: page.getByText(title, { exact: true }) })
         .filter({ has: page.locator('[data-profile-actions]') }).last();
       const messageButton = row.getByRole('button', { name: 'Ver mensajes', exact: true });

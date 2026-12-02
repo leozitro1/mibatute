@@ -85,7 +85,7 @@ try {
     if (headingVisible) {
       await page.getByRole('button', { name: /Cancelar|Cerrar/ }).filter({ visible: true }).last().click();
     }
-    for (const tab of ['Mis Rescates', 'Buzón', 'Mis Publicaciones']) {
+    for (const tab of ['Mis Compras', 'Buzón', 'Mis Publicaciones']) {
       await page.getByRole('button', { name: tab, exact: true }).click();
       await page.waitForLoadState('networkidle');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${tab}: no page overflow at ${width}`);

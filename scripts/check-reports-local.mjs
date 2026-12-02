@@ -60,7 +60,7 @@ try {
   const chat=checked(await service.from('chats').select('id').eq('articulo_id',article.id).single());
   const message='Mensaje real de prueba para revisar la denuncia';
   checked(await seller.client.from('chat_messages').insert({chat_id:chat.id,sender_id:seller.user.id,body:message}));
-  await page.goto(appUrl);await page.getByRole('button',{name:'Ver perfil',exact:true}).click();await page.getByRole('button',{name:'Mis Rescates',exact:true}).click();
+  await page.goto(appUrl);await page.getByRole('button',{name:'Ver perfil',exact:true}).click();await page.getByRole('button',{name:'Mis Compras',exact:true}).click();
   const rescue=page.locator('div').filter({has:page.getByText(title,{exact:true})}).filter({has:page.locator('[data-profile-actions]')}).last();
   await rescue.getByRole('button',{name:'Ver mensajes',exact:true}).click();await page.getByText(message,{exact:true}).waitFor();
   await page.getByRole('button',{name:'Denunciar conversación',exact:true}).click();await page.getByLabel('Motivo',{exact:true}).selectOption('acoso');

@@ -95,17 +95,24 @@ test('sale purchase slots, paid consent and settlement',async t=>{
       assert.equal((await status()).balance,4);assert.equal((await status()).heldCredits,1);
       await asUser(other);assert.equal((await db.query('select * from public.sale_purchase_credits')).rows.length,0);
     });
+    await t.test('current rules allow more than eight zero-balance purchases and preserve legacy refunds',async()=>{
+      await reset(5);await fillFree();await reserve(15,true);
+      await db.exec('reset role');
+      const sql=await migration('2026-12-01-free-sale-purchases');
+      const transaction = sql.slice(sql.indexOf('create or replace function public.transition_sale_with_credit'), sql.indexOf('create or replace function public.sale_safety_action'));
+      await db.exec(transaction);await db.exec(transaction);
+      await db.query('update cupos set saldo=0 where usuario_id=$1',[buyer]);
+      const ledger=async()=>(await db.query('select cantidad,concepto,referencia_id from cupos_historial order by concepto')).rows;
+      const previous=await ledger();
+      await asUser(buyer);
+      for(let n=16;n<22;n++) assert.equal((await reserve(n,n%2===0)).chat.status,'pending');
+      assert.equal((await status()).active,12);assert.equal((await status()).balance,0);
+      await db.exec('reset role');assert.deepEqual(await ledger(),previous);
+      await asUser(seller);assert.equal((await change(16,'approve_chat')).chat.status,'open');
+      await change(16,'deliver');await change(15,'cancel');
+      await asUser(buyer);assert.equal((await status()).balance,1);
+    });
   } finally {await db.close();}
-});
-
-test('sale client uses explicit paid endpoint and preserves quota errors',async()=>{
-  await assert.rejects(transitionSale({rpc:async()=>({data:{success:false,code:'SALE_CREDIT_REQUIRED',error:'Usa 1 credito',balance:1}})},'a','reserve'),{code:'SALE_CREDIT_REQUIRED'});
-  const article={id:'a',status:'reservado',estado:'reservado',buyer_id:'b'};
-  const chat={id:'c',articulo_id:'a',buyer_id:'b',status:'pending'};
-  const result=await transitionSale({rpc:async(name,args)=>{
-    assert.equal(name,'transition_sale_with_credit');assert.equal(args.p_use_credit,true);return{data:{article,chat,balance:2,cost:1}};
-  }},'a','reserve',true);
-  assert.equal(result.balance,2);
 });
 
 test('sale errors keep business instructions and omit PostgreSQL internals', async () => {

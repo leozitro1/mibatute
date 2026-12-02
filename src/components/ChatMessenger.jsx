@@ -1,3 +1,4 @@
+import ChatSaleInventory from './ChatSaleInventory.jsx';
 import useProfilePhoto from '../imagekit/useProfilePhoto.js';
 // src/components/ChatMessenger.jsx
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
@@ -207,7 +208,7 @@ async function findChatRow({ articuloId, buyerId }) {
 
   try {
     // ✅ OPT: columnas necesarias para chatRow
-    let q = supabase.from("chats").select("id,articulo_id,buyer_id,seller_id,owner_id,usuario_id,status,created_at").eq("articulo_id", articuloId);
+    let q = supabase.from("chats").select("id,articulo_id,buyer_id,seller_id,owner_id,usuario_id,status,created_at,direct_sale,interested_units").eq("articulo_id", articuloId);
     if (buyerId) q = q.eq("buyer_id", buyerId);
 
     const { data, error } = await q.order("created_at", { ascending: false }).maybeSingle();
@@ -366,7 +367,7 @@ export default function ChatMessenger({
   }, [chatRow?.status]);
 
   const chatPending = chatRow?.status === "pending";
-  const readOnly = transactionChatReadOnly(estado, chatRow?.status, { suspended, blocked:meBlocked });
+  const readOnly = transactionChatReadOnly(chatRow?.direct_sale ? 'reservado' : estado, chatRow?.status, { suspended, blocked:meBlocked });
   const retentionNow = useChatRetentionClock(isOpen && (isEntregado || chatClosed));
   const [retention,setRetention] = useState(null);
   useEffect(()=>{
@@ -1055,7 +1056,8 @@ export default function ChatMessenger({
         {isOpen && !['CONNECTING', 'SUBSCRIBED'].includes(connectionStatus) && <p role="status" className="shrink-0 bg-amber-50 px-4 py-2 text-xs text-amber-800">Reconectando el chat. Los mensajes guardados se recuperarán al volver la conexión.</p>}
         {/* Pickup stays above the composer, independent of message scrolling. */}
         <div className="chat-bottom-panel border-t border-gray-100 bg-white">
-          {chatRow?.id && !meBlocked && (
+          {chatRow?.direct_sale && !meBlocked && <ChatSaleInventory key={chatRow.id} chat={chatRow} article={article} userId={userId} canAct={!readOnly} onActivityChange={onActivityChange} />}
+          {chatRow?.id && !chatRow.direct_sale && !meBlocked && (
             <div data-chat-pickup className="max-h-[45dvh] overflow-y-auto overscroll-contain">
               <ChatPickupAgreement
                 onActivityChange={onActivityChange}

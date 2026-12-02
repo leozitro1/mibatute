@@ -31,19 +31,19 @@ try{
         {reviewer_id:recipient.user.id,reviewed_id:owner.user.id,articulo_id:article,estrellas:5}]));
     }
   }
-  for(const [member,tab]of [[owner,'Mis Publicaciones'],[recipient,'Mis Rescates']]){
+  for(const [member,tab]of [[owner,'Mis Publicaciones'],[recipient,'Mis Compras']]){
     for(const [width,reduced]of [[320,false],[390,true],[1440,false]]){
       const context=await browser.newContext({viewport:{width,height:900},reducedMotion:reduced?'reduce':'no-preference'});
       await context.addInitScript(({key,session})=>localStorage.setItem(key,JSON.stringify(session)),{key:member.client.auth.storageKey,session:member.session});
       const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
       await page.goto(appUrl);await page.getByRole('button',{name:'Ver perfil',exact:true}).click();
-      if(tab==='Mis Rescates')await page.getByRole('button',{name:tab,exact:true}).click();
+      if(tab==='Mis Compras')await page.getByRole('button',{name:tab,exact:true}).click();
       const pending=page.locator(`[data-profile-article-id="${articles[0]}"]`),complete=page.locator(`[data-profile-article-id="${articles[1]}"]`);
       const button=pending.getByRole('button',{name:'Calificar transacción',exact:true}),done=complete.getByRole('button',{name:'Transacción calificada',exact:true});
       await button.waitFor();await done.waitFor();assert.equal(await done.isDisabled(),true);assert.equal(await done.innerText(),'Calificado');
       await pending.getByText('Calificación pendiente',{exact:true}).waitFor();assert.equal(await button.innerText(),'Calificar');
       assert.equal(await pending.locator('[data-profile-actions] > button').first().getAttribute('data-rating-action'),'true');
-      assert.equal(await pending.getByRole('button',{name:tab==='Mis Rescates'?'Eliminar de Mis Rescates':'Eliminar publicación',exact:true}).isDisabled(),true);
+      assert.equal(await pending.getByRole('button',{name:tab==='Mis Compras'?'Eliminar de Mis Compras':'Eliminar publicación',exact:true}).isDisabled(),true);
       const css=await button.evaluate(el=>{const s=getComputedStyle(el);return{animation:s.animationName,iterations:s.animationIterationCount,duration:s.animationDuration,background:s.backgroundColor,width:el.getBoundingClientRect().width};});
       assert.equal(css.background,'rgb(255, 255, 255)');assert.equal(css.animation,reduced?'none':'profile-rating-attention');
       if(!reduced){assert.equal(css.iterations,'3');assert.equal(css.duration,'1.4s');}

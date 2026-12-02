@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Bell, Check, ChevronRight, Compass, Chrome, Smartphone, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, Check, ChevronRight, Compass, Chrome, Smartphone, X } from 'lucide-react';
 import { INSTALLED_MODE, MOBILE_WIDTH, dismissInstallSuggestion, installSuggestionDevicePlatform, installSuggestionPlatform, scheduleInstallSuggestion } from './installSuggestion.js';
 import InstallStepIllustration from './InstallStepIllustration.jsx';
 import useDetailScroll from './useDetailScroll.js';
@@ -36,6 +36,17 @@ function InstallSuggestionSheet({platform, preview, onDismiss}) {
     </header>
     <div ref={body} className="install-suggestion-body">
       {!expanded ? <>
+        <div className="install-suggestion-art" aria-hidden="true">
+          <img className="install-suggestion-app-icon" src="/mercaremate.svg" alt="" width="64" height="64" />
+          <ArrowRight className="install-suggestion-arrow" size={32} />
+          <div className="install-suggestion-phone">
+            <div className="install-suggestion-phone-screen">
+              <img src="/mercaremate.svg" alt="" width="34" height="34" />
+              <span>Mercaremate</span>
+            </div>
+            <span className="install-suggestion-phone-check"><Check size={15} /></span>
+          </div>
+        </div>
         <h2 id={heading}>Lleva Mercaremate contigo</h2>
         <p id={description} className="install-suggestion-intro"><strong>Estamos desarrollando nuestra app.</strong> Mientras tanto, agrega esta versión de Mercaremate a tu inicio y úsala como una app, entrando con un toque.</p>
         <p className="install-suggestion-benefit"><Check size={16} aria-hidden="true" />Desde tu navegador, sin pasar por las tiendas.</p>

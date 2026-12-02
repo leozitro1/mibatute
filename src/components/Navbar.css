@@ -1,7 +1,6 @@
 .marketplace-shell > nav:first-of-type { border-color: var(--border-neutral); }
 .navbar-layout { padding-block: 10px; }
-.navbar-brand-icon { width: 36px; height: 36px; }
-.navbar-wordmark { color: var(--brand-dark); font-size: clamp(17px, 2vw, 24px); line-height: 1.05; }
+.navbar-wordmark { display: block; width: 144px; max-width: 100%; height: auto; }
 .navbar-beta { padding: 3px 5px; border-radius: 4px; background: var(--brand-light); color: var(--brand-dark); font-size: 9px; line-height: 1; font-weight: 700; }
 .navbar-slogan { display: block; max-inline-size: 27ch; margin-top: 4px; color: var(--text-muted); font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; }
 .mb-design-preview > nav .navbar-search-field { border-color: var(--border-neutral); border-radius: var(--radius-control); }
@@ -18,7 +17,7 @@
 .navbar-publish-button:not(:disabled):hover { background: var(--brand-dark); }
 
 @media (max-width: 639px) {
-  .navbar-brand-icon { width: 30px; height: 30px; }
+  .navbar-wordmark { width: 120px; }
   .navbar-search-input { font-size: 16px; padding-inline-end: 8px; }
   .navbar-search-input:has(+ svg + button) { padding-inline-end: 44px; }
   .navbar-search-city .site-select { max-width: min(22vw, 128px); }
@@ -36,6 +35,52 @@
   }
   .navbar-search-city .site-select { width: 100%; max-width: none; }
   .navbar-search-city .site-select-value { white-space: normal; overflow-wrap: anywhere; }
+}
+
+@media (display-mode: browser) and (max-width: 767px) {
+  nav:not(.navbar-app-mode) .navbar-layout {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:10px;
+    padding-block:12px;
+  }
+  nav:not(.navbar-app-mode) .navbar-brand { justify-self:start; }
+  nav:not(.navbar-app-mode) .navbar-actions {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px 12px;
+  }
+  nav:not(.navbar-app-mode) .navbar-account-actions {
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    gap:8px;
+    max-width:100%;
+    margin-inline-start:auto;
+  }
+  nav:not(.navbar-app-mode) .navbar-desktop-account { gap:8px; }
+  nav:not(.navbar-app-mode) .navbar-account-actions > .relative > button,
+  nav:not(.navbar-app-mode) .navbar-desktop-account > :is(button,a) {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-width:44px;
+    min-height:44px;
+  }
+  nav:not(.navbar-app-mode) .navbar-publish-button {
+    flex:1 1 92px;
+    width:auto;
+    height:auto;
+    padding:5px 8px;
+    gap:5px;
+    line-height:1.2;
+    white-space:normal;
+  }
+  nav:not(.navbar-app-mode) .navbar-publish-button > svg { flex-shrink:0; }
+  nav:not(.navbar-app-mode) .navbar-publish-desktop-label { display:inline; }
+  .navbar-profile:not(.navbar-app-mode) .navbar-search-region { display:none; }
 }
 
 .navbar-publish-mobile-label { display: none; }

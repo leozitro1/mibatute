@@ -513,7 +513,7 @@
 
   .catalog-proposal-types {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     width: 100%;
     gap: 4px;
   }
@@ -529,6 +529,13 @@
 
   .catalog-proposal-types .catalog-reset-filters { grid-column: 1 / -1; flex-direction: row; gap: 6px; }
 }
+
+@media (display-mode: browser) and (max-width: 767px) {
+  .catalog-proposal-types:not(.mobile-app-catalog .catalog-proposal-types) { gap: 6px; }
+  .catalog-proposal-types:not(.mobile-app-catalog .catalog-proposal-types) > button { min-height: 48px; }
+}
+
+
 
 .catalog-saved-search-list { margin-top: 10px; }
 

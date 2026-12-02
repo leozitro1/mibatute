@@ -76,7 +76,7 @@ import {
   eliminarSolicitudCompradorYChat,
 } from "../supabase/solicitudesService";
 
-// ✅ servicio para Mis Rescates
+// ✅ servicio para Mis Compras
 import { obtenerMisRescates } from "../supabase/rescatesService";
 import { canOpenRescateChat, isRescateVisible, saleCancellation, isRescateSaleLocked, donationRejection } from "../supabase/rescatesQuery";
 import { saleSafetyAction, saleSafetyStatus } from "../supabase/saleSafety";
@@ -877,6 +877,19 @@ async function fetchProfileFallback(userId) {
   };
 }
 
+function compactProfileList() {
+  return window.matchMedia('(max-width: 767px)').matches;
+}
+
+function ProfileRowToggle({ title, expanded, panelId, pendingRequest, onToggle }) {
+  return <button type="button" className="profile-row-toggle"
+    aria-label={`Acciones de ${title}${pendingRequest ? ', solicitud pendiente' : ''}`} aria-expanded={expanded} aria-controls={panelId}
+    onClick={event => { event.stopPropagation(); onToggle(); }}>
+    <ChevronDown size={18} aria-hidden="true" />
+    {pendingRequest && <span className="profile-row-request-badge" aria-hidden="true">!</span>}
+  </button>;
+}
+
 export default function UserProfile({
   mobileHeaderTarget,
   notificationTarget,
@@ -900,6 +913,9 @@ export default function UserProfile({
 }) {
   const publicationNow = usePublicationClock();
   const [activeTab, setActiveTab] = useState("publicaciones"); // ✅ ahora inicia en Buzón
+  const [expandedProfileRow, setExpandedProfileRow] = useState(null);
+  const profileRowPanelId = useId();
+  const toggleProfileRow = key => setExpandedProfileRow(current => current === key ? null : key);
   const mobileInbox = useMobileApp();
   const [inboxTab,setInboxTab]=useState('users');
   const selectedInboxTab = mobileInbox && inboxTab === 'conversations' ? 'system' : inboxTab;
@@ -927,7 +943,7 @@ export default function UserProfile({
     setPublicationFilters({ ...DEFAULT_PROFILE_FILTERS });
     setRescateFilters({ ...DEFAULT_PROFILE_FILTERS });
   }, [notificationTarget]);
-  const [publicationFilters, setPublicationFilters] = useState({ ...DEFAULT_PROFILE_FILTERS });
+  const [publicationFilters, setPublicationFilters] = useState(() => ({ ...DEFAULT_PROFILE_FILTERS }));
   const [rescateFilters, setRescateFilters] = useState({ ...DEFAULT_PROFILE_FILTERS });
   const [publicationPage, setPublicationPage] = useState({ key: '', page: 1 });
   const [rescatePage, setRescatePage] = useState({ key: '', page: 1 });
@@ -960,7 +976,6 @@ export default function UserProfile({
   const [publicationExpiryClock, setPublicationExpiryClock] = useState(() => Date.now());
   const [cargandoRescates, setCargandoRescates] = useState(false);
   const [donacionLimit, setDonacionLimit] = useState(null); // { used, remaining, proximaEn }
-  const [purchaseLimit, setPurchaseLimit] = useState(null);
   const [cuposSaldo, setCuposSaldo] = useState(null); // saldo de créditos
   const [recargaOpen, setRecargaOpen] = useState(false);
   const [destacandoId, setDestacandoId] = useState(null);
@@ -1333,7 +1348,6 @@ export default function UserProfile({
         const data = await accountCreditStatus(supabase);
         setCuposSaldo(data.balance);
         setDonacionLimit(data.donations);
-        setPurchaseLimit(data.purchases);
         notifyCreditBalance(user.id, data.balance);
       } catch {
         // Preserve the last known balance when the refresh fails.
@@ -1653,6 +1667,7 @@ export default function UserProfile({
     const frame = requestAnimationFrame(() => {
       const row = document.querySelector(`[data-profile-article-id="${CSS.escape(String(notificationTarget.articleId))}"]`);
       if (!row) return;
+      if (compactProfileList() && row.dataset.profileRow) setExpandedProfileRow(row.dataset.profileRow);
       row.scrollIntoView({ block: 'center' });
       row.focus({ preventScroll: true });
       focusedNotificationRef.current = notificationTarget;
@@ -2143,8 +2158,8 @@ export default function UserProfile({
       return alert("La compra entregada se conserva en tu historial.");
     }
     const ok = confirm(isActivePurchase
-      ? `¿Cancelar la compra de "${titulo}"? El articulo volvera a estar disponible. Si usaste un credito, no se devuelve cuando cancelas tu.`
-      : `¿Quitar de “Mis Rescates”? \n\n"${titulo}"\n\nEsto eliminará tu solicitud y el chat/mensajes.`);
+      ? `¿Cancelar la compra de "${titulo}"? El articulo volvera a estar disponible.`
+      : `¿Quitar de “Mis Compras”? \n\n"${titulo}"\n\nEsto eliminará tu solicitud y el chat/mensajes.`);
     if (!ok) return;
 
     const disableKey = rescate?.id || articuloId;
@@ -2202,7 +2217,7 @@ export default function UserProfile({
       }
     } catch (e) {
       console.error(e);
-      alert("No se pudo eliminar de Mis Rescates. Revisa la consola.");
+      alert("No se pudo eliminar de Mis Compras. Revisa la consola.");
     } finally {
       setCancelandoId(null);
     }
@@ -2253,12 +2268,13 @@ export default function UserProfile({
     if (!calificarModal || calificarEstrellas < 1) return;
     setCalificarLoading(true);
     try {
-      await supabase.from("reputacion").insert({
+      const { error } = await supabase.from("reputacion").insert({
         reviewer_id: user.id,
         reviewed_id: calificarModal.reviewedId,
         articulo_id: calificarModal.articuloId,
         estrellas: calificarEstrellas,
       });
+      if (error) throw error;
       setYaCalifique(prev => new Set([...prev, String(calificarModal.articuloId)]));
       setCalificarModal(null);
       setCalificarEstrellas(0);
@@ -2339,7 +2355,7 @@ export default function UserProfile({
         <button type="button" onClick={onBack} className="profile-return-home">
           <ArrowLeft size={16} aria-hidden="true" /> Volver al inicio
         </button>
-        <p>Administra tus publicaciones, rescates y mensajes.</p>
+        <p>Administra tus publicaciones, compras y mensajes.</p>
       </header>
 
       {isUserBlocked ? (
@@ -2650,7 +2666,6 @@ export default function UserProfile({
                   <p className="text-[11px] text-gray-400 mt-0.5">{isUserBlocked ? 'El saldo se conserva, pero no puede utilizarse mientras la cuenta esté bloqueada.' : 'Usa créditos para publicar ventas adicionales, destacar o enviar solicitudes adicionales. Los destacados no son reembolsables.'}</p>
                   {!isUserBlocked && <p className="mt-2 text-xs text-forest-green">Desde $2.500 COP, menos que muchos cafés. Recargar es opcional y nos ayuda a mantener Mercaremate funcionando.</p>}
                   {donacionLimit?.heldCredits > 0 && <p className="mt-1 text-xs text-gray-600">{donacionLimit.heldCredits} crédito{donacionLimit.heldCredits === 1 ? '' : 's'} retenido{donacionLimit.heldCredits === 1 ? '' : 's'} en solicitudes pendientes. El saldo muestra los disponibles.</p>}
-                  {purchaseLimit?.heldCredits > 0 && <p className="mt-1 text-xs text-gray-600">{purchaseLimit.heldCredits} crédito{purchaseLimit.heldCredits === 1 ? '' : 's'} retenido{purchaseLimit.heldCredits === 1 ? '' : 's'} en compras adicionales.</p>}
                 </div>
               </div>
               <button
@@ -2702,11 +2717,11 @@ export default function UserProfile({
                     : "text-gray-400 hover:text-gray-600"
                 }`}
                 type="button"
-                aria-label="Mis Rescates"
+                aria-label="Mis Compras"
                 aria-pressed={activeTab === 'rescates'}
               >
                 <ShoppingBag size={17} aria-hidden="true" className="profile-tab-icon" />
-                <span><span className="hidden sm:inline">Mis </span>Rescates</span>
+                <span><span className="hidden sm:inline">Mis </span>Compras</span>
                 {rescNotifCount > 0 ? (
                   <span className="ml-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-black">
                     {rescNotifCount}
@@ -2943,6 +2958,7 @@ export default function UserProfile({
                         : false;
 
                       const notif = currentId ? notifByArticulo?.[String(currentId)] : null;
+                      const hasUnreadNotifications = hasUnread || Number(notif?.total || 0) > 0;
                       const hasSolicitudes = !isVenta && (hasPosts || Number(notif?.newSolicitudes || 0) > 0);
                       const pendingRequest = hasPendingProfileRequest(art, { posts: hasPostulacionesByArticulo, notifications: notifByArticulo, now: publicationNow });
                       const canRate = !!currentId && canRateProfileArticle(art);
@@ -2952,13 +2968,24 @@ export default function UserProfile({
                       const editLocked = articleEditingLocked(art, currentId && hasPostulacionesByArticulo.has(String(currentId))
                         ? hasPostulacionesByArticulo.get(String(currentId)) : undefined);
                       const canPause = !isVencido && ["disponible", "pausado"].includes(estado);
+                      const inventoryExhausted = isVenta && art.inventory_available === 0 && art.inventory_reserved === 0 && !isEntregado;
+                      const rowKey = `publicacion-${currentId ?? idx}`;
+                      const panelId = `${profileRowPanelId}-${rowKey}`;
+                      const expanded = expandedProfileRow === rowKey;
+                      const openPublication = () => {
+                        if (isEntregado || isVencido) return;
+                        abrirGestion(art);
+                      };
 
                       return (
                         <div
                           key={currentId ? `art-${currentId}` : `art-idx-${idx}`}
                           data-profile-article-id={currentId}
+                          data-profile-row={rowKey}
+                          data-profile-expanded={expanded}
                           data-profile-expired={isVencido ? 'true' : undefined}
                           data-pending-request={pendingRequest ? "true" : undefined}
+                          data-unread-notification={hasUnreadNotifications ? "true" : undefined}
                           tabIndex={-1}
                           className={`relative flex flex-wrap items-center gap-4 p-4 mb-3 rounded-3xl shadow-sm border transition focus:outline-2 focus:outline-forest-green focus:outline-offset-2 sm:flex-nowrap ${
                             isVencido
@@ -2979,12 +3006,12 @@ export default function UserProfile({
                               ? "opacity-70 cursor-not-allowed"
                               : "hover:shadow-md cursor-pointer"
                           }`}
-                          onClick={() => { if (isEntregado) return;
-                            if (isVencido) return;
-                            if (isUserBlocked) return alert(blockedUserMsg());
-                            if (isReview) return alert(revisionBlockMsg(titulo));
-
-                            abrirGestion(art);
+                          onClick={event => {
+                            if (compactProfileList()) {
+                              if (!event.target.closest('.profile-article-side')) toggleProfileRow(rowKey);
+                              return;
+                            }
+                            openPublication();
                           }}
                         >
                           <img
@@ -3011,7 +3038,7 @@ export default function UserProfile({
                                 className={`inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-1 rounded-xl ${statusUI.cls}`}
                               >
                                 <statusUI.Icon size={12} />
-                                {isVencido ? "Vencida" : statusUI.label}
+                                {isVencido ? "Vencida" : inventoryExhausted ? "Agotada" : statusUI.label}
                               </span>
 
                               <span
@@ -3044,7 +3071,10 @@ export default function UserProfile({
                             </div>
                           </div>
 
-                          <div className="profile-article-side">
+                          <ProfileRowToggle title={titulo} expanded={expanded} panelId={panelId} pendingRequest={pendingRequest} onToggle={() => toggleProfileRow(rowKey)} />
+                          <div id={panelId} className="profile-article-side">
+                            {!isEntregado && !isVencido && <button type="button" className={`profile-row-detail${isVenta ? " profile-inventory-action" : ""}`}
+                              onClick={event => { event.stopPropagation(); openPublication(); }}>{inventoryExhausted && art.inventory_added >= art.inventory_limit ? "Renovar publicación" : isVenta ? "Gestionar inventario" : "Gestionar publicación"}</button>}
                             <span className="profile-article-date profile-publication-date text-[10px] text-gray-400 font-medium">{formatDate(art)}</span>
                           <fieldset disabled={isUserBlocked} data-profile-actions className="profile-publication-actions" aria-label="Acciones de la publicación">
                             {isVencido && !isReview && <button type="button"
@@ -3157,7 +3187,7 @@ export default function UserProfile({
                                   e.stopPropagation();
                                   if (isUserBlocked) return alert(blockedUserMsg());
                                   if (isReservado) {
-                                    const ok = window.confirm("¿Ya entregaste el artículo?\n\nTe recomendamos marcarlo como Entregado antes de borrar, así el rescatador sabe que todo quedó bien.");
+                                    const ok = window.confirm("¿Ya entregaste el artículo?\n\nTe recomendamos marcarlo como Entregado antes de borrar, así quien recibió el artículo sabe que todo quedó bien.");
                                     if (!ok) return;
                                   }
                                   eliminarPublicacion(art);
@@ -3236,7 +3266,7 @@ export default function UserProfile({
 
                   {cargandoRescates ? (
                     <div className="py-12 text-center text-gray-500 font-bold">
-                      Cargando rescates...
+                      Cargando compras y solicitudes...
                     </div>
                   ) : rescatesError ? (
                     <div className="text-center py-12" role="alert">
@@ -3249,7 +3279,7 @@ export default function UserProfile({
                   ) : filteredRescates.length === 0 ? (
                     <div className="text-center py-12">
                       <p className="text-gray-400 font-bold">
-                        {rescatesSorted.length ? "No hay rescates con esos filtros." : "Aún no tienes rescates. Postúlate a una publicación y te aparecerá aquí."}
+                        {rescatesSorted.length ? "No hay compras ni solicitudes con esos filtros." : "Aquí verás tus compras y solicitudes de donación."}
                       </p>
                     </div>
                   ) : (
@@ -3313,10 +3343,15 @@ export default function UserProfile({
                       const hasUnread = articuloId
                         ? unreadByArticulo.get(String(articuloId)) === true
                         : false;
+                      const hasUnreadNotifications = hasUnread || Number(notifByArticulo[String(articuloId)]?.total || 0) > 0;
+                      const rowKey = `rescate-${r?.id || `${articuloId}-${r?.created_at}`}`;
+                      const panelId = `${profileRowPanelId}-${rowKey}`;
+                      const expanded = expandedProfileRow === rowKey;
+                      const openRescate = () => setPreviewRescateId(`${user.id}:${articuloId}`);
 
                       const renderActions = (detail = false) => (
                           <fieldset onClick={event => event.stopPropagation()} disabled={isUserBlocked} data-profile-actions
-                            aria-label="Acciones del rescate" className={detail ? "rescate-detail-actions" : "profile-rescue-actions"}>
+                            aria-label="Acciones de la compra o solicitud" className={detail ? "rescate-detail-actions" : "profile-rescue-actions"}>
                             <button
                               type="button"
                               onClick={() => {
@@ -3355,8 +3390,8 @@ export default function UserProfile({
                               }}
                               disabled={pendingRating || isDeletingMine || isReview || isUserBlocked || rejectedDonation || (isVenta && isBuyer && isRescateSaleLocked(r))}
                               className="bg-red-100 text-red-700 p-3 rounded-2xl hover:bg-red-600 hover:text-white transition disabled:opacity-50"
-                              aria-label={isVenta && isBuyer && estado === "reservado" ? "Cancelar compra" : "Eliminar de Mis Rescates"}
-                              title={pendingRating ? "Califica la transacción antes de eliminar" : isVenta && isBuyer && isRescateSaleLocked(r) ? "Compra aprobada: se conserva hasta siete días después de la entrega" : isVenta && isBuyer && estado === "reservado" ? "Cancelar compra" : "Eliminar de Mis Rescates"}
+                              aria-label={isVenta && isBuyer && estado === "reservado" ? "Cancelar compra" : "Eliminar de Mis Compras"}
+                              title={pendingRating ? "Califica la transacción antes de eliminar" : isVenta && isBuyer && isRescateSaleLocked(r) ? "Compra aprobada: se conserva hasta siete días después de la entrega" : isVenta && isBuyer && estado === "reservado" ? "Cancelar compra" : "Eliminar de Mis Compras"}
                             >
                               {isDeletingMine ? (
                                 <Loader2 className="animate-spin" size={16} />
@@ -3380,9 +3415,18 @@ export default function UserProfile({
                         <div
                           key={r?.id || `${r?.articulo_id}-${r?.created_at}`}
                           data-profile-article-id={articuloId}
+                          data-profile-row={rowKey}
+                          data-profile-expanded={expanded}
                           data-pending-request={pendingRequest ? "true" : undefined}
+                          data-unread-notification={hasUnreadNotifications ? "true" : undefined}
                           tabIndex={-1}
-                          onClick={() => setPreviewRescateId(`${user.id}:${articuloId}`)}
+                          onClick={event => {
+                            if (compactProfileList()) {
+                              if (!event.target.closest('.profile-article-side')) toggleProfileRow(rowKey);
+                              return;
+                            }
+                            openRescate();
+                          }}
                           className={`relative flex items-center gap-4 p-4 mb-3 rounded-3xl shadow-sm border transition focus:outline-2 focus:outline-forest-green focus:outline-offset-2 ${
                             isEntregadoRescate
                               ? "bg-gray-50 border-gray-200 [&>img]:opacity-50 [&>[data-profile-content]>:not([data-rating-notice])]:opacity-50"
@@ -3412,7 +3456,10 @@ export default function UserProfile({
                             {pendingRequest && <p className="profile-request-priority">Solicitud pendiente</p>}
                             {pendingRating && <p data-rating-notice className="profile-rating-notice">Calificación pendiente</p>}
                             <div className="profile-publication-heading">
-                              <h4 className="font-bold text-gray-800 truncate"><button type="button" className="block w-full text-left truncate" aria-label={`Ver artículo: ${titulo}`} title={titulo}>{titulo}</button></h4>
+                              <h4 className="font-bold text-gray-800 truncate">
+                                <button type="button" className="profile-row-desktop-title block w-full text-left truncate" aria-label={`Ver artículo: ${titulo}`} title={titulo}>{titulo}</button>
+                                <span className="profile-row-mobile-title">{titulo}</span>
+                              </h4>
                               <span className="profile-publication-price" aria-label={isVenta && articlePrice > 0 ? `Precio: ${articleValue} COP` : articleValue}>{articleValue}</span>
                             </div>
 
@@ -3450,7 +3497,7 @@ export default function UserProfile({
                               )}
                             </div>
 
-                            {rejectedSale && <p className="mt-1 text-xs text-gray-500">Se retira de Mis Rescates 24 horas después de la cancelación.</p>}
+                            {rejectedSale && <p className="mt-1 text-xs text-gray-500">Se retira de Mis Compras 24 horas después de la cancelación.</p>}
                             {rejectedDonation && <p className="mt-1 text-xs text-gray-500">Desaparece en 24 horas desde el rechazo. Hasta entonces no puedes volver a postularte.</p>}
                             {r?.justificacion ? (
                               <p className="profile-transaction-copy profile-rescue-message" title={r.justificacion}>
@@ -3460,7 +3507,10 @@ export default function UserProfile({
 
                           </div>
 
-                          <div className="profile-article-side">
+                          <ProfileRowToggle title={titulo} expanded={expanded} panelId={panelId} pendingRequest={pendingRequest} onToggle={() => toggleProfileRow(rowKey)} />
+                          <div id={panelId} className="profile-article-side">
+                            <button type="button" className="profile-row-detail"
+                              onClick={event => { event.stopPropagation(); openRescate(); }}>Ver artículo</button>
                             <span className="profile-article-date profile-rescue-date text-[10px] text-gray-400 font-medium">
                               {isVenta ? "Compra / contacto" : "Postulado"}: {formatDateTime(r?.created_at) || "Sin fecha"}
                             </span>
@@ -3491,7 +3541,7 @@ export default function UserProfile({
 
               {activeTab === "rescates" && <ProfilePagination {...rescateListing}
                 onChange={page => setRescatePage({ key: rescatePageKey, page })} />}
-              {activeTab === "rescates" && <RescueLimits purchaseLimit={purchaseLimit} donacionLimit={donacionLimit} />}
+              {activeTab === "rescates" && <RescueLimits donacionLimit={donacionLimit} />}
 
 </div>
           </div>
@@ -3505,7 +3555,7 @@ export default function UserProfile({
             <h3 className="text-lg font-black text-gray-900 mb-1">Califica tu experiencia</h3>
             <p className="text-sm text-gray-500 mb-6">
               {calificarModal.rol === "vendedor"
-                ? "¿Cómo fue la experiencia con el ganador/rescatador?"
+                ? "¿Cómo fue la experiencia con quien recibió el artículo?"
                 : "¿Cómo fue la experiencia con el vendedor/donante?"}
             </p>
             {/* Estrellas SVG planas */}

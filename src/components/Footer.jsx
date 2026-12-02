@@ -15,7 +15,7 @@ export default function Footer({ onHowItWorks, hideBrand = false }) {
         <div className="flex flex-col items-center gap-2">
           {!hideBrand && <Link to="/" className="inline-flex w-fit items-center" aria-label="Mercaremate, ir al inicio">
             <span>
-              <span className="footer-brand">Mercaremate</span>
+              <img src="/mercaremate-logo-verde.svg" alt="" width="112" height="37" className="footer-brand" />
               <span className="block text-xs text-gray-500">Compra libre. Vende sin comisiones.</span>
             </span>
           </Link>}

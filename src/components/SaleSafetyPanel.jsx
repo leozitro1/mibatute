@@ -132,7 +132,7 @@ export default function SaleSafetyPanel({ articleId, chatId = null, onUpdated, o
       {form && <form onSubmit={submit} className="mt-3 space-y-2">
         <p className="font-semibold">{actions[form].label}</p>
         {form === 'deliver' && <p>El chat quedará en solo lectura y ambos podrán calificar la experiencia.</p>}
-        {form === 'cancel' && <p>El artículo volverá a estar disponible.{state.isBuyer && ' Si utilizaste un crédito para reservar, no se devuelve al retirarte.'}</p>}
+        {form === 'cancel' && <p>El artículo volverá a estar disponible.</p>}
         {form === 'reportUser' && <p>El equipo recibirá el reporte de la otra persona y los últimos 20 mensajes disponibles del chat.</p>}
         {actions[form].limit && <>
           <label className="block font-semibold" htmlFor={id}>Detalle (opcional)</label>

@@ -1,3 +1,4 @@
+import SaleInventory from './SaleInventory.jsx';
 import ProfileAvatar from './ProfileAvatar.jsx';
 // src/components/ManageArticleModal.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -58,6 +59,7 @@ export default function ManageArticleModal({
   article,
   user,
   onOpenChat, // opcional
+  onAcquireCredits,
   onCancelSaleSuccess, // opcional: para refrescar lista (ej: load())
 }) {
   const dialogRef = useRef(null);
@@ -417,6 +419,7 @@ export default function ManageArticleModal({
 
   const managementContent = (
     <section className="mt-5 border-t border-gray-200 pt-5" aria-label={isVenta ? 'Reserva de la venta' : 'Postulaciones'} data-management-body>
+      {isVenta && article.inventory_limit != null && <SaleInventory key={article.id} article={article} onChange={onCancelSaleSuccess} onAcquireCredits={onAcquireCredits} />}
       <h3 className="mb-3 text-sm font-semibold text-gray-700">{isVenta ? 'Reserva de la venta' : 'Postulaciones'}</h3>
       {!isVenta && !winnerId && <p className="mb-3 text-xs text-gray-500" aria-live="polite">{loading ? 'Cargando postulaciones…' : `${postulados.length} ${postulados.length === 1 ? 'postulación' : 'postulaciones'}`}</p>}
           {isVenta ? (

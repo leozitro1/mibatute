@@ -7,7 +7,7 @@ export function rescateRequestNotice(row,userId,now=Date.now()) {
  const status=article.estado || article.status;
  const recipient=article.ganador_id || article.winner_id || article.recipient_id;
  const selected=!!userId && String(recipient || '')===String(userId);
- if(donationRejection(row))return {title:'Solicitud de donación rechazada',body:'El donante no seleccionó esta solicitud. Se retirará de Mis rescates a las 24 horas del rechazo.',tone:'neutral'};
+ if(donationRejection(row))return {title:'Solicitud de donación rechazada',body:'El donante no seleccionó esta solicitud. Se retirará de Mis Compras a las 24 horas del rechazo.',tone:'neutral'};
  if(saleCancellation(row))return {title:'Compra cancelada',body:'La reserva fue cancelada. El estado del anuncio puede haber cambiado.',tone:'neutral'};
  if(status==='en_revision')return {title:sale?'Compra en revisión':'Donación en revisión',body:'La publicación está en revisión. Las acciones están temporalmente limitadas.',tone:'neutral'};
  if(status==='entregado')return {title:sale?'Compra completada':selected?'Donación recibida':'Donación finalizada',body:'La entrega ha finalizado. Puedes consultar el historial y calificar cuando corresponda.',tone:'success'};

@@ -1,3 +1,5 @@
+import CatalogSearchAssist from './CatalogSearchAssist.jsx';
+import { rememberSearch } from './catalogSearch.js';
 import StyledSelect from "./StyledSelect.jsx";
 // src/components/Navbar.jsx
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -125,6 +127,8 @@ export default function Navbar({
   const [localSearchValue, setSearchValue] = useState("");
   const searchValue = searchTerm ?? localSearchValue;
   const searchInputRef = useRef(null);
+  const [searchFocused,setSearchFocused]=useState(false);
+  const chooseSearch=value=>{ setSearchValue(value);onSearch?.(value);setSearchFocused(false); };
   const [credits, setCredits] = useState({ uid: null, saldo: null });
   const liveStatusRef = useRef(realtimeStatus);
   liveStatusRef.current = realtimeStatus;
@@ -343,18 +347,15 @@ export default function Navbar({
           {isProfile && <div ref={profileHeaderRef} className="navbar-profile-identity" />}
           <button
             type="button"
-            className="navbar-brand flex max-w-full shrink-0 items-center gap-2.5 text-left cursor-pointer"
+            className="navbar-brand flex max-w-full shrink-0 items-center text-left cursor-pointer"
             onClick={handleLogoClick}
             aria-label="Mercaremate BETA, ir al inicio"
             aria-describedby={sloganId}
             title="Ir al inicio"
           >
-            <img src="/mercaremate.svg" alt="" width="36" height="36" className="navbar-brand-icon shrink-0" />
             <div className="min-w-0">
               <span className="flex flex-wrap items-center gap-1 sm:gap-2">
-                <span className="navbar-wordmark font-bold tracking-tight">
-                  Mercaremate
-                </span>
+                <img src="/mercaremate-logo-verde.svg" alt="" width="224" height="73" className="navbar-wordmark" />
                 <span className="navbar-beta" title="Versión en desarrollo">BETA</span>
               </span>
               <span id={sloganId} className="navbar-slogan">
@@ -374,13 +375,20 @@ export default function Navbar({
 
           <div className={`navbar-search-region order-3 basis-full xl:order-none xl:basis-auto flex-1 min-w-0 relative${isProfile ? " opacity-40 pointer-events-none select-none" : ""}`}>
             <div className="navbar-search-field flex min-w-0 items-center rounded-xl border border-gray-200 bg-gray-100 focus-within:ring-2 focus-within:ring-forest-green">
-              <div className="relative min-w-0 flex-1">
+              <div className="relative min-w-0 flex-1"
+                onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setSearchFocused(false);}}>
                 <input
                   ref={searchInputRef}
-                  type="text"
+                  type="text" maxLength={160} autoComplete="off"
+                  onFocus={()=>setSearchFocused(true)}
+                  onKeyDown={event=>{
+                    if(event.key==='Escape')setSearchFocused(false);
+                    if(event.key==='Enter'){rememberSearch(searchValue);setSearchFocused(false);}
+                  }}
                   value={searchValue}
                   onChange={(e) => {
                     const v = e.target.value;
+                    setSearchFocused(true);
                     setSearchValue(v);
                     onSearch?.(v);
                   }}
@@ -401,6 +409,7 @@ export default function Navbar({
                     <X size={16} />
                   </button>
                 ) : null}
+                {searchFocused && <CatalogSearchAssist term={searchValue} city={currentCity} onChoose={chooseSearch} />}
               </div>
               {searchAccessory}
               <div className="navbar-search-city relative flex min-h-11 shrink-0 items-center gap-1.5 border-l border-gray-200 pl-2 pr-2 sm:pl-3">

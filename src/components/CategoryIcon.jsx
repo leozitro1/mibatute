@@ -1,3 +1,4 @@
+import { productIcons } from '../data/productIcons.js';
 import { Sofa, Monitor, Hammer, Shirt, Recycle, Blocks, Bike, BookOpen, PawPrint, Clock, LayoutGrid } from 'lucide-react';
 
 const icons = {
@@ -13,7 +14,7 @@ const icons = {
   'Antigüedades & Coleccionables': Clock,
 };
 
-export default function CategoryIcon({ category }) {
-  const Icon = icons[category] || LayoutGrid;
+export default function CategoryIcon({ category, icon }) {
+  const Icon = productIcons[icon] || icons[category] || LayoutGrid;
   return <Icon size={19} strokeWidth={1.65} aria-hidden="true" className="category-line-icon shrink-0" />;
 }

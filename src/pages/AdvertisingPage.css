@@ -2,7 +2,7 @@
 .advertising-header,.advertising-main { max-width:1120px;margin:auto;padding-inline:24px; }
 .advertising-header { display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px;border-bottom:1px solid var(--border-neutral); }
 .advertising-logo,.advertising-back { display:inline-flex;align-items:center;gap:8px;color:var(--brand-green); }
-.advertising-logo { font-size:22px;font-weight:700; }
+.advertising-logo img { display:block;height:auto; }
 .advertising-back { font-size:14px;min-height:44px; }
 .advertising-main { padding-block:24px; }
 .advertising-heading { display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px; }
@@ -100,4 +100,4 @@
   .advertising-review-dialog header,.advertising-review-body { padding:16px; }
   .advertising-review-dialog footer { padding:12px 16px; }
 }
-@media(max-width:359px) { .advertising-fields { grid-template-columns:1fr; }.advertising-logo { font-size:18px; }.advertising-back { font-size:12px; } }
+@media(max-width:359px) { .advertising-fields { grid-template-columns:1fr; }.advertising-logo img { width:110px; }.advertising-back { font-size:12px; } }

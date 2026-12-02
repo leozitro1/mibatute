@@ -7,7 +7,7 @@
   .site-footer-links { width: max-content; min-width: 100%; flex-wrap: nowrap; justify-content: flex-start; column-gap: 20px; padding: 6px; }
   .site-footer-links > * { flex-shrink: 0; white-space: nowrap; }
 }
-.footer-brand { display: block; color: var(--brand-dark); font-size: 1.125rem; font-weight: 750; letter-spacing: -.025em; }
+.footer-brand { display: block; height: auto; margin: 0 auto 4px; }
 
 .site-footer-links .site-footer-advertising {
   padding: 0 16px;

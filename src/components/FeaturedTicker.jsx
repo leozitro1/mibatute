@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Star, Users, Clock } from 'lucide-react';
+import { formatSalePrice } from '../config/salePrice.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Star, Users, Clock } from 'lucide-react';
 import { orderFeaturedItems } from './featuredOrder';
 import { isSaleArticle } from '../supabase/articleContext';
 import './FeaturedTicker.css';
@@ -17,33 +18,80 @@ const shortCategoryNames={
   'Antigüedades & Coleccionables':'Antigüedades',
 };
 
-export default function FeaturedTicker({ items = [], onItemClick, category = 'Todo' }) {
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function advanceFeatured(track) {
+  if (!track) return;
+  const end = track.scrollWidth - track.clientWidth;
+  if (end <= 1) return;
+
+  const origin = track.firstElementChild.offsetLeft;
+  const next = Array.from(track.children, card => Math.min(end, card.offsetLeft - origin))
+    .find(position => position > track.scrollLeft + 1);
+  track.scrollTo({ left: next ?? 0, behavior: next === undefined ? 'instant' : 'smooth' });
+}
+
+export default function FeaturedTicker({ items = [], onItemClick, category = 'Todo', preserveOrder = false }) {
   const heading=category&&category!=='Todo'?`Publicaciones destacadas en ${shortCategoryNames[category]||category.replaceAll('&','y')}`:'Publicaciones destacadas';
   const [seed] = useState(() => Math.floor(Math.random() * 0x100000000));
-  const list = useMemo(() => orderFeaturedItems(items, seed), [items, seed]);
+  const list = useMemo(() => preserveOrder ? items : orderFeaturedItems(items, seed), [items, seed, preserveOrder]);
   const scroller = useRef(null);
+  const section = useRef(null);
+  const drag = useRef(null);
+  const lastInteraction = useRef(0);
+
+  function startDrag(event) {
+    lastInteraction.current = Date.now();
+    drag.current = null;
+    const track = event.currentTarget;
+    if (event.pointerType !== 'mouse' || event.button !== 0 || track.scrollWidth <= track.clientWidth) return;
+    drag.current = { pointerId: event.pointerId, x: event.clientX, left: track.scrollLeft, active: false };
+  }
+
+  function moveDrag(event) {
+    const gesture = drag.current;
+    if (!gesture || gesture.pointerId !== event.pointerId || !(event.buttons & 1)) return;
+    const delta = event.clientX - gesture.x;
+    const track = event.currentTarget;
+    if (!gesture.active) {
+      if (Math.abs(delta) < 6) return;
+      gesture.active = true;
+      track.setPointerCapture(event.pointerId);
+      track.classList.add('featured-ticker-track--dragging');
+    }
+    track.scrollLeft = gesture.left - delta;
+  }
+
+  function endDrag(event) {
+    if (drag.current?.pointerId !== event.pointerId) return;
+    if (drag.current.active) lastInteraction.current = Date.now();
+    drag.current = null;
+    event.currentTarget.classList.remove('featured-ticker-track--dragging');
+  }
+
+  useEffect(() => {
+    if (list.length < 2) return;
+    const timer = window.setInterval(() => {
+      const hovering = window.matchMedia('(hover: hover)').matches && section.current?.matches(':hover');
+      if (document.hidden || reducedMotion() || hovering || drag.current?.active
+        || Date.now() - lastInteraction.current < 4000 || section.current?.querySelector(':focus-visible')) return;
+      advanceFeatured(scroller.current);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [list.length]);
+
   if (!list.length) return null;
 
   return (
-    <section aria-labelledby="featured-title" className="mb-6">
+    <section ref={section} aria-labelledby="featured-title" className="mb-6">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 id="featured-title" className="flex min-w-0 items-center gap-2 text-lg font-black text-gray-800">
-          <Star size={18} className="featured-ticker-star shrink-0" aria-hidden="true" /><span>{heading}</span>
+          <Star size={18} className="featured-ticker-star shrink-0" aria-hidden="true" /><span title={heading}>{heading}</span>
         </h2>
-        {list.length > 1 && <div className="flex shrink-0 gap-2">
-          <button type="button" aria-label="Destacados anteriores" title="Destacados anteriores"
-            onClick={() => scroller.current?.scrollBy({ left: -scroller.current.clientWidth, behavior: 'smooth' })}
-            className="featured-ticker-control">
-            <ArrowLeft size={16} aria-hidden="true" />
-          </button>
-          <button type="button" aria-label="Siguientes destacados" title="Siguientes destacados"
-            onClick={() => scroller.current?.scrollBy({ left: scroller.current.clientWidth, behavior: 'smooth' })}
-            className="featured-ticker-control">
-            <ArrowRight size={16} aria-hidden="true" />
-          </button>
-        </div>}
       </div>
       <div ref={scroller} role="region" aria-label={heading}
+        onPointerDown={startDrag} onPointerMove={moveDrag}
+        onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}
         className="featured-ticker-track flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
         {list.map(item => {
           const title = item.title || item.titulo || 'Artículo';
@@ -59,7 +107,7 @@ export default function FeaturedTicker({ items = [], onItemClick, category = 'To
             onClick={() => { if (!inReview) onItemClick?.(item); }}
             className={`flex w-60 max-w-full shrink-0 snap-start flex-col overflow-hidden featured-ticker-card rounded-lg border bg-white text-left ${inReview ? 'cursor-not-allowed' : ''} focus-visible:outline-forest-green`}>
             <div className="relative aspect-[4/3] w-full shrink-0 bg-gray-100">
-              {image && <img src={image} alt={title} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
+              {image && <img src={image} alt={title} loading="lazy" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
               <span className="featured-ticker-label absolute left-2 top-2">Destacado</span>
               {!isSale && <span
                 title={`${requestCount} ${requestCount === 1 ? 'solicitud de donación' : 'solicitudes de donación'}`}
@@ -77,7 +125,7 @@ export default function FeaturedTicker({ items = [], onItemClick, category = 'To
               </p>
               <h3 className="text-sm font-semibold text-gray-800" title={title}>{title}</h3>
               <p className="listing-price mt-2">
-                {isSale ? Number(item.price ?? item.precio ?? 0).toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }) : 'GRATIS'}
+                {isSale ? formatSalePrice(item.price ?? item.precio) : 'GRATIS'}
               </p>
             </div>
           </button>;

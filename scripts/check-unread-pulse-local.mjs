@@ -21,7 +21,7 @@ try{
     city:'Bogotá',locality:'Chapinero',status:'disponible',estado:'disponible',estado_producto:8}).select('id').single()).id;
   checked(await buyer.client.rpc('transition_sale',{p_articulo_id:article,p_action:'reserve'}));
   const {chat}=checked(await seller.client.rpc('transition_sale',{p_articulo_id:article,p_action:'approve_chat'}));
-  for(const [member,tab,sender]of [[seller,'Mis Publicaciones',buyer],[buyer,'Mis Rescates',seller]]){
+  for(const [member,tab,sender]of [[seller,'Mis Publicaciones',buyer],[buyer,'Mis Compras',seller]]){
     for(const [width,reduced]of [[320,false],[390,true],[1440,false]]){
       checked(await sender.client.from('chat_messages').insert({chat_id:chat.id,sender_id:sender.user.id,body:`Mensaje temporal ${tab} ${width}`}));
       const context=await browser.newContext({viewport:{width,height:900},reducedMotion:reduced?'reduce':'no-preference'});
@@ -29,7 +29,7 @@ try{
       const page=await context.newPage(),errors=[];let reads=0;
       page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{const url=new URL(request.url());if(url.pathname.startsWith('/rest/v1/')&&!url.pathname.endsWith('/record_market_metrics'))reads++;});
       await page.goto(appUrl);await page.getByRole('button',{name:'Ver perfil',exact:true}).click();
-      if(tab==='Mis Rescates')await page.getByRole('button',{name:tab,exact:true}).click();
+      if(tab==='Mis Compras')await page.getByRole('button',{name:tab,exact:true}).click();
       const row=page.locator(`[data-profile-article-id="${article}"]`),dot=row.locator('.profile-unread-dot');await dot.waitFor();
       const motion=await dot.evaluate(el=>{const s=getComputedStyle(el,'::after'),r=el.getBoundingClientRect();return{name:s.animationName,duration:s.animationDuration,iterations:s.animationIterationCount,width:r.width,height:r.height};});
       assert.equal(motion.name,reduced?'none':'profile-unread-attention');assert.equal(motion.width,12);assert.equal(motion.height,12);

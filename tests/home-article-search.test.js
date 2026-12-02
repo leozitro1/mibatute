@@ -253,6 +253,28 @@ test('desktop ad slot pages eleven real articles without gaps and keeps mobile a
       assert.equal((await page({ ...filters, search: 'inexistente' })).total, 0);
       assert.equal((await page({ ...filters, locality: 'Chapinero' })).total, 6);
     }
+    await db.exec('reset role');
+    const desktopExpansion = await migration('2026-12-01-catalog-desktop-15');
+    await db.exec(desktopExpansion); await db.exec(desktopExpansion);
+    await db.exec('set role anon');
+    assert.deepEqual(await page({ desktopPageSize: 12 }), desktop);
+    for (const size of [14,15]) {
+      const filters = { desktopPageSize: size, sort: 'newest' };
+      const first = await page(filters), second = await page(filters, 2);
+      assert.equal(first.ids.length, size);
+      assert.equal(second.ids.length, 16-size);
+      assert.equal(new Set([...first.ids, ...second.ids]).size, 16);
+      assert.deepEqual(await page({ layout: 'mobile', mobileUniformGrid: true, mobilePageRows: 10, desktopPageSize: size }), mobile);
+    }
+    await db.exec('reset role');
+    const sponsorExpansion = await migration('2026-12-01-catalog-desktop-18');
+    await db.exec(sponsorExpansion);
+    await db.exec(sponsorExpansion);
+    await db.exec('set role anon');
+    for (const size of [16, 17, 18]) {
+      assert.equal((await page({ desktopPageSize: size })).ids.length, 16);
+      assert.deepEqual(await page({ layout: 'mobile', mobileUniformGrid: true, mobilePageRows: 10, desktopPageSize: size }), mobile);
+    }
     assert.equal((await page({ desktopPageSize: 1000 })).ids.length, 9);
     await db.exec('reset role');
     await db.query("update articulos set title = 'Private' where id = $1", [id(1)]);

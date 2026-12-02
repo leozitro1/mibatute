@@ -1,4 +1,4 @@
-import {MAX_VENTA_COP, SALE_PRICE_ERROR} from '../config/salePriceLimit.js';
+import {isValidSalePrice, SALE_PRICE_ERROR} from '../config/salePrice.js';
 import { assertArticleEditable } from './articleEditing.js';
 // src/supabase/articleService.js
 import { supabase } from "./supabaseClient";
@@ -228,7 +228,7 @@ export async function getArticleWithImages(articleId) {
   const { data, error } = await queryArticlesWithCondition(
       `article_view_totals(view_count),id,titulo,title,mode,tipo,estado,status,size_class,
        city,locality,location_reference,categoria,category,subcategoria,subcategory,
-       description,price,
+       description,price,catalog_attributes,inventory_cycle,inventory_limit,inventory_added,inventory_available,inventory_reserved,inventory_sold,inventory_withdrawn,
        owner_id,usuario_id,buyer_id,ganador_id,winner_id,recipient_id,
        image_url,imagen_url_principal,imagenes,is_featured,
        created_at,updated_at,delivered_at,
@@ -285,6 +285,10 @@ export async function publishArticle({ formData, files, user, useCredit = false,
 
   const rawMode = formData?.tipo ?? formData?.mode ?? "donacion";
   const mode = normalizeMode(rawMode);
+  const price = mode === "venta" ? formData?.precio ?? formData?.price : 0;
+  if (mode === "venta" && !isValidSalePrice(price)) {
+    return { success: false, error: SALE_PRICE_ERROR };
+  }
 
   const title = String(formData?.titulo ?? formData?.title ?? "").trim();
   const category = formData?.categoria ?? formData?.category ?? null;
@@ -315,14 +319,16 @@ export async function publishArticle({ formData, files, user, useCredit = false,
     subcategory,
     subcategoria: subcategory,
     mode,
-    price: mode === "venta" ? Number(formData?.precio ?? formData?.price ?? 0) : 0,
+    price,
     city: formData?.ciudad ?? formData?.city ?? null,
     locality: formData?.localidad_es ?? formData?.locality ?? null,
     location_reference: String(formData?.location_reference ?? formData?.locationReference ?? "").trim(),
     // ✅ Destacado (compatibilidad de columnas)
     is_featured: false,
     description: String(formData?.descripcion ?? formData?.description ?? "").trim(),
-    estado_producto,
+    estado_producto: formData.estado_producto === null ? null : estado_producto,
+    catalog_attributes: formData.catalog_attributes || {},
+    inventory_added: mode === "venta" ? formData.inventory_added ?? 1 : undefined,
     size_class: formData?.size_class || formData?.sizeClass || null,
     status: "disponible",
     applicants: [],
@@ -593,8 +599,8 @@ export async function updateArticle(articleId, formData = {}, file = null, {imag
     const uid = auth?.session?.user?.id;
     if (!uid) return { success: false, error: "Debes iniciar sesion." };
     const mode = normalizeMode(formData.tipo ?? formData.mode);
-    const price = mode === "venta" ? Number(formData.price) : 0;
-    if (mode === "venta" && (!Number.isFinite(price) || price <= 0 || price > MAX_VENTA_COP)) {
+    const price = mode === "venta" ? formData.price : 0;
+    if (mode === "venta" && !isValidSalePrice(price)) {
       return { success: false, error: SALE_PRICE_ERROR };
     }
     const title = (formData.titulo ?? formData.title ?? "").trim();
@@ -612,24 +618,24 @@ export async function updateArticle(articleId, formData = {}, file = null, {imag
       return { success: false, error: "Completa titulo, categoria y subcategoria." };
     }
     if(imageOrder){
-      const saved=await savePhotoOrder(supabase,articleId,imageOrder,{title,description,category,subcategory,mode,price,
+      const saved=await savePhotoOrder(supabase,articleId,imageOrder,{title,description,category,subcategory,mode,price,catalog_attributes:formData.catalogAttributes || {},
         city:formData.ciudad??formData.city,locality:formData.localidad_es??formData.locality,
         location_reference:locationReference,
         size_class:formData.sizeClass || null,
-        ...(condition!==null?{estado_producto:condition}:{})});
+        ...(Object.hasOwn(formData,'estado_producto')?{estado_producto:condition}:{})});
       if(!saved.success||!file)return saved;
       const added=await addArticleImages(articleId,[file],uid);
       return added.success?getArticleWithImages(articleId):added;
     }
     const { data, error } = await supabase.from("articulos").update({
       title, titulo: title, description, category, categoria: category,
-      subcategory, subcategoria: subcategory, mode, tipo: mode, price,
+      subcategory, subcategoria: subcategory, mode, tipo: mode, price, catalog_attributes:formData.catalogAttributes || {},
       city: formData.ciudad ?? formData.city,
       locality: formData.localidad_es ?? formData.locality,
       location_reference: locationReference,
       is_featured: !!formData.is_featured,
       size_class: formData.sizeClass || null,
-      ...(condition !== null ? { estado_producto: condition } : {}),
+      ...(Object.hasOwn(formData,'estado_producto') ? { estado_producto: condition } : {}),
     }).eq("id", articleId).eq("owner_id", uid)
       .in("status", ["disponible", "pausado"]).select("id").single();
     if (error || !data) return { success: false, error: /estado_producto/.test(error?.message || "")

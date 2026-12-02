@@ -9,7 +9,7 @@ test('chat type is relative to the participant and distinguishes donations from 
  const row={buyer_id:'buyer',seller_id:'seller',mode:'venta'};
  assert.deepEqual(userChatType(row,'buyer'),{key:'purchases',label:'Compra'});
  assert.deepEqual(userChatType(row,'seller'),{key:'sales',label:'Venta'});
- assert.deepEqual(userChatType({...row,mode:'donacion'},'buyer'),{key:'donations',label:'Rescate'});
+ assert.deepEqual(userChatType({...row,mode:'donacion'},'buyer'),{key:'donations',label:'Donación'});
  assert.deepEqual(userChatType({...row,mode:'donacion'},'seller'),{key:'donations',label:'Donación'});
  assert.equal(userChatType(row,'unrelated'),null);
 });

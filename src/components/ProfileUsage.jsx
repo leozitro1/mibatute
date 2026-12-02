@@ -91,7 +91,7 @@ export default function ProfileUsage({ id, client, userId, refreshKey, expanded 
             : 'Tus cupos gratuitos están ocupados. Otra venta requiere 1 crédito.'} Finalizar una venta libera espacio; pausarla o reservarla no.</p>
           <p>{sales.donationBonus ? 'Tienes un cuarto cupo por tu donación disponible.'
             : 'Una donación disponible con foto y descripción habilita un cuarto cupo.'} Puedes tener máximo 3 donaciones activas gratis; las pausadas y reservadas también cuentan. Entregar o dejar vencer una libera espacio. No se permite exigir dinero ni ocultar precios.</p>
-          <p><strong>Al eliminar un aviso:</strong> durante las primeras 12 horas recuperas el cupo inmediatamente. Después, el cupo queda ocupado 10 días desde la eliminación. Los créditos usados no se devuelven por borrar.</p>
+          <p><strong>Al eliminar un aviso:</strong> En ventas, el cupo sigue ocupado hasta el vencimiento o el fin de la retención, lo que ocurra después. En donaciones, puedes recuperar el cupo durante las primeras 12 horas. Después, se retiene 10 días desde el borrado. Los créditos usados no se devuelven por borrar.</p>
           <p><strong>Postulaciones:</strong> tienes {donations.freeLimit} gratuitas en las últimas 24 horas. Cada cupo se recupera 24 horas después de utilizarlo. Cancelar o recibir un rechazo no recupera el cupo gratuito.</p>
           <p>{donations.pending} de {donations.maxPending} solicitudes pendientes.
             {donations.pending >= donations.maxPending ? ' Espera a resolver una antes de enviar otra.' : ' Una postulación adicional requiere 1 crédito.'}</p>

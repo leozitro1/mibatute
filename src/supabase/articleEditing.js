@@ -4,7 +4,7 @@ export const ARTICLE_EDIT_LOCK_MESSAGE = 'Esta publicación ya tiene ofertas o s
 
 export function articleEditingLocked(article, requests) {
   const count = requests ?? (Number(article?.interested_count || 0) > 0);
-  return !!(count || article?.buyer_id || article?.buyerId || article?.ganador_id
+  return !!(count || article?.inventory_reserved > 0 || article?.buyer_id || article?.buyerId || article?.ganador_id
     || article?.winner_id || article?.recipient_id
     || ['pending', 'open'].includes(article?.transaction_chat?.status));
 }
