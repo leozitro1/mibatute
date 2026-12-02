@@ -50,10 +50,11 @@ export default function SellerDashboard({ myProducts }) {
         if (!alive) return;
         setPostulacionesByArticulo({});
       } finally {
-        if (!alive) return;
-        const done = {};
-        articuloIds.forEach((id) => (done[id] = false));
-        setLoadingMap(done);
+        if (alive) {
+          const done = {};
+          articuloIds.forEach((id) => (done[id] = false));
+          setLoadingMap(done);
+        }
       }
     };
 

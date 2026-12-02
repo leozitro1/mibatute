@@ -1,19 +1,22 @@
-const ARTICLE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { ARTICLE_ID, SITE_URL, productPath } from '../seo/publicSite.js';
 
 export function sharedArticleId(href) {
-  const id = new URL(href).searchParams.get('articulo');
+  const url = new URL(href);
+  const id = url.pathname.startsWith('/producto/') ? url.pathname.replace(/\/$/,'').slice(-36) : url.searchParams.get('articulo');
   return ARTICLE_ID.test(id || '') ? id : null;
 }
 
-export function articleShareUrl(id, href) {
+export function articleShareUrl(id, href, slug) {
   if (!ARTICLE_ID.test(String(id || ''))) return null;
-  const url = new URL('/', new URL(href).origin);
+  const origin = new URL(href).origin;
+  if (slug && /^[a-z0-9-]+$/.test(slug)) return new URL(productPath(id,slug),/^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(href).hostname) ? origin : SITE_URL).href;
+  const url = new URL('/', origin);
   url.searchParams.set('articulo', id);
   return url.href;
 }
 
-export async function shareArticle({ id, title, href, navigator: browser }) {
-  const url = articleShareUrl(id, href);
+export async function shareArticle({ id, title, slug, href, navigator: browser }) {
+  const url = articleShareUrl(id, href, slug);
   if (!url) throw new Error('No se pudo crear el enlace.');
   if (typeof browser.share === 'function') {
     try {

@@ -1,3 +1,4 @@
+import {createElement} from 'react';
 import { Instagram, Facebook } from 'lucide-react';
 
 function TikTokIcon() {
@@ -25,7 +26,7 @@ export default function SocialBar() {
     <p>Síguenos en redes</p>
     <div className="catalog-social-icons">
       {networks.map(({ name, Icon }) => <button key={name} type="button" disabled aria-label={name} title={name}>
-        <Icon size={20} strokeWidth={1.65} aria-hidden="true" />
+        {createElement(Icon,{size:20,strokeWidth:1.65,'aria-hidden':true})}
       </button>)}
     </div>
   </section>;

@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { metadataFor, SITE_URL, LEGAL_PATHS, PRIVATE_PATHS, organization } from '../src/seo/metadata.js';
 
@@ -21,13 +21,12 @@ export function renderHead(page) {
     ${page.path === '/' ? `<script id="site-structured-data" type="application/ld+json">${JSON.stringify(organization).replace(/</g, '\\u003c')}</script>` : ''}`;
 }
 export async function buildSeo(directory = new URL('../dist/', import.meta.url)) {
+  await Promise.all(['robots.txt','sitemap.xml'].map(file => rm(new URL(file,directory),{force:true})));
   const template = await readFile(new URL('index.html', directory), 'utf8');
   const render = path => template.replace(/<!-- seo:start -->[\s\S]*?<!-- seo:end -->/, `<!-- seo:start -->${renderHead(metadataFor(path))}<!-- seo:end -->`);
   await writeFile(new URL('index.html', directory), render('/'));
   await mkdir(new URL('seo/', directory), { recursive: true });
   for (const path of [...LEGAL_PATHS, ...PRIVATE_PATHS, '/publicidad']) await writeFile(new URL(`seo/${path.slice(1).replaceAll('/', '-')}.html`, directory), render(path));
-  const paths = ['/', ...LEGAL_PATHS.filter(path => metadataFor(path).index)];
-  await writeFile(new URL('sitemap.xml', directory), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map(path => `<url><loc>${SITE_URL}${path}</loc></url>`).join('')}</urlset>\n`);
-  await writeFile(new URL('robots.txt', directory), `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`);
+
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) await buildSeo();

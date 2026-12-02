@@ -18,6 +18,13 @@ test('publication management shows the public detail and keeps sale/donation con
    inventory_reserved:1,inventory_sold:2,inventory_withdrawn:0});
   assert.match(inventory,/1 disponibles.*1 reservadas.*2 vendidas/);
   assert.match(inventory,/4 de 5 incorporadas.*puedes agregar 1/);
+  const expired = render({inventory_limit:5,inventory_added:4,inventory_available:3,
+   inventory_reserved:0,inventory_sold:1,inventory_withdrawn:0,publication_expires_at:'2020-12-02T20:00:00Z'});
+  assert.match(expired,/Inventario · Vencida/);
+  assert.match(expired,/Vence el .*0 días restantes/);
+  assert.match(expired,/unidades disponibles se incluyen en el nuevo total/);
+  assert.match(expired,/flex flex-wrap.*Renovar publicación/);
+  assert.ok(!expired.includes('Registrar venta externa'));
   const reserved=render({status:'reservado',estado:'reservado',buyer_id:'buyer',transaction_chat:{status:'open'}});
   for(const text of ['Marcar entregado','Abrir chat','Reserva'])assert.ok(reserved.includes(text),text);
   const donation=render({mode:'donacion',price:0});

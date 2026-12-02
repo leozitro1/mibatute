@@ -1,3 +1,4 @@
+import process from 'node:process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -47,8 +48,9 @@ test('Wompi is opt-in, separates environments and never exposes secrets in check
 });
 
 test('disabled payment routes do no network work; signed webhooks use canonical server-side payment data', async t => {
-  const previous=Object.fromEntries(Object.keys(configEnv).map(key=>[key,process.env[key]]));
-  Object.assign(process.env,configEnv);
+  const local={...configEnv,WOMPI_LOCAL_SANDBOX:'true',SUPABASE_URL:'http://127.0.0.1:54321'};
+  const previous=Object.fromEntries(Object.keys(local).map(key=>[key,process.env[key]]));
+  Object.assign(process.env,local);
   t.after(()=>{for(const [key,value] of Object.entries(previous)) {if(value===undefined)delete process.env[key];else process.env[key]=value;}});
   const calls=[];
   t.mock.method(globalThis,'fetch',async(input,options)=>{
@@ -56,7 +58,7 @@ test('disabled payment routes do no network work; signed webhooks use canonical 
     if(url.includes('/transactions/')) {
       return new Response(JSON.stringify({data:{id:'transaction-1',status:'APPROVED',amount_in_cents:200000,currency:'COP',reference:'MB-canonical'}}),{status:200});
     }
-    if(url.endsWith('/rpc/credit_wompi_topup')) return new Response(JSON.stringify({credited:true,balance:2}),{status:200});
+    if(url.endsWith('/rpc/reconcile_wompi_sandbox')) return new Response(JSON.stringify({accepted:true,credited:true,balance:2}),{status:200});
     throw new Error('Unexpected network request');
   });
   process.env.WOMPI_ENABLED='false';
@@ -69,14 +71,14 @@ test('disabled payment routes do no network work; signed webhooks use canonical 
   process.env.WOMPI_ENABLED='true';
   assert.equal((await call(events,'POST',{...makeEvent(),environment:'prod'})).status,401);
   assert.equal((await call(events,'POST',{...makeEvent(),signature:{checksum:'bad'}})).status,401);
-  assert.equal((await call(checkout,'POST',{credits:999})).status,503);
+  assert.equal((await call(checkout,'POST',{credits:999})).status,401);
   assert.equal(calls.length,0);
   assert.equal((await call(events,'POST',makeEvent())).status,200);
   assert.equal(calls.length,2);
   assert.equal(calls[0].options.headers.Authorization,`Bearer ${configEnv.WOMPI_PRIVATE_KEY}`);
   const settlement=JSON.parse(calls[1].options.body);
-  assert.equal(settlement.p_reference,'MB-canonical');assert.equal(settlement.p_currency,'COP');
-  assert.equal(settlement.p_environment,'test');
+  assert.equal(settlement.p_order_reference,'MB-canonical');assert.equal(settlement.p_currency,'COP');
+  assert.equal(settlement.p_provider_reference,'MB-canonical');
 });
 
 test('Wompi ledger protects balances, packages, ownership, environment and duplicate payments', async () => {
@@ -188,8 +190,13 @@ test('return verification requires the owner, canonical amount/currency/referenc
   if(url.includes('/auth/v1/user'))return new Response(JSON.stringify({id:'11111111-1111-1111-1111-111111111111'}),{status:200});
   if(url.endsWith('/rpc/wompi_topup_status'))return new Response(JSON.stringify({order:owner?{...order,state:credited?'approved':'pending'}:null,balance:credited}),{status:200});
   if(url.includes('/transactions/')){providerCalls++;return new Response(JSON.stringify({data:{id:'tx-1',reference,currency:'COP',amount_in_cents:amount,status:state}}),{status:200});}
-  if(url.endsWith('/rpc/wompi_record_failure'))return new Response('null',{status:200});
-  if(url.endsWith('/rpc/credit_wompi_topup')){credited++;assert.equal(JSON.parse(options.body).p_amount,250000);return new Response('{"credited":true}',{status:200});}
+  if(url.endsWith('/rpc/reconcile_wompi_sandbox')){
+   const payment=JSON.parse(options.body);
+   assert.equal(payment.p_order_reference,reference);
+   if(payment.p_amount!==250000)return new Response('{"accepted":false,"issue":"amount_mismatch"}',{status:200});
+   if(payment.p_status==='APPROVED')credited++;
+   return new Response('{"accepted":true}',{status:200});
+  }
   throw new Error('Unexpected request');
  });
  const check=async()=>{
@@ -215,4 +222,31 @@ test('local widget accepts only signed unexpired Sandbox options without redirec
  assert.throws(()=>sandboxWidgetOptions(url.href.replace('checkout.wompi.co','other.example')));
  url.searchParams.set('public-key','pub_prod_fixture');assert.throws(()=>sandboxWidgetOptions(url.href));
  url.searchParams.set('public-key',config.publicKey);url.searchParams.set('expiration-time','2000-01-01');assert.throws(()=>sandboxWidgetOptions(url.href));
+});
+
+test('package checkout accepts only an identifier and the confirmed quote', async()=>{
+ const {validPackageOrder}=await import('../api/wompi-checkout.js');
+ const packageId='11111111-1111-1111-1111-111111111111';
+ const order={packageId,requestId:packageId,revision:1,totalCop:11500,listCop:12500};
+ assert.equal(validPackageOrder(order),true);
+ assert.equal(validPackageOrder({...order,credits:999}),false);
+ assert.equal(validPackageOrder({...order,totalCop:-1}),false);
+ assert.equal(validPackageOrder({...order,totalCop:'11500'}),false);
+});
+
+test('package list shows only quantity and price while the review shows the full breakdown',async()=>{
+ const {createServer}=await import('vite');
+ const {createElement}=await import('react');
+ const {renderToStaticMarkup}=await import('react-dom/server');
+ const vite=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'silent'});
+ try {
+  const {default:Cards,PackagePrice}=await vite.ssrLoadModule('/src/components/CreditPackageCards.jsx');
+  const offer={id:'package',credits:20,recommended:true,totalCop:42000,listCop:50000,discountPct:16,unitCop:2100,savingCop:8000};
+  const markup=renderToStaticMarkup(createElement(Cards,{offers:[offer],disabled:false,onSelect:()=>{}}));
+  assert.match(markup,/<button[^>]*>.*20 créditos.*42\.000 COP.*<\/button>/);
+  for(const text of ['Sin descuento','16%','Recomendado','8.000','Comprar']) assert.ok(!markup.includes(text),text);
+  const breakdown=renderToStaticMarkup(createElement(PackagePrice,{offer}));
+  for(const text of ['42.000','50.000','16%','2.100','8.000']) assert.ok(breakdown.includes(text),text);
+  assert.match(renderToStaticMarkup(createElement(Cards,{offers:[]})),/No hay paquetes disponibles/);
+ } finally {await vite.close();}
 });

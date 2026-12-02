@@ -79,3 +79,28 @@ export async function authenticatedClient(req, config) {
   const { data,error } = await client.auth.getUser(token);
   return !error && data?.user?.id ? client : null;
 }
+
+export function validWompiTransactionId(value) {
+  return typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(value);
+}
+
+export async function verifySandboxPayment(config, transactionId, expectedReference=null) {
+  const response = await fetch(`${config.apiUrl}/transactions/${encodeURIComponent(transactionId)}`, {
+    headers: { Authorization: `Bearer ${config.privateKey}`, Accept: 'application/json' },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new Error('Wompi verification failed');
+  const {data:transaction} = await response.json();
+  if (transaction?.id !== transactionId) throw new Error('Wompi returned another transaction');
+  const admin = createClient(config.url,config.serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data,error} = await admin.rpc('reconcile_wompi_sandbox',{
+    p_order_reference: expectedReference ?? transaction.reference ?? null,
+    p_provider_reference: transaction.reference ?? null,
+    p_tx: transactionId,
+    p_amount: Number.isSafeInteger(transaction.amount_in_cents) ? transaction.amount_in_cents : null,
+    p_currency: typeof transaction.currency==='string' ? transaction.currency : null,
+    p_status: typeof transaction.status==='string' ? transaction.status : null,
+  });
+  if (error) throw new Error('Wompi reconciliation failed');
+  return {...data,status:transaction.status};
+}

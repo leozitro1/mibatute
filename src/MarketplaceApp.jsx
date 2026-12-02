@@ -1,3 +1,6 @@
+import {createFavoriteRefresh,FAVORITES_CHANGE_KEY} from './components/favoriteRefresh.js';
+import { ALL_CITIES } from './seo/publicSite.js';
+import { readPublicPage } from './seo/readPublicPage.js';
 import { CATALOG_ORDER, EMPTY_PRICE_RANGE, rememberSearch } from './components/catalogSearch.js';
 import { CatalogPriceEditor } from './components/CatalogPriceFields.jsx';
 import { assertArticleEditable } from './supabase/articleEditing.js';
@@ -15,7 +18,8 @@ import LegalConsentDialog from './components/LegalConsentDialog.jsx';
 import { notifyCreditBalance } from './components/creditBalance.js';
 import { publicationDeletionStatus, publicationDeletionMessage } from './supabase/publicationDeletion.js';
 import FilterSection from "./components/FilterSection";
-import ProductCard, { pickImageSrc } from "./components/ProductCard";
+import ProductCard from "./components/ProductCard";
+import {pickImageSrc} from "./components/productCardImage.js";
 import SellerCatalogHeader from './components/SellerCatalogHeader.jsx';
 import { localSponsoredInsertionIndex } from './components/localSponsoredPreview.js';
 import { useSponsorSlots } from './sponsors/publicSponsors.js';
@@ -76,11 +80,93 @@ const ManageArticleModal = lazy(() => import("./components/ManageArticleModal"))
 const EditArticleModal = lazy(() => import("./components/EditArticleModal"));
 const ChatMessenger = lazy(() => import("./components/ChatMessenger"));
 
+const inferSellerIdFromArticle = (article) => {
+  return article?.seller_id || article?.owner_id || article?.usuario_id || null;
+};
+
+const safeGetOtherUserId = (uid, chatRow) => {
+  const buyerId = chatRow?.buyer_id ?? null;
+  const sellerId =
+    chatRow?.seller_id ??
+    chatRow?.owner_id ??
+    chatRow?.usuario_id ??
+    chatRow?.sellerUid ??
+    null;
+
+  if (String(uid) === String(sellerId)) return buyerId;
+  if (String(uid) === String(buyerId)) return sellerId;
+  return sellerId || buyerId || null;
+};
+
+const readChatByArticuloAndBuyer = async ({ articuloId, buyerId }) => {
+  const { data, error } = await supabase
+    .from("chats")
+    .select("id,articulo_id,buyer_id,seller_id,owner_id,usuario_id,status,created_at,last_message_at")
+    .eq("articulo_id", articuloId)
+    .eq("buyer_id", buyerId)
+    .maybeSingle();
+
+  return { data, error };
+};
+
+const ensureChatExists = async ({ article, articuloId, buyerId }) => {
+  const sellerId = inferSellerIdFromArticle(article);
+
+  if (!sellerId || !buyerId) {
+    return { chat: null, errorMessage: "No se pudo crear chat: falta sellerId o buyerId." };
+  }
+
+  const existing = await readChatByArticuloAndBuyer({ articuloId, buyerId });
+  if (existing.error) return { chat: null, errorMessage: existing.error.message };
+  if (existing.data?.id) return { chat: existing.data, errorMessage: null };
+  const assigned = article.buyer_id || article.ganador_id || article.winner_id || article.recipient_id;
+  const state = normEstado(article.estado || article.status);
+  if (String(assigned || "") !== String(buyerId) || state !== "reservado") {
+    return { chat: null, errorMessage: "No hay una reserva activa para crear este chat." };
+  }
+
+  const payload1 = { articulo_id: articuloId, seller_id: sellerId, buyer_id: buyerId, status: "open" };
+  let upsertErr = null;
+
+  const r1 = await supabase.from("chats").upsert(payload1, { onConflict: "articulo_id,buyer_id" });
+
+  if (r1?.error) {
+    upsertErr = r1.error;
+
+    if (r1.error?.message && /Could not find the 'seller_id' column/i.test(r1.error.message)) {
+      const payload2 = { articulo_id: articuloId, owner_id: sellerId, buyer_id: buyerId, status: "open" };
+      const r2 = await supabase.from("chats").upsert(payload2, { onConflict: "articulo_id,buyer_id" });
+
+      if (r2?.error) {
+        upsertErr = r2.error;
+
+        if (r2.error?.message && /Could not find the 'owner_id' column/i.test(r2.error.message)) {
+          const payload3 = { articulo_id: articuloId, usuario_id: sellerId, buyer_id: buyerId, status: "open" };
+          const r3 = await supabase.from("chats").upsert(payload3, { onConflict: "articulo_id,buyer_id" });
+          if (r3?.error) upsertErr = r3.error;
+          else upsertErr = null;
+        }
+      } else {
+        upsertErr = null;
+      }
+    }
+  } else {
+    upsertErr = null;
+  }
+
+  const { data: chatRow, error: readErr } = await readChatByArticuloAndBuyer({ articuloId, buyerId });
+
+  if (!chatRow?.id) {
+    const msg = readErr?.message || upsertErr?.message || "No se pudo abrir el chat (no existe o RLS).";
+    return { chat: null, errorMessage: msg };
+  }
+
+  return { chat: chatRow, errorMessage: null };
+};
+
 function DeferredPanel({ active, children }) {
-  const [opened, setOpened] = useState(false);
-  useEffect(() => {
-    if (active) setOpened(true);
-  }, [active]);
+  const [opened, setOpened] = useState(active);
+  if (active && !opened) setOpened(true);
   // Keep mounted after first use to preserve drafts and existing close behavior.
   if (!active && !opened) return null;
   return (
@@ -247,23 +333,28 @@ export default function MarketplaceApp() {
 
   const [accountFavorites, setAccountFavorites] = useState({ uid: null, items: [] });
   const [favoriteError, setFavoriteError] = useState('');
-  const favoriteRequest = useRef(0);
+  const [refreshFavorites] = useState(()=>createFavoriteRefresh(
+    ()=>supabase.rpc('my_article_favorites'),setAccountFavorites));
   const uidForFavorites = currentUser?.id;
   const favorites = uidForFavorites
     ? (accountFavorites.uid === uidForFavorites ? accountFavorites.items : [])
     : catalogSaves.favorites;
 
-  const refreshFavorites = useCallback(async uid => {
-    const request = ++favoriteRequest.current;
-    const { data, error } = await supabase.rpc('my_article_favorites');
-    if (!error && request === favoriteRequest.current) setAccountFavorites({ uid, items: data || [] });
-    return error;
-  }, []);
-
   useEffect(() => {
     if (!uidForFavorites) return;
-    let active = true;
-    const refresh = () => void refreshFavorites(uidForFavorites);
+    let active = true, dirty = false;
+    const refresh = () => {
+      if (document.hidden) return;
+      const force=dirty;
+      dirty=false;
+      void refreshFavorites(uidForFavorites,{force});
+    };
+    const changed = event => {
+      if (event.key === FAVORITES_CHANGE_KEY && event.newValue?.startsWith(uidForFavorites+':')) {
+        dirty=true;
+        refresh();
+      }
+    };
     async function sync() {
       const guest = readCatalogSaves();
       const ids = guest.favorites.map(item => item.id).filter(id => articleShareUrl(id, window.location.href));
@@ -273,13 +364,26 @@ export default function MarketplaceApp() {
         if (!error) updateCatalogSaves({ ...readCatalogSaves(), favorites: [] });
         else setFavoriteError('No se pudieron importar los favoritos locales.');
       }
-      refresh();
+      void refreshFavorites(uidForFavorites,{force:ids.length>0});
     }
     void sync();
     window.addEventListener('focus', refresh);
-    const timer = window.setInterval(() => { if (!document.hidden) refresh(); }, 30000);
-    return () => { active = false; window.removeEventListener('focus', refresh); window.clearInterval(timer); };
+    document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('storage',changed);
+    return () => {
+      active=false;
+      void refreshFavorites(null);
+      window.removeEventListener('focus',refresh);
+      document.removeEventListener('visibilitychange',refresh);
+      window.removeEventListener('storage',changed);
+    };
   }, [uidForFavorites, refreshFavorites, updateCatalogSaves]);
+
+  useEffect(()=>{
+    const sync=event=>{if(event.key===CATALOG_SAVES_KEY)setCatalogSaves(readCatalogSaves());};
+    window.addEventListener('storage',sync);
+    return()=>window.removeEventListener('storage',sync);
+  },[]);
 
   async function toggleFavorite(favorite, remove) {
     if (!uidForFavorites) {
@@ -291,7 +395,12 @@ export default function MarketplaceApp() {
     const table = supabase.from('article_favorites');
     const result = remove ? await table.delete().eq('user_id', uidForFavorites).eq('article_id', favorite.id)
       : await table.insert({ user_id: uidForFavorites, article_id: favorite.id });
-    if ((result.error && result.error.code !== '23505') || await refreshFavorites(uidForFavorites)) {
+    if (getActiveUid()!==uidForFavorites) return;
+    if (!result.error || result.error.code === '23505') {
+      try { localStorage.setItem(FAVORITES_CHANGE_KEY,`${uidForFavorites}:${crypto.randomUUID()}`); }
+      catch { /* Other devices can refresh on focus. */ }
+    }
+    if ((result.error && result.error.code !== '23505') || await refreshFavorites(uidForFavorites,{force:true})) {
       setFavoriteError('No se pudieron actualizar los favoritos.');
     }
   }
@@ -316,8 +425,13 @@ export default function MarketplaceApp() {
       selectedProduct ? [...products, selectedProduct] : products, publicationNow, { retainUnavailable: true });
     if (favorites !== catalogSaves.favorites) updateCatalogSaves({ ...catalogSaves, favorites });
   }, [catalogSaves, products, selectedProduct, publicationNow, updateCatalogSaves]);
+  const seoPage=readPublicPage(window.location.pathname);
   const sharedArticleRef = useRef(sharedArticleId(window.location.href));
   const [sharedArticleError, setSharedArticleError] = useState("");
+  const directArticleRef=useRef(null);
+  useEffect(()=>{
+    directArticleRef.current=seoPage?.article?.id===selectedProduct?.id ? selectedProduct?.id : null;
+  },[seoPage?.article?.id,selectedProduct?.id]);
   const viewedArticleId = selectedProduct && currentUser?.id !== (selectedProduct.owner_id || selectedProduct.usuario_id) ? selectedProduct.id : null;
   useEffect(() => {
     if (!viewedArticleId || document.visibilityState !== 'visible') return;
@@ -335,11 +449,11 @@ export default function MarketplaceApp() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedSeller, setSelectedSeller] = useState(null);
-  const [selectedCategory, setSelectedCategory] = useState("Todo");
-  const [selectedSubcategory, setSelectedSubcategory] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState(seoPage?.filters?.category ?? "Todo");
+  const [selectedSubcategory, setSelectedSubcategory] = useState(seoPage?.filters?.subcategory ?? "");
   const [expandedCategory, setExpandedCategory] = useState(null);
 
-  const [selectedCity, setSelectedCity] = useState("Bogotá");
+  const [selectedCity, setSelectedCity] = useState(seoPage?.filters?.city ?? (seoPage?.filters?.category ? ALL_CITIES : seoPage?.article?.city || "Bogotá"));
   const [selectedLocality, setSelectedLocality] = useState("Todas");
 
   const [quickTipo, setQuickTipo] = useState("todo"); // todo | donacion | venta | destacado
@@ -511,7 +625,7 @@ export default function MarketplaceApp() {
   const writeSeenMap = (key, mapObj) => {
     try {
       localStorage.setItem(key, JSON.stringify(mapObj || {}));
-    } catch {}
+    } catch { /* Optional state unavailable. */ }
   };
 
   const markAllNotificationsRead=async()=>{
@@ -554,90 +668,6 @@ export default function MarketplaceApp() {
   // =========================================================
   // ✅ CHATS: helpers robustos (seller_id / owner_id / usuario_id)
   // =========================================================
-
-  const inferSellerIdFromArticle = (article) => {
-    return article?.seller_id || article?.owner_id || article?.usuario_id || null;
-  };
-
-  const safeGetOtherUserId = (uid, chatRow) => {
-    const buyerId = chatRow?.buyer_id ?? null;
-    const sellerId =
-      chatRow?.seller_id ??
-      chatRow?.owner_id ??
-      chatRow?.usuario_id ??
-      chatRow?.sellerUid ??
-      null;
-
-    if (String(uid) === String(sellerId)) return buyerId;
-    if (String(uid) === String(buyerId)) return sellerId;
-    return sellerId || buyerId || null;
-  };
-
-  const readChatByArticuloAndBuyer = async ({ articuloId, buyerId }) => {
-    const { data, error } = await supabase
-      .from("chats")
-      .select("id,articulo_id,buyer_id,seller_id,owner_id,usuario_id,status,created_at,last_message_at")
-      .eq("articulo_id", articuloId)
-      .eq("buyer_id", buyerId)
-      .maybeSingle();
-
-    return { data, error };
-  };
-
-  const ensureChatExists = async ({ article, articuloId, buyerId }) => {
-    const sellerId = inferSellerIdFromArticle(article);
-
-    if (!sellerId || !buyerId) {
-      return { chat: null, errorMessage: "No se pudo crear chat: falta sellerId o buyerId." };
-    }
-
-    const existing = await readChatByArticuloAndBuyer({ articuloId, buyerId });
-    if (existing.error) return { chat: null, errorMessage: existing.error.message };
-    if (existing.data?.id) return { chat: existing.data, errorMessage: null };
-    const assigned = article.buyer_id || article.ganador_id || article.winner_id || article.recipient_id;
-    const state = normEstado(article.estado || article.status);
-    if (String(assigned || "") !== String(buyerId) || state !== "reservado") {
-      return { chat: null, errorMessage: "No hay una reserva activa para crear este chat." };
-    }
-
-    const payload1 = { articulo_id: articuloId, seller_id: sellerId, buyer_id: buyerId, status: "open" };
-    let upsertErr = null;
-
-    const r1 = await supabase.from("chats").upsert(payload1, { onConflict: "articulo_id,buyer_id" });
-
-    if (r1?.error) {
-      upsertErr = r1.error;
-
-      if (r1.error?.message && /Could not find the 'seller_id' column/i.test(r1.error.message)) {
-        const payload2 = { articulo_id: articuloId, owner_id: sellerId, buyer_id: buyerId, status: "open" };
-        const r2 = await supabase.from("chats").upsert(payload2, { onConflict: "articulo_id,buyer_id" });
-
-        if (r2?.error) {
-          upsertErr = r2.error;
-
-          if (r2.error?.message && /Could not find the 'owner_id' column/i.test(r2.error.message)) {
-            const payload3 = { articulo_id: articuloId, usuario_id: sellerId, buyer_id: buyerId, status: "open" };
-            const r3 = await supabase.from("chats").upsert(payload3, { onConflict: "articulo_id,buyer_id" });
-            if (r3?.error) upsertErr = r3.error;
-            else upsertErr = null;
-          }
-        } else {
-          upsertErr = null;
-        }
-      }
-    } else {
-      upsertErr = null;
-    }
-
-    const { data: chatRow, error: readErr } = await readChatByArticuloAndBuyer({ articuloId, buyerId });
-
-    if (!chatRow?.id) {
-      const msg = readErr?.message || upsertErr?.message || "No se pudo abrir el chat (no existe o RLS).";
-      return { chat: null, errorMessage: msg };
-    }
-
-    return { chat: chatRow, errorMessage: null };
-  };
 
   // =========================================================
   // ✅ Notificaciones: cargar y calcular globos + lista dropdown
@@ -686,7 +716,6 @@ export default function MarketplaceApp() {
 
   // ✅ Ref espejo de products — loadNotifications lo lee sin crear dependencia circular
   const productsRef = useRef([]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { productsRef.current = products; }, [products]);
 
   const loadActivityNotifications = useCallback(async function loadActivity({ force = false } = {}) {
@@ -785,7 +814,7 @@ export default function MarketplaceApp() {
           });
         }
       }
-    } catch {}
+    } catch { /* Optional state unavailable. */ }
 
     // 2) Solicitudes nuevas (postulaciones) para MIS artículos
     const solicitudesAgg = {}; // { [artId]: { count, latestAt } }
@@ -828,7 +857,7 @@ export default function MarketplaceApp() {
           }
         }
       }
-    } catch {}
+    } catch { /* Optional state unavailable. */ }
 
     // push solicitudes agg a dropdown
     try {
@@ -847,7 +876,7 @@ export default function MarketplaceApp() {
           unreadCount: agg.unread,
         });
       }
-    } catch {}
+    } catch { /* Optional state unavailable. */ }
 
     // 3) Mensajes no vistos (chat_messages) usando seenMap por chatId
     const unreadChatAgg = {}; // { [chatId]: { count, latestAt, chatRow } }
@@ -932,7 +961,7 @@ export default function MarketplaceApp() {
           });
         }
       }
-    } catch {}
+    } catch { /* Optional state unavailable. */ }
 
     // 4) Elegido como ganador de donación/rescate
     try {
@@ -965,7 +994,7 @@ export default function MarketplaceApp() {
           unreadCount: updatedMs > seenMs ? 1 : 0,
         });
       }
-    } catch {}
+    } catch { /* Optional state unavailable. */ }
 
     const sortedDropdown = [...dropdownItems].sort((a, b) => {
       const ta = a?.created_at ? new Date(a.created_at).getTime() : 0;
@@ -1235,28 +1264,18 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     if (homeFilters.sellerId && pageData?.sellerId !== homeFilters.sellerId) throw new Error('Falta activar el filtro de vendedor en el catálogo.');
     const sharedId = sharedArticleRef.current;
     // Resolve a shared link in the existing catalog request, even on another page/city.
-    const pageIds = [...new Set([...pageData.ids, ...pageData.featuredIds, ...(sharedId ? [sharedId] : [])])];
+    const seed=sharedId && seoPage?.article?.id===sharedId ? seoPage.article : null;
+    const directId=directArticleRef.current;
+    const pageIds = [...new Set([...pageData.ids, ...pageData.featuredIds, ...[sharedId,directId].filter(Boolean)])]
+      .filter(id=>id!==seed?.id);
     // ✅ Solo columnas necesarias para el listado — sin select("*")
-    const columns = `article_view_totals(view_count),id, titulo, title, mode, tipo, estado, status, size_class,
-         city, locality, location_reference, description, catalog_attributes, inventory_available, inventory_reserved, inventory_added, inventory_limit, inventory_sold, inventory_withdrawn,
-         price, interested_count, usuario_id, owner_id, buyer_id,
-         ganador_id, winner_id, recipient_id,
-         reserved_at, delivered_at, updated_at, created_at, publication_expires_at, catalog_hide_at,
-         image_url, imagen_url_principal, imagenes,
-         is_featured,
-         review_status, approval_status,
-         moderation_status, revision_status,
-         category, categoria,
-         subcategory, subcategoria,
-         articulo_imagenes:articulo_imagenes (
-           id, url, position
-         )`;
+    const columns = `article_view_totals(view_count),id,seo_slug,titulo,title,mode,tipo,estado,status,size_class,
+         city,locality,description,catalog_attributes,inventory_available,price,interested_count,usuario_id,owner_id,
+         updated_at,created_at,publication_expires_at,image_url,imagen_url_principal,imagenes,is_featured,
+         category,categoria,subcategory,subcategoria,articulo_imagenes(id,url,position)`;
     const uid = currentUser?.id || null;
     if (refreshPersonal || personalArticlesRef.current.uid !== uid || !personalArticlesRef.current.rows) {
-      const personal = uid ? await queryArticlesWithCondition(columns, selection =>
-        supabase.from("articulos").select(selection)
-          .or(`owner_id.eq.${uid},usuario_id.eq.${uid},buyer_id.eq.${uid},ganador_id.eq.${uid},winner_id.eq.${uid},recipient_id.eq.${uid}`)
-          .order("created_at", { ascending: false }).limit(HOME_QUERY_LIMIT)) : { data: [] };
+      const personal = uid ? await supabase.rpc("article_context", {p_article_id:null}) : {data:[]};
       if (personal.error) throw personal.error;
       if (request !== homeRequestRef.current) return;
       personalArticlesRef.current = { uid, rows: personal.data || [] };
@@ -1269,7 +1288,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       throw error;
     }
 
-    const raw = [...new Map([...personalArticlesRef.current.rows, ...(data || [])].map(item => [item.id, item])).values()];
+    const raw = [...new Map([...(data || []), ...(seed?[seed]:[]), ...personalArticlesRef.current.rows].map(item => [item.id, item])).values()];
     const ownerIds = Array.from(new Set(raw.flatMap(it => [it?.usuario_id || it?.owner_id, it?.buyer_id]).filter(Boolean)));
 
     let ownersMap = {};
@@ -1330,6 +1349,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     setSelectedProduct((prev) => {
       if (!prev?.id) return prev;
       const updated = normalized.find((x) => x.id === prev.id);
+      if (directId===prev.id && !updated) return null;
       return updated ? { ...prev, ...updated } : prev;
     });
     } catch (error) {
@@ -1339,7 +1359,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     } finally {
       if (request === homeRequestRef.current) setHomeBusy(false);
     }
-  }, [homeFilters, requestedPage, currentUser?.id, isUserBlocked]);
+  }, [homeFilters, requestedPage, currentUser?.id, isUserBlocked, seoPage?.article]);
 
   // ✅ Carga inicial única — sin polling agresivo
   // Se recarga solo cuando el usuario vuelve a la pestaña (visibilitychange)
@@ -1370,9 +1390,13 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
 
     document.addEventListener("visibilitychange", handleVisibility);
 
+    const cancelPending=()=>{
+      homeRequestRef.current++;
+      homeSearchAbort.current?.abort();
+    };
     return () => {
       alive = false;
-      homeRequestRef.current++;
+      cancelPending();
       document.removeEventListener("visibilitychange", handleVisibility);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1707,19 +1731,19 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
             await supabase.from("chat_messages").delete().in("chat_id", chatIds);
           }
         }
-      } catch {}
+      } catch { /* Optional state unavailable. */ }
 
       try {
         await supabase.from("chats").delete().eq("articulo_id", articleId);
-      } catch {}
+      } catch { /* Optional state unavailable. */ }
 
       try {
         await supabase.from("postulaciones").delete().eq("articulo_id", articleId);
-      } catch {}
+      } catch { /* Optional state unavailable. */ }
 
       try {
         await supabase.from("articulo_imagenes").delete().eq("articulo_id", articleId);
-      } catch {}
+      } catch { /* Optional state unavailable. */ }
 
       const { error } = await supabase.from("articulos").delete().eq("id", articleId);
       if (error) throw error;
@@ -1780,7 +1804,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       const matchesSub =
         !selectedSubcategory || normStr(getSubcategoria(item)) === normStr(selectedSubcategory);
 
-      const matchesCity = !!selectedSeller || (item.city || item.ciudad) === selectedCity;
+      const matchesCity = !!selectedSeller || selectedCity === ALL_CITIES || (item.city || item.ciudad) === selectedCity;
       const matchesLocality = selectedLocality === "Todas" || (item.locality || item.localidad_es) === selectedLocality;
 
       return matchesCategory && matchesSub && matchesCity && matchesLocality;
@@ -1789,7 +1813,6 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     return base.sort((a, b) => homePage.ids.indexOf(a.id) - homePage.ids.indexOf(b.id));
   }, [
     products,
-    searchTerm,
     selectedCategory,
     selectedSubcategory,
     selectedCity,
@@ -1798,7 +1821,6 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     quickTipo,
     onlyVerified,
     hiddenAdsOwnerId,
-    sortOrder,
     homePage.ids,
     publicationNow,
     currentUser,
@@ -1854,14 +1876,14 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     onlyVerified, minCondition, sort: sortOrder, ...priceRange,
   };
   const savedSearchId = JSON.stringify(savedSearchFilters);
-  const loadedPublicItems = catalogProposal ? products.filter(item =>
+  const loadedPublicItems = useMemo(()=>catalogProposal ? products.filter(item =>
     (homePage.ids.includes(item.id) || homePage.featuredIds.includes(item.id))
     && normEstado(item.estado || item.status) === 'disponible'
     && ![item.review_status, item.approval_status, item.moderation_status, item.revision_status]
       .some(status => ['pending', 'en_revision', 'rejected', 'rechazado'].includes(status))
     && !articleOwnerMarketPaused(item, currentUser, publicationNow)
     && !isPublicationExpired(item, publicationNow)
-  ) : [];
+  ) : [],[catalogProposal,products,homePage.ids,homePage.featuredIds,currentUser,publicationNow]);
   function openSavedSearch(search) {
     setSelectedSeller(null);
     setSearchTerm(search.term);
@@ -1923,7 +1945,9 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
   }
 
   const favoritesMenu = catalogProposal && (
-    <details className="catalog-saves catalog-saves--favorites">
+    <details className="catalog-saves catalog-saves--favorites" onToggle={event=>{
+      if(event.currentTarget.open&&uidForFavorites) void refreshFavorites(uidForFavorites);
+    }}>
       <summary aria-label="Favoritos" title="Favoritos">
         <Heart size={19} aria-hidden="true" />
         {favorites.length > 0 && <span>{favorites.length}</span>}
@@ -2111,7 +2135,17 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       recommendations={articleRecommendations}
       favoriteAction={catalogFavoriteButton(selectedProduct)}
       isOpen={!!selectedProduct}
-      onClose={() => setSelectedProduct(null)}
+      onClose={() => {
+        if (!seoPage?.path.startsWith('/producto/')) {
+          setSelectedProduct(null);
+          return;
+        }
+        const from = new URL(document.referrer || '/', window.location.origin);
+        const fromCatalog = document.referrer && from.origin === window.location.origin
+          && (from.pathname === '/' || /^\/(categoria|ciudad)\//.test(from.pathname));
+        if (fromCatalog && window.history.length > 1) window.history.back();
+        else window.location.replace('/');
+      }}
       user={currentUser}
       onOpenSeller={seller => {
         setSelectedSeller(seller);
@@ -2166,7 +2200,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       <Route path="/auth/callback" element={<AuthCallback />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route
-        path="/"
+        path={seoPage ? window.location.pathname : "/"}
         element={
           <div className={`marketplace-shell min-h-screen bg-smoke-white mb-design-preview${catalogProposal ? ' catalog-proposal' : ''}`} data-realtime-state={realtimeStatus} data-realtime-revision={realtimeRevision}>
             <InstallSuggestion />
@@ -2175,6 +2209,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
               onSearch={setSearchTerm}
               searchTerm={searchTerm}
               currentCity={selectedCity}
+              allCities={!!seoPage?.filters?.category}
               onCityChange={(city) => {
                 setSelectedSeller(null);
                 setSelectedCity(city);
@@ -2246,7 +2281,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                       const m = readSeenMap(lsKeyGanador);
                       m[String(item.articulo_id)] = new Date().toISOString();
                       writeSeenMap(lsKeyGanador, m);
-                    } catch {}
+                    } catch { /* Optional state unavailable. */ }
                   }
                   await openChatByArticleAndBuyer({ article: { id: item.articulo_id }, buyerId: uid });
                   return;
@@ -2302,12 +2337,12 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                       setOnlyVerified(next.onlyVerified);setMinCondition(next.minCondition);setConditionDraft(next.minCondition);
                       setSortOrder(next.sort);setPriceRange(previous => previous.minPrice === next.minPrice && previous.maxPrice === next.maxPrice ? previous : {minPrice:next.minPrice,maxPrice:next.maxPrice});setHiddenAdsOwnerId(next.hideOwn ? currentUser?.id : null);
                     }}
-                    categories={CATEGORY_TREE} cities={COLOMBIA_DATA} signedIn={!!currentUser?.id}
+                    categories={CATEGORY_TREE} cities={seoPage?.filters?.category ? [{city:ALL_CITIES,localities:[]},...COLOMBIA_DATA] : COLOMBIA_DATA} signedIn={!!currentUser?.id}
                     onSubmitSearch={() => listingRef.current?.scrollIntoView({behavior:'smooth',block:'start'})} />}
                   {!catalogProposal && homeBanner}
                   {catalogProposal && (
                     <div className="catalog-proposal-bar">
-                      {!selectedSeller&&<h1>Encuentra lo que buscas en {selectedCity}</h1>}
+                      {!selectedSeller&&<h1>{seoPage?.label || `Encuentra lo que buscas en ${selectedCity}`}</h1>}
                       <div className="catalog-proposal-types" role="group" aria-label="Tipo de publicación">
                         {PUBLICATION_TYPES.map(({ key, label, icon }) => (
                           <button key={key} type="button" aria-pressed={quickTipo === key} onClick={() => setQuickTipo(key)}>
@@ -2430,7 +2465,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                       </FilterSection>
 
                       {/* Localidades */}
-                      {!selectedSeller && <FilterSection id="locality-filters" title={`Localidades en ${selectedCity}`} icon={<MapPin size={18} className="shrink-0 text-forest-green" aria-hidden="true" />}
+                      {!selectedSeller && selectedCity!==ALL_CITIES && <FilterSection id="locality-filters" title={`Localidades en ${selectedCity}`} icon={<MapPin size={18} className="shrink-0 text-forest-green" aria-hidden="true" />}
                         summary={selectedLocality === "Todas" ? "Todas las localidades" : selectedLocality}>
 
                         <div className="flex max-h-64 flex-col gap-2">
@@ -2756,7 +2791,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
               isOpen={isPublishOpen}
               onClose={() => setIsPublishOpen(false)}
               onPublish={handleAddProduct}
-              currentCity={selectedCity}
+              currentCity={selectedCity===ALL_CITIES ? undefined : selectedCity}
               user={currentUser}
               categories={CATEGORY_TREE}
             />
@@ -2828,6 +2863,11 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
               onSeenChange={markChatSeen}
             />
             </DeferredPanel>
+            {currentView==="home"&&seoPage?.links?.length>0&&<nav className="mx-auto max-w-6xl px-4 pb-4 text-sm" aria-label="Explorar catálogo">
+              <ul className="flex flex-wrap gap-x-4 gap-y-2">{seoPage.links.map(path=><li key={path}>
+                <a className="capitalize text-forest-green hover:underline" href={path}>{path.split('/').at(-1).replaceAll('-',' ')}</a>
+              </li>)}</ul>
+            </nav>}
           </div>
         }
       />

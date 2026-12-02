@@ -53,8 +53,7 @@ export default function SellerManagement({ item, onSelectWinner, onMarkDelivered
         setErrorPost(e?.message || "No se pudieron cargar las postulaciones.");
         setPostulaciones([]);
       } finally {
-        if (!alive) return;
-        setLoadingPost(false);
+        if (alive) setLoadingPost(false);
       }
     };
 

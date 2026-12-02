@@ -6,9 +6,9 @@ export async function publicationStatus(client) {
   return data;
 }
 
-export async function commitPublication(client, { article, requestId, useCredit = false, feature = false }) {
+export async function commitPublication(client, { article, requestId, useCredit = false, feature = false, maxCost }) {
   const { data, error } = await client.rpc('publish_article_with_credit', {
-    p_article: article, p_request_id: requestId, p_use_credit: useCredit,
+    p_article: Number.isInteger(maxCost) ? {...article, max_credit_cost:maxCost} : article, p_request_id: requestId, p_use_credit: useCredit,
     ...(feature?{p_feature:true}:{}),
   });
   if (error) return { success: false, ...(error.code===SELLER_REGISTRATION_REQUIRED?{code:error.code}:{}), error: error.code === 'PGRST202'
@@ -18,10 +18,16 @@ export async function commitPublication(client, { article, requestId, useCredit 
 }
 
 export function publicationQuote(status,mode,feature=false) {
-  const publicationCost=mode==='venta'&&status?.requiresCredit?1:0;
-  const featureCost=feature?1:0;
+  const publicationCost=mode==='venta'&&status?.requiresCredit?(status.publication_cost ?? 1):0;
+  const featureUnitCost=status?.feature_cost ?? 1;
+  const featureCost=feature?featureUnitCost:0;
   const balance=Number.isInteger(status?.balance)?Math.max(0,status.balance):0;
   return {publicationCost,featureCost,total:publicationCost+featureCost,balance,
-    canAddFeature:!!status&&balance>=publicationCost+1,
+    canAddFeature:!!status&&balance>=publicationCost+featureUnitCost,
     sufficient:!!status&&balance>=publicationCost+featureCost};
 }
+
+export const creditLabel = amount => `${amount} crédito${amount === 1 ? '' : 's'}`;
+export const commercialDate = value => new Date(value).toLocaleDateString('es-CO', {
+  timeZone: 'America/Bogota', dateStyle: 'long',
+});

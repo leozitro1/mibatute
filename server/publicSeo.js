@@ -1,0 +1,146 @@
+import { createClient } from '@supabase/supabase-js';
+import { ARTICLE_ID, SITE_URL, PUBLIC_INDEX_ENABLED, productPath } from '../src/seo/publicSite.js';
+import { metadataFor } from '../src/seo/metadata.js';
+import { articleImage } from '../src/seo/articleImage.js';
+
+const text = value => String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const json = value => JSON.stringify(value).replace(/</g,'\\u003c');
+const money = new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:2});
+const states = {disponible:'Disponible', agotada:'Agotada', reservada:'Reservada', vendida:'Finalizada', vencida:'Vencida'};
+
+export const isPublicSeoRoute = pathname => pathname==='/' || /^\/(producto|categoria|ciudad)(?:\/|$)/.test(pathname)
+  || /^\/(robots\.txt|sitemap(?:-catalogo|-productos-[0-9]+)?\.xml)$/.test(pathname);
+
+function product(article) {
+  const path=productPath(article.id,article.seo_slug);
+  const url=SITE_URL+path;
+  const sale=article.mode==='venta';
+  const image=articleImage(article.image,1200);
+  const price=sale&&article.price!=null?money.format(article.price):'Gratis';
+  const condition=Number(article.estado_producto);
+  const crumbs=[['Inicio','/']];
+  if(article.categoryId)crumbs.push([article.category,'/categoria/'+article.categoryId]);
+  if(article.subcategoryId)crumbs.push([article.subcategory,'/categoria/'+article.categoryId+'/'+article.subcategoryId]);
+  crumbs.push([article.title,path]);
+  const data={'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:crumbs.map(([name,href],i)=>({
+    '@type':'ListItem',position:i+1,name,item:SITE_URL+href,
+  }))};
+  const graph=[data];
+  if(sale&&article.price>0&&['disponible','agotada'].includes(article.availability)) graph.push({
+    '@context':'https://schema.org','@type':'Product',name:article.title,
+    ...(article.description?{description:article.description}:{}),...(image?{image:[image]}:{}),url,
+    ...(article.brand?{brand:{'@type':'Brand',name:article.brand}}:{}),
+    ...(condition>=1&&condition<=10?{additionalProperty:{'@type':'PropertyValue',name:'Condición',value:`${condition}/10`}}:{}),
+    offers:{'@type':'Offer',price:article.price,priceCurrency:'COP',url,
+     availability:'https://schema.org/'+(article.availability==='disponible'?'InStock':'OutOfStock')},
+  });
+  const seed=article.card?{...article.card,id:article.id,seo_slug:article.seo_slug,title:article.title,
+    description:article.description,price:article.price,mode:article.mode,city:article.city,locality:article.locality,
+    category:article.category,subcategory:article.subcategory,estado_producto:article.estado_producto,
+    estado:'disponible',status:'disponible'}:null;
+  return {path,seed,staticOnly:article.availability!=='disponible',title:`${article.title} en ${article.city} | Mercaremate`,image,graph,index:article.availability==='disponible',
+    description:[article.title,price+' en '+article.city,states[article.availability],article.description?.trim()].filter(Boolean).join('. ').slice(0,160),
+    content:`<nav aria-label="Ruta">${crumbs.slice(0,-1).map(([name,href])=>`<a href="${text(href)}">${text(name)}</a>`).join(' › ')}</nav>
+    <h1>${text(article.title)}</h1>
+    ${image?`<img class="seo-product-img" src="${text(articleImage(article.image,640))}" srcset="${text(articleImage(article.image,480))} 480w, ${text(articleImage(article.image,800))} 800w" sizes="(max-width: 600px) 100vw, 540px" width="540" height="540" fetchpriority="high" alt="${text(article.title)}">`:''}
+    <p><strong>${text(price)}</strong> · ${text(states[article.availability])}</p>
+    <p>${text([article.category,article.subcategory,article.locality,article.city].filter(Boolean).join(' · '))}</p>
+    ${condition>=1&&condition<=10?`<p>Condición ${condition}/10</p>`:''}
+    <p class="seo-description">${text(article.description)}</p>`};
+}
+
+function landing(route) {
+  const description=`Consulta publicaciones de ${route.label} en Mercaremate.`;
+  const items=route.items.map(item=>({name:item.title,url:SITE_URL+productPath(item.id,item.seo_slug)}));
+  return {path:route.path,label:route.label,links:route.links,title:`${route.label} | Mercaremate`,description,index:route.has_content&&items.length>0,
+    filters:{city:route.city,category:route.category,subcategory:route.subcategory},
+    graph:[{'@context':'https://schema.org','@type':'ItemList',itemListElement:items.map((item,i)=>({'@type':'ListItem',position:i+1,...item}))}],
+    content:`<nav><a href="/">Inicio</a></nav><h1>${text(route.label)}</h1><p>${text(description)}</p>
+      ${route.links?.length? `<nav aria-label="Subcategorías">${route.links.map(href=>`<p><a href="${text(href)}">${text(href.split('/').at(-1).replaceAll('-',' '))}</a></p>`).join('')}</nav>`:''}
+      <ul>${route.items.map(item=>`<li><a href="${text(productPath(item.id,item.seo_slug))}">${text(item.title)}</a></li>`).join('')}</ul>`};
+}
+
+export function renderPublicSeo(template,page,indexEnabled=false) {
+  const url=SITE_URL+page.path;
+  const index=indexEnabled&&page.index;
+  const image=page.image || SITE_URL+'/mercaremate-512.png';
+  const metas={description:page.description,robots:index?'index, follow, max-image-preview:large':'noindex, follow',
+    'twitter:card':'summary_large_image','twitter:title':page.title,'twitter:description':page.description,'twitter:image':image};
+  const og={type:'website',site_name:'Mercaremate',locale:'es_CO',title:page.title,description:page.description,url,image};
+  const head=`<title>${text(page.title)}</title><link rel="canonical" href="${text(url)}">
+    ${Object.entries(metas).map(([key,value])=>`<meta name="${key}" content="${text(value)}">`).join('')}
+    ${Object.entries(og).map(([key,value])=>`<meta property="og:${key}" content="${text(value)}">`).join('')}
+    ${page.graph?.map(item=>`<script data-public-seo-graph type="application/ld+json">${json(item)}</script>`).join('')??''}`;
+  return template.replace(/<!-- seo:start -->[\s\S]*?<!-- seo:end -->/,()=>head)
+    .replace('<div id="root"></div>',()=>`<div id="root"><main class="seo-initial">${page.content}</main></div>
+      <script id="public-seo-page" type="application/json">${json({path:page.path,filters:page.filters,label:page.label,links:page.links,article:page.seed,index,staticOnly:page.staticOnly,unavailable:page.unavailable})}</script>`);
+}
+
+export function makePublicSeo({url,key,template,indexEnabled=PUBLIC_INDEX_ENABLED,client}) {
+ const db=client??createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:(input,options)=>fetch(input,{...options,signal:AbortSignal.timeout(5000)})}});
+ const rpc=async(name,args)=>{
+  const {data,error}=await db.rpc(name,args);
+  if(error)throw new Error('SEO query failed');
+  return data;
+ };
+ const xml=(tag,paths,entry)=>`<?xml version="1.0" encoding="UTF-8"?><${tag} xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map(path=>`<${entry}><loc>${text(SITE_URL+path)}</loc></${entry}>`).join('')}</${tag}>`;
+ return async (req,res,requestUrl=req.url)=>{
+  const uri=new URL(requestUrl,'http://localhost');
+  const path=uri.pathname.replace(/\/$/,'')||'/';
+  const send=(status,type,body,index=false)=>{
+   res.statusCode=status;
+   res.setHeader('Content-Type',type+'; charset=utf-8');
+   res.setHeader('Cache-Control','no-store');
+   if(!index)res.setHeader('X-Robots-Tag','noindex, follow');
+   res.end(req.method==='HEAD'?undefined:body);
+  };
+  if(!['GET','HEAD'].includes(req.method))return send(405,'text/plain','Método inválido.');
+  try {
+   if(path==='/robots.txt')return send(200,'text/plain',`User-agent: *\nDisallow: /api/\n${indexEnabled?`Sitemap: ${SITE_URL}/sitemap.xml\n`:''}`,true);
+   if(path.startsWith('/sitemap')) {
+    if(path==='/sitemap.xml'||path==='/sitemap-catalogo.xml'){
+     const result=await rpc('seo_sitemap',{p_page:0});
+     const root=path==='/sitemap.xml';
+     const paths=root?['/sitemap-catalogo.xml',...Array.from({length:Number(result.pages)},(_,i)=>`/sitemap-productos-${i+1}.xml`)]:['/',...result.paths];
+     return send(200,'application/xml',xml(root?'sitemapindex':'urlset',paths,root?'sitemap':'url'),true);
+    }
+    const number=Number(path.match(/^\/sitemap-productos-(\d+)\.xml$/)?.[1]);
+    if(!Number.isSafeInteger(number)||number<1||number>100000)return send(404,'text/plain','Sitemap inexistente.');
+    const paths=await rpc('seo_sitemap',{p_page:number});
+    return send(paths.length?200:404,'application/xml',xml('urlset',paths,'url'),true);
+   }
+   let page,status=200;
+   const old=path==='/'&&uri.searchParams.has('articulo');
+   if(old||path.startsWith('/producto/')){
+    const id=old?uri.searchParams.get('articulo'):path.slice(-36);
+    const article=ARTICLE_ID.test(id||'')?await rpc('seo_article',{p_id:id}):null;
+    if(article){
+     page=product(article);
+     if(path!==page.path){
+      res.setHeader('Location',page.path);
+      return send(308,'text/plain','Publicación.');
+     }
+    }
+   } else if(path==='/' || path.startsWith('/categoria/')||path.startsWith('/ciudad/')){
+    if(path==='/'){
+     const {paths}=await rpc('seo_sitemap',{p_page:0});
+     page={...metadataFor('/'),index:true,links:paths.filter(item=>item.split('/').length===3),content:`<h1>Mercaremate</h1><p>${text(metadataFor('/').description)}</p><nav aria-label="Explorar catálogo">${paths.filter(item=>item.split('/').length===3).map(item=>`<p><a href="${text(item)}">${text(item.split('/').at(-1).replaceAll('-',' '))}</a></p>`).join('')}</nav>`,
+      graph:[{'@context':'https://schema.org','@type':'Organization',name:'Mercaremate',url:SITE_URL,logo:SITE_URL+'/mercaremate-512.png'},
+       {'@context':'https://schema.org','@type':'WebSite',name:'Mercaremate',url:SITE_URL,inLanguage:'es-CO'}]};
+    } else {
+     const route=await rpc('seo_landing',{p_path:path});
+     if(route)page=landing(route);
+    }
+   }
+   if(!page){
+    status=404;
+    page={path,index:false,unavailable:true,title:'Página no disponible | Mercaremate',description:'La página solicitada no está disponible.',
+     content:'<h1>Página no disponible</h1><a href="/">Volver al catálogo</a>'};
+   }
+   if(uri.searchParams.size)page.index=false;
+   return send(status,'text/html',renderPublicSeo(await template(uri.pathname),page,indexEnabled),indexEnabled&&page.index);
+  } catch {
+   return send(503,'text/plain','No pudimos consultar el catálogo. Intenta de nuevo.');
+  }
+ };
+}

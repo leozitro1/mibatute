@@ -1,7 +1,7 @@
 import { Clock } from 'lucide-react';
 import { publicationDaysRemaining, publicationExpiresAt } from './articleLifetime.js';
 
-export default function PublicationCountdown({ article, now = Date.now() }) {
+export default function PublicationCountdown({ article, now }) {
   if (['entregado', 'delivered'].includes(article?.estado || article?.status)) return null;
   const days = publicationDaysRemaining(article, now);
   if (days === null) return null;

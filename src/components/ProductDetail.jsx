@@ -1,3 +1,5 @@
+import {createSellerReputationReader} from './sellerReputation.js';
+import { articleImage } from '../seo/articleImage.js';
 import useProductTaxonomy from '../data/useProductTaxonomy.js';
 import { categoryFields } from '../data/productTaxonomy.js';
 import { formatSalePrice } from '../config/salePrice.js';
@@ -39,6 +41,9 @@ const FALLBACK_IMAGE =
   </svg>
 `);
 
+
+const sellerReputation=createSellerReputationReader(id=>supabase.from("reputacion_promedio")
+  .select("promedio,total").eq("usuario_id",id).maybeSingle());
 
 function buildImages(item) {
   const out = [];
@@ -188,6 +193,7 @@ export default function ProductDetail({
 
   const ownerId = item?.usuario_id || item?.owner_id || item?.ownerId || null;
 
+  const catalogOwnerId = item?.owner_public?.id;
   const ownerNameRaw =
     item?.owner_name ||
     item?.ownerName ||
@@ -271,7 +277,7 @@ export default function ProductDetail({
 
   useEffect(() => {
     if (!isOpen) return;
-    if (!item) return;
+    if (!ownerId) return;
 
     let alive = true;
 
@@ -284,7 +290,7 @@ export default function ProductDetail({
         setOwnerPhotoResolved(photoFromItem);
       }
 
-      if (staffPreview || !ownerId) return;
+      if (staffPreview || !ownerId || catalogOwnerId===ownerId) return;
       if (nameFromItem && (!canViewProfilePhoto || photoFromItem)) return;
 
       try {
@@ -307,11 +313,11 @@ export default function ProductDetail({
     return () => {
       alive = false;
     };
-  }, [isOpen, item, ownerId, ownerNameRaw, ownerPhotoRaw, staffPreview, canViewProfilePhoto]);
+  }, [isOpen, ownerId, ownerNameRaw, ownerPhotoRaw, staffPreview, canViewProfilePhoto, catalogOwnerId]);
 
   useEffect(() => {
     if (!isOpen) return;
-    if (!item) return;
+    if (!articuloId) return;
 
     if (staffPreview || requestPreview || isUnderReview) {
       setCheckingApplied(false);
@@ -388,25 +394,27 @@ export default function ProductDetail({
     return () => {
       alive = false;
     };
-  }, [isOpen, item?.id, user?.id, ownerId, isGift, isAvailable, articuloId, isUnderReview, staffPreview, requestPreview]);
+  }, [isOpen, user?.id, ownerId, isGift, isAvailable, articuloId, isUnderReview, staffPreview, requestPreview]);
 
-  // Cargar reputación del vendedor
-  useEffect(() => {
-    if (staffPreview) { setOwnerReputacion(item?.owner_reputation ?? null); return; }
-    if (!isOpen || !ownerId) { setOwnerReputacion(null); return; }
-    supabase.from("reputacion").select("estrellas").eq("reviewed_id", ownerId)
-      .then(({ data }) => {
-        if (!data) { setOwnerReputacion({ promedio: 0, total: 0 }); return; }
-        const total = data.length;
-        const promedio = total > 0 ? data.reduce((s, r) => s + r.estrellas, 0) / total : 0;
-        setOwnerReputacion({ promedio: Math.round(promedio * 10) / 10, total });
+  const suppliedReputation=item?.owner_reputation;
+  const viewerId=user?.id;
+  useEffect(()=>{
+    if(!isOpen||!ownerId)return;
+    let active=true;
+    const promise=staffPreview||suppliedReputation ? Promise.resolve(suppliedReputation ?? null) : sellerReputation.read(ownerId);
+    promise.then(value=>{if(active)setOwnerReputacion(value);});
+    return()=>{active=false;};
+  },[isOpen,ownerId,staffPreview,suppliedReputation]);
+
+  useEffect(()=>{
+    if(!isOpen||staffPreview||!viewerId||!articuloId)return;
+    const controller=new AbortController();
+    supabase.from("reputacion").select("id").eq("reviewer_id",viewerId).eq("articulo_id",articuloId)
+      .limit(1).abortSignal(controller.signal).then(({data})=>{
+        if(!controller.signal.aborted)setYaCalifiqueItem(!!data?.length);
       });
-    // ¿Ya calificó este item?
-    if (user?.id && articuloId) {
-      supabase.from("reputacion").select("id").eq("reviewer_id", user.id).eq("articulo_id", articuloId).limit(1)
-        .then(({ data }) => setYaCalifiqueItem(!!(data && data.length > 0)));
-    }
-  }, [isOpen, ownerId, staffPreview, item?.owner_reputation]);
+    return()=>controller.abort();
+  },[isOpen,staffPreview,viewerId,articuloId]);
 
   const enviarCalificacionPD = async () => {
     if (!calificarModal || calificarEstrellas < 1 || !user?.id) return;
@@ -422,15 +430,9 @@ export default function ProductDetail({
       setYaCalifiqueItem(true);
       setCalificarModal(null);
       setCalificarEstrellas(0);
-      // Refrescar reputación del owner
       if (ownerId) {
-        supabase.from("reputacion").select("estrellas").eq("reviewed_id", ownerId)
-          .then(({ data }) => {
-            if (!data) return;
-            const total = data.length;
-            const promedio = total > 0 ? data.reduce((s, r) => s + r.estrellas, 0) / total : 0;
-            setOwnerReputacion({ promedio: Math.round(promedio * 10) / 10, total });
-          });
+        sellerReputation.invalidate(ownerId);
+        setOwnerReputacion(await sellerReputation.read(ownerId));
       }
     } catch { alert("No se pudo enviar la calificación."); }
     finally { setCalificarLoading(false); }
@@ -683,7 +685,8 @@ export default function ProductDetail({
               <div className="product-detail-photo-padding relative z-10 w-full h-full flex items-center justify-center p-4">
                 <button type="button" onClick={() => setPhotoViewerOpen(true)} aria-label="Ver foto completa del artículo" title="Ver foto completa" className="product-detail-photo-frame w-full max-w-[560px] aspect-square rounded-3xl overflow-hidden bg-gray-200 shadow-xl relative cursor-zoom-in">
                   <img
-                    src={mainImage}
+                    src={articleImage(mainImage,800)||mainImage}
+                    width={560} height={560} fetchPriority="high"
                     alt={titulo}
                     className="w-full h-full object-cover"
                     onError={(e) => {
@@ -748,8 +751,9 @@ export default function ProductDetail({
                     }`}
                   >
                     <img
-                      src={src}
-                      alt={`thumb-${idx + 1}`}
+                      src={articleImage(src,160)||src}
+                      width={64} height={64} loading="lazy"
+                      alt={`${titulo}, foto ${idx + 1}`}
                       className="w-full h-full object-cover"
                       onError={(e) => {
                         if (e.currentTarget.dataset.fallbackApplied) return;
@@ -924,7 +928,7 @@ export default function ProductDetail({
 
             {!staffPreview && <div className="product-detail-actions">
               {favoriteAction}
-              {!isUnderReview && <ArticleShareButton key={articuloId} articleId={articuloId} title={titulo} />}
+              {!isUnderReview && <ArticleShareButton key={articuloId} articleId={articuloId} title={titulo} slug={item?.seo_slug} />}
               {!isOwner && (
               <button
                 type="button"

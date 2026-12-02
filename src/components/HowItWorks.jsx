@@ -1,29 +1,16 @@
-import { CREDIT_PACKS, CREDIT_UNIT_PRICE_COP, formatCOP } from '../config/creditPricing.js';
-import { ArrowLeft, Gift, Tag, Sparkles, Coins, Handshake, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { supabase } from '../supabase/supabaseClient';
+import { CREDIT_UNIT_PRICE_COP, formatCOP } from '../config/creditPricing.js';
+import { creditLabel } from '../supabase/publicationCredits.js';
+import { ArrowLeft, Gift, Tag, Coins, Handshake, ShieldCheck, ShieldAlert } from 'lucide-react';
 import './HowItWorks.css';
 import ReuseImpact from './ReuseImpact.jsx';
 
-const costs = [
-  ['Publicar una donación', 'Gratis', 'Máximo 3 donaciones activas. Ofrecer tu artículo no requiere créditos.'],
-  ['Mantener 3 ventas activas, o 4 con una donación disponible', 'Gratis', 'Sin comisión por la venta. El cuarto cupo requiere una donación disponible con foto y descripción.'],
-  ['Publicar otra venta cuando ocupaste tus cupos gratuitos', '1 crédito', '$2.500 COP por esa publicación adicional.'],
-  ['Buscar, solicitar una compra y contactar al vendedor', 'Gratis', 'No necesitas créditos. El pago y la entrega se acuerdan entre las partes.'],
-  ['Destacar una publicación', '1 crédito', 'Opcional; no garantiza una venta ni solicitudes.'],
-  ['Postularte a 2 donaciones en 24 horas', 'Gratis', 'Son 2 postulaciones por persona, no por artículo.'],
-  ['Una postulación adicional a una donación', '1 crédito', 'Sujeta al límite de solicitudes pendientes.'],
-];
-const packs = CREDIT_PACKS.map(pack => ({
-  credits: pack.credits,
-  price: formatCOP(pack.amountCOP),
-  unit: formatCOP(pack.amountCOP / pack.credits, 2),
-  saving: pack.amountCOP < pack.credits * CREDIT_UNIT_PRICE_COP
-    ? formatCOP(pack.credits * CREDIT_UNIT_PRICE_COP - pack.amountCOP) : null,
-}));
 const questions = [
-  ['¿Qué pasa con mi cupo si elimino una publicación?', 'Si eliminas una venta vigente, el cupo sigue ocupado hasta el vencimiento del aviso y se respeta la retención existente cuando corresponda. En donaciones, recuperas el cupo si borras durante las primeras 12 horas. Después, se retiene 10 días desde el borrado. Borrar no devuelve los créditos utilizados. Antes de confirmar verás cuándo recuperas el cupo.'],
+  ['¿Qué sucede al eliminar un anuncio?', 'Los créditos y las publicaciones de bienvenida que ya usaste no se devuelven. Eliminar una donación sin entrega no genera una bonificación.'],
   ['¿Quién fija el precio de un artículo?', 'Tú decides el precio de venta de tu artículo. En Mercaremate, el comprador y el vendedor acuerdan directamente el pago. Las donaciones se ofrecen gratis.'],
   ['¿Mercaremate cobra una comisión si vendo?', 'No. Mercaremate no descuenta un porcentaje del precio de tu artículo. El crédito se usa para una función concreta, como una publicación adicional o un destacado; no es una comisión por concretar una venta.'],
-  ['¿Cuándo recupero un espacio gratuito para vender?', 'Tienes 3 cupos de venta gratuitos, o 4 mientras tengas al menos una donación disponible con foto y descripción. Las donaciones reservadas, pausadas, vencidas o en revisión no cuentan. Al finalizar una venta liberas un espacio. Si ya ocupaste tu límite gratuito, publicar otra venta requiere 1 crédito. Si tu donación deja de estar activa, las ventas existentes continúan sin cobros retroactivos; para reemplazar la cuarta gratis necesitarás otra donación disponible.'],
+  ['¿Cuándo se otorgan las publicaciones gratuitas?', 'Se asignan una sola vez al registrarte. Puedes usarlas para publicar o renovar ventas.'],
   ['¿Las 24 horas se reinician a medianoche?', 'No. Se cuentan las postulaciones gratuitas de las últimas 24 horas. Si usas una hoy a las 10:00 a. m., ese espacio vuelve a estar disponible mañana a las 10:00 a. m. La pantalla te indicará cuándo puedes volver a postularte gratis.'],
   ['¿Un crédito me asegura recibir una donación?', 'No. Una postulación adicional permite solicitar otro artículo disponible. Quien dona decide a quién entregarlo: pagar un crédito no te da prioridad ni garantiza que te elijan. El artículo donado sigue siendo gratis.'],
   ['¿Por qué limitar las solicitudes?', 'Los límites ayudan a reducir las solicitudes impulsivas y el acaparamiento. Además de las 2 postulaciones gratuitas en 24 horas, hay un máximo de 3 solicitudes pendientes a la vez, incluidas las que requieren créditos.'],
@@ -31,6 +18,26 @@ const questions = [
 ];
 
 export default function HowItWorks({ onBack, reuseImpact }) {
+  const [config,setConfig] = useState(null);
+  useEffect(() => {
+    let active = true;
+    supabase.rpc('market_commercial_config').then(({data}) => { if (active && data) setConfig(data); });
+    return () => { active = false; };
+  }, []);
+  const price = formatCOP(config?.unit_price_cop ?? CREDIT_UNIT_PRICE_COP) + ' COP';
+  const welcome = config?.welcome_allowance ?? 3;
+  const days = config?.publication_days ?? 60;
+  const donations = config?.donation_limit ?? 2;
+  const costs = [
+    ['Publicar una donación', 'Gratis', `Hasta ${donations} activas. Gana ${creditLabel(config?.donation_reward ?? 1)} al confirmar la entrega.`],
+    ['Publicaciones de bienvenida', 'Gratis', `${welcome} para cada cuenta nueva, asignadas una sola vez.`],
+    ['Publicar otra venta', creditLabel(config?.publication_cost ?? 1), `Cada ciclo dura ${days} días.`],
+    ['Renovar una publicación', creditLabel(config?.renewal_cost ?? 1), 'Se usa primero el beneficio de bienvenida disponible.'],
+    ['Destacar una publicación', creditLabel(config?.feature_cost ?? 1), 'El destacado dura hasta el vencimiento del anuncio.'],
+    ['Buscar, solicitar una compra y contactar al vendedor', 'Gratis', 'El pago y la entrega se acuerdan entre las partes.'],
+    ['Postularte a 2 donaciones en 24 horas', 'Gratis', 'Son 2 postulaciones por persona.'],
+    ['Una postulación adicional a una donación', '1 crédito', 'Sujeta al límite de solicitudes pendientes.'],
+  ];
   return <article className="marketplace-help how-guide">
     <header className="how-intro">
       <h1>Así funciona Mercaremate</h1>
@@ -40,8 +47,8 @@ export default function HowItWorks({ onBack, reuseImpact }) {
 
     <section className="how-summary" aria-label="Lo esencial">
       <div><Gift size={21} aria-hidden="true"/><span>Publicar donaciones</span><strong>Gratis</strong></div>
-      <div><Tag size={21} aria-hidden="true"/><span>Ventas activas gratis</span><strong>Hasta 3 a la vez</strong></div>
-      <div><Coins size={21} aria-hidden="true"/><span>Valor de 1 crédito</span><strong>$2.500 COP</strong></div>
+      <div><Tag size={21} aria-hidden="true"/><span>Publicaciones de bienvenida</span><strong>{welcome} gratis</strong></div>
+      <div><Coins size={21} aria-hidden="true"/><span>Valor de 1 crédito</span><strong>{price}</strong></div>
     </section>
 
     <section className="how-advantage" aria-labelledby="how-advantage-title">
@@ -62,17 +69,17 @@ export default function HowItWorks({ onBack, reuseImpact }) {
     <div className="how-modes">
       <section className="how-card" aria-labelledby="how-sell">
         <div className="how-section-title"><Tag size={21} aria-hidden="true"/><h2 id="how-sell">Quiero vender</h2></div>
-        <p>Publica hasta 3 artículos de venta activos al mismo tiempo, gratis y sin comisión por venta. Con al menos una donación disponible, con foto y descripción, puedes tener 4 ventas activas gratis.</p>
+        <p>Cada cuenta nueva recibe {welcome} publicaciones de bienvenida. Cada ciclo dura {days} días. Vende sin comisiones.</p>
         <ol>
           <li><strong>Crea tu publicación.</strong> Agrega fotos reales, precio, ubicación y una descripción honesta del estado del artículo.</li>
           <li><strong>Revisa a las personas interesadas.</strong> Consulta sus perfiles y acuerda los detalles por el chat de Mercaremate.</li>
           <li><strong>Coordina la entrega.</strong> Confirma el acuerdo con la otra persona y marca la operación como finalizada cuando corresponda.</li>
         </ol>
-        <p className="how-callout">¿Ya ocupaste tus 3 cupos gratuitos, o 4 con una donación disponible? Publicar otra requiere <strong>1 crédito ($2.500 COP)</strong>. Al finalizar una venta liberas un espacio gratuito.</p>
+        <p className="how-callout">Cuando agotes el beneficio, publicar otra venta cuesta <strong>{creditLabel(config?.publication_cost ?? 1)}</strong>.</p>
       </section>
       <section className="how-card" aria-labelledby="how-donate">
         <div className="how-section-title"><Gift size={21} aria-hidden="true"/><h2 id="how-donate">Quiero donar</h2></div>
-        <p>Puedes tener hasta 3 donaciones activas gratis; las pausadas y reservadas también ocupan un cupo. Entregar o dejar vencer una libera espacio. Si eliminas durante las primeras 12 horas recuperas el cupo; después, queda ocupado durante 10 días desde la eliminación, para donaciones. Quien recibe el artículo no paga un precio por él: no se permite exigir dinero ni ocultar precios. Si esperas un pago, publícalo como venta.</p>
+        <p>Puedes tener hasta {donations} donaciones activas gratis. Las pausadas y reservadas cuentan. Recibes {creditLabel(config?.donation_reward ?? 1)} al confirmar cada entrega.</p>
         <ol>
           <li><strong>Elige «Donación» al publicar.</strong> Explica qué entregas, en qué estado está y dónde se recoge.</li>
           <li><strong>Recibe las postulaciones.</strong> Revisa los perfiles y los mensajes de quienes están interesados.</li>
@@ -89,7 +96,7 @@ export default function HowItWorks({ onBack, reuseImpact }) {
         <li><strong>Postúlate y cuenta por qué te interesa.</strong> Tienes <strong>2 postulaciones gratuitas cada 24 horas</strong>, entre todas las donaciones.</li>
         <li><strong>Espera la decisión de quien dona.</strong> Postularte no reserva el artículo. Si te eligen, coordinen la entrega por el chat.</li>
       </ol>
-      <div className="how-callout"><strong>¿Quieres postularte a otra?</strong> Una postulación adicional requiere 1 crédito ($2.500 COP). Se mantiene el máximo de 3 solicitudes pendientes a la vez. Usar créditos no cambia la decisión de quien dona.</div>
+      <div className="how-callout"><strong>¿Quieres postularte a otra?</strong> Una postulación adicional requiere 1 crédito. Se mantiene el máximo de 3 solicitudes pendientes a la vez. Usar créditos no cambia la decisión de quien dona.</div>
     </section>
 
     <section className="how-card how-privacy" aria-labelledby="how-privacy-title">
@@ -115,24 +122,8 @@ export default function HowItWorks({ onBack, reuseImpact }) {
 
     <section className="how-prices" aria-labelledby="how-costs">
       <div className="how-section-title"><Coins size={21} aria-hidden="true"/><h2 id="how-costs">Qué es gratis y qué requiere créditos</h2></div>
-      <p>El precio individual es <strong>$2.500 COP por crédito</strong>. Cada función de pago indicada abajo requiere un crédito independiente.</p>
-      <div className="how-cost-list">{costs.map(([label,price,detail])=><div className="how-cost-row" key={label}><div><h3>{label}</h3><p>{detail}</p></div><strong className={price==='Gratis'?'how-price-free':''}>{price}</strong></div>)}</div>
-      <p>Las donaciones reservadas, pausadas, vencidas o en revisión no habilitan el cuarto cupo. Si entregas o retiras tu donación, tus ventas existentes siguen publicadas sin cobros retroactivos. Para volver a publicar una cuarta venta gratis, necesitarás otra donación disponible.</p>
-      <p className="how-example"><Sparkles size={18} aria-hidden="true"/><span><strong>Ejemplo:</strong> si ya tienes 3 ventas activas y ninguna donación disponible, publicar una cuarta y destacarla requiere 2 créditos en total: <strong>$5.000 COP al precio individual</strong>. El costo por crédito puede ser menor si compraste un paquete.</span></p>
-    </section>
-
-    <section className="how-packs" aria-labelledby="how-packs-title">
-      <div className="how-section-title"><Coins size={21} aria-hidden="true"/><h2 id="how-packs-title">Elige tus cupos adicionales</h2></div>
-      <p className="how-packs-intro">Un cupo adicional equivale a 1 crédito. Puedes usarlo para una publicación de venta adicional, un destacado o una postulación adicional, según los límites de cada función.</p>
-      <p className="how-support-copy"><strong>Desde $2.500 COP: menos que muchos cafés de cafetería.</strong> Al comprar créditos ayudas a mantener funcionando Mercaremate y sus funciones gratuitas. Comprar es opcional.</p>
-      <div className="how-pack-grid">{packs.map(pack=><div className="how-pack" key={pack.credits}>
-        <h3>{pack.credits} {pack.credits===1?'cupo':'cupos'}</h3>
-        <p className="how-pack-credits">{pack.credits} {pack.credits===1?'crédito':'créditos'}</p>
-        <p className="how-pack-price">{pack.price} <span>COP</span></p>
-        <p className="how-pack-unit">{pack.unit} COP por crédito{pack.credits===3?' aprox.':''}</p>
-        <p className="how-pack-saving">{pack.saving?`Ahorras ${pack.saving} COP`:'Precio individual'}</p>
-      </div>)}</div>
-      <p className="how-payment-note">El ahorro se calcula frente a comprar créditos individuales a $2.500 COP. El precio del café varía según el lugar. Consulta tu saldo y las opciones de recarga desde tu perfil.</p>
+      <p>El precio individual es <strong>{price} por crédito</strong>. Los créditos comprados no vencen.</p>
+      <div className="how-cost-list">{costs.map(([label,cost,detail])=><div className="how-cost-row" key={label}><div><h3>{label}</h3><p>{detail}</p></div><strong className={cost==='Gratis'?'how-price-free':''}>{cost}</strong></div>)}</div>
     </section>
 
     <section className="how-faq" aria-labelledby="how-questions"><h2 id="how-questions">Antes de empezar</h2>{questions.map(([question,answer])=><details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</section>

@@ -12,7 +12,7 @@ export function publicationExpiresAt(article) {
 
 export function publicationDaysRemaining(article, now = Date.now()) {
   const expires = publicationExpiresAt(article);
-  return expires === null ? null : Math.max(0, Math.min(PUBLICATION_DAYS, Math.ceil((expires - now) / DAY_MS)));
+  return expires === null ? null : Math.max(0, Math.ceil((expires - now) / DAY_MS));
 }
 
 export function isPublicationExpired(article, now = Date.now()) {

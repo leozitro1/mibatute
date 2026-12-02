@@ -5,7 +5,7 @@ import { X, Trash2, Tag, Gift, Check, ArrowLeft, ArrowRight, Sparkles, Camera, S
 import Cropper from "react-easy-crop";
 import { supabase } from "../supabase/supabaseClient";
 import { publicationAccessError, readAccountProfile } from '../supabase/accountProfile.js';
-import { publicationStatus, publicationQuote } from "../supabase/publicationCredits.js";
+import { publicationStatus, publicationQuote, creditLabel, commercialDate } from "../supabase/publicationCredits.js";
 import { encodeCanvasImage } from '../imagekit/canvasImage.js';
 import { publishArticle } from "../supabase/articleService";
 import useLocations from "../data/useLocations.js";
@@ -438,13 +438,13 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
 
     if (limitError || !publicationLimit) return alert(limitError || 'Espera mientras comprobamos tus publicaciones.');
     if (modeNorm3 === 'donacion' && publicationLimit.donationRemaining === 0) {
-      return alert('Alcanzaste el máximo de 3 donaciones activas. Libera un cupo antes de publicar otra; los créditos no amplían este límite.');
+      return alert(`Alcanzaste el máximo de ${publicationLimit.donationLimit} donaciones activas.`);
     }
     if (modeNorm3 === 'venta' && publicationLimit.requiresCredit && !usePublicationCredit) {
-      return alert('Confirma el uso de 1 crédito para una venta adicional o finaliza otra venta para liberar un espacio gratuito.');
+      return alert('Confirma el uso de créditos para publicar otra venta.');
     }
-    if (modeNorm3 === 'venta' && publicationLimit.requiresCredit && publicationLimit.balance < 1) {
-      return alert('No tienes créditos suficientes. Finaliza una venta para liberar un espacio gratuito.');
+    if (modeNorm3 === 'venta' && publicationLimit.requiresCredit && publicationLimit.balance < quote.publicationCost) {
+      return alert('No tienes créditos suficientes. Puedes recargar desde tu perfil.');
     }
 
     if(!quote.sufficient){setStepError('Revisa tu saldo o quita el destacado antes de publicar.');return;}
@@ -508,12 +508,13 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
         requestId: publicationRequest.current,
         useCredit: modeNorm3 === "venta" && usePublicationCredit,
         feature: featureOnPublish,
+        maxCost: quote.total,
       });
 
       if (!res?.success) {
         if(res?.code===SELLER_REGISTRATION_REQUIRED){setSellerFormOpen(true);return;}
-        if (['PUBLICATION_CREDIT_REQUIRED','INSUFFICIENT_CREDITS'].includes(res?.code)) {
-          setPublicationLimit(res); setUsePublicationCredit(false);
+        if (['PUBLICATION_CREDIT_REQUIRED','INSUFFICIENT_CREDITS','QUOTE_CHANGED'].includes(res?.code)) {
+          setPublicationLimit(res); setUsePublicationCredit(false); setFeatureOnPublish(false);
         }
         alert("Error: " + (res?.error || "No se pudo publicar"));
         return;
@@ -557,8 +558,8 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
             <div className="publish-step-heading"><p>Paso {step+1} de {PUBLICATION_STEPS.length}</p><h3 ref={stepHeading} tabIndex={-1}>{PUBLICATION_STEPS[step].title}</h3><p>{PUBLICATION_STEPS[step].hint}</p></div>
             {stepError&&<p className="publish-step-error" role="alert">{stepError}</p>}
             {step===0&&<div className="publish-mode-options" role="group" aria-label="Tipo de publicación">
-              <button type="button" disabled={isSubmitting} aria-pressed={selectedMode==='venta'} onClick={()=>{setSelectedMode('venta');setFormData(previous=>({...previous,mode:'venta'}));setUsePublicationCredit(false);setStepError('');}}><Tag size={25} aria-hidden="true"/><strong>Venta</strong><span>Publica un artículo al precio que tú decidas. Acuerda el pago directamente con el comprador.</span><small>3 ventas activas gratis, o 4 si tienes una donación disponible. Las adicionales requieren 1 crédito.</small><em>{selectedMode==='venta'?'Seleccionada':'Elegir venta'}</em></button>
-              <button type="button" disabled={isSubmitting} aria-pressed={selectedMode==='donacion'} onClick={()=>{setSelectedMode('donacion');setFormData(previous=>({...previous,mode:'donacion',price:''}));setUsePublicationCredit(false);setStepError('');}}><Gift size={25} aria-hidden="true"/><strong>Donación</strong><span>No botes lo que ya no usas: materiales sobrantes, electrodomésticos o herramientas dañadas, papel y más.</span><small>Máximo 3 donaciones activas gratis. No se permite exigir dinero ni ocultar precios.</small><em>{selectedMode==='donacion'?'Seleccionada':'Elegir donación'}</em></button>
+              <button type="button" disabled={isSubmitting} aria-pressed={selectedMode==='venta'} onClick={()=>{setSelectedMode('venta');setFormData(previous=>({...previous,mode:'venta'}));setUsePublicationCredit(false);setStepError('');}}><Tag size={25} aria-hidden="true"/><strong>Venta</strong><span>Publica un artículo al precio que tú decidas. Acuerda el pago directamente con el comprador.</span><small>{publicationLimit?.freeLimit ?? 3} publicaciones gratuitas de bienvenida. Las adicionales usan créditos.</small><em>{selectedMode==='venta'?'Seleccionada':'Elegir venta'}</em></button>
+              <button type="button" disabled={isSubmitting} aria-pressed={selectedMode==='donacion'} onClick={()=>{setSelectedMode('donacion');setFormData(previous=>({...previous,mode:'donacion',price:''}));setUsePublicationCredit(false);setStepError('');}}><Gift size={25} aria-hidden="true"/><strong>Donación</strong><span>No botes lo que ya no usas: materiales sobrantes, electrodomésticos o herramientas dañadas, papel y más.</span><small>Hasta {publicationLimit?.donationLimit ?? 2} donaciones activas gratis. Recibe créditos al confirmar una entrega.</small><em>{selectedMode==='donacion'?'Seleccionada':'Elegir donación'}</em></button>
             </div>}
             {step===1&&<>
             {/* FOTOS */}
@@ -623,24 +624,26 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
               <div className="publish-review-edit"><button type="button" onClick={()=>goToStep(1)}>Editar fotos</button><button type="button" onClick={()=>goToStep(2)}>Editar artículo</button><button type="button" onClick={()=>goToStep(3)}>Editar ubicación</button></div>
             </section>
             <div className="rounded-xl border border-[#dfe7d9] bg-[#f3f6f0] p-4 text-sm text-gray-600" aria-live="polite">
-              {limitError ? <p role="alert">{limitError}</p> : !publicationLimit ? <p>Comprobando tus publicaciones…</p> : normalizeMode(formData.mode) !== 'venta' ? <div><p>{publicationLimit.donationOccupied ?? publicationLimit.donationActive ?? 0} de 3 cupos de donación ocupados. Las pausadas y reservadas también ocupan espacio.</p><p>{publicationLimit.donationRemaining === 0 ? 'Límite alcanzado. Libera un cupo antes de publicar otra; los créditos no amplían este límite.' : 'Donar es gratis y no permite exigir pagos. Destacar es opcional y requiere 1 crédito.'}</p></div> : <>
-                <p>Tienes <strong>{publicationLimit.active} ventas activas</strong>{publicationLimit.heldSales > 0 && <> y {publicationLimit.heldSales} cupos retenidos por avisos eliminados</>}. Hasta {publicationLimit.freeLimit ?? 3} al mismo tiempo son gratis; las pausadas y reservadas también ocupan espacio.</p>
-                <p className="mt-2">{publicationLimit.donationBonus ? 'Tu donación disponible habilita un cuarto cupo gratuito. Si deja de estar activa, tus ventas existentes siguen publicadas sin cobros retroactivos.' : 'Una donación disponible, con foto y descripción, habilita una cuarta venta gratis. Las donaciones reservadas, pausadas, vencidas o en revisión no cuentan.'}</p>
-                {publicationLimit.requiresCredit ? <>
-                  <p className="mt-2">Esta publicación adicional requiere <strong>1 crédito</strong> (valor individual: $2.500 COP). Saldo: {publicationLimit.balance}.</p>
-                  {publicationLimit.balance > 0 ? <label className="mt-3 flex items-start gap-2"><input type="checkbox" checked={usePublicationCredit} onChange={event=>setUsePublicationCredit(event.target.checked)} disabled={isSubmitting}/><span>Confirmo usar 1 crédito para publicar esta venta adicional. Destacarla requiere otro crédito.</span></label> : <p className="mt-2">Sin créditos disponibles. Puedes finalizar una venta para liberar un espacio gratuito. Puedes consultar las opciones de recarga en tu perfil.</p>}
-                </> : <p className="mt-2">Esta publicación es gratis. El destacado es opcional y cuesta 1 crédito adicional.</p>}
+              {limitError ? <p role="alert">{limitError}</p> : !publicationLimit ? <p>Comprobando tus publicaciones…</p> : selectedMode === 'donacion' ? <p>
+                {publicationLimit.donationActive} de {publicationLimit.donationLimit} donaciones activas. Las pausadas y reservadas cuentan. {publicationLimit.donationRemaining === 0 && 'Alcanzaste el límite de donaciones activas.'}
+              </p> : <>
+                <p>Publicaciones gratuitas de bienvenida restantes: <strong>{publicationLimit.freeRemaining}</strong>. La vigencia es de {publicationLimit.publication_days ?? 60} días.</p>
+                {publicationLimit.requiresCredit && <>
+                  <p className="mt-2">Esta publicación requiere <strong>{creditLabel(quote.publicationCost)}</strong>.</p>
+                  {publicationLimit.balance >= quote.publicationCost
+                    ? <label className="mt-3 flex items-start gap-2"><input type="checkbox" checked={usePublicationCredit} onChange={event=>setUsePublicationCredit(event.target.checked)} disabled={isSubmitting}/><span>Confirmo usar {creditLabel(quote.publicationCost)} para publicar este anuncio.</span></label>
+                    : <p className="mt-2">Puedes recargar créditos desde tu perfil.</p>}
+                </>}
               </>}
             </div>
-
-            <aside className="publish-highlight-note"><Sparkles size={20} aria-hidden="true"/><div><strong>Dale más visibilidad a tu publicación</strong><p>Destacar cuesta <b>1 crédito ($2.500 COP)</b>, ayuda a promocionar tu artículo y a sostener Mercaremate y sus funciones gratuitas. Es opcional y no garantiza ventas ni solicitudes.</p><button type="button" className="publish-feature-toggle" aria-pressed={featureOnPublish} disabled={!featureOnPublish&&(!quote.canAddFeature||!!limitError)} onClick={()=>{setFeatureOnPublish(value=>!value);setStepError('');}}>{featureOnPublish?<><Check size={16} aria-hidden="true"/>Destacado seleccionado · Quitar</>:<>Destacar por 1 crédito</>}</button>{!quote.canAddFeature&&!featureOnPublish&&publicationLimit&&<p>No tienes saldo suficiente para añadir el destacado. Puedes continuar sin seleccionarlo.</p>}</div></aside>
-            <div className="publish-cost-summary" aria-live="polite"><span>Publicación: <b>{quote.publicationCost?'1 crédito':'Gratis'}</b></span><span>Destacado: <b>{featureOnPublish?'1 crédito':'No seleccionado'}</b></span><strong>Total al confirmar: {quote.total} {quote.total===1?'crédito':'créditos'}</strong><span>Saldo disponible: {quote.balance} {quote.balance===1?'crédito':'créditos'}</span>{featureOnPublish&&!quote.sufficient&&<p role="alert">Tu saldo no alcanza para ambas opciones. Quita el destacado o revisa tus créditos.</p>}</div>
-            <p className="publish-review-hint">{selectedMode === 'venta' ? 'Si eliminas una venta vigente, el cupo sigue ocupado hasta el vencimiento o el fin de la retención, lo que ocurra después.' : 'Si eliminas la donación en las primeras 12 horas, recuperas el cupo. Después, se retiene 10 días desde el borrado.'} Borrar no devuelve los créditos usados.</p>
+            <aside className="publish-highlight-note"><Sparkles size={20} aria-hidden="true"/><div><strong>Dale más visibilidad a tu publicación</strong><p>Destaca por <b>{creditLabel(publicationLimit?.feature_cost ?? 1)}</b> hasta {publicationLimit?.featureUntil ? commercialDate(selectedMode === 'donacion' ? Date.now() + 60 * 86400000 : publicationLimit.featureUntil) : 'el vencimiento del anuncio'}.</p><button type="button" className="publish-feature-toggle" aria-pressed={featureOnPublish} disabled={!featureOnPublish&&(!quote.canAddFeature||!!limitError)} onClick={()=>{setFeatureOnPublish(value=>!value);setStepError('');}}>{featureOnPublish?<><Check size={16} aria-hidden="true"/>Destacado seleccionado · Quitar</>:<>Destacar por {creditLabel(publicationLimit?.feature_cost ?? 1)}</>}</button>{!quote.canAddFeature&&!featureOnPublish&&publicationLimit&&<p>No tienes saldo suficiente para añadir el destacado. Puedes continuar sin seleccionarlo.</p>}</div></aside>
+            <div className="publish-cost-summary" aria-live="polite"><span>Publicación: <b>{quote.publicationCost?creditLabel(quote.publicationCost):'Gratis'}</b></span><span>Destacado: <b>{featureOnPublish?creditLabel(quote.featureCost):'No seleccionado'}</b></span><strong>Total al confirmar: {quote.total} {quote.total===1?'crédito':'créditos'}</strong><span>Saldo disponible: {quote.balance} {quote.balance===1?'crédito':'créditos'}</span>{featureOnPublish&&!quote.sufficient&&<p role="alert">Tu saldo no alcanza para ambas opciones. Quita el destacado o revisa tus créditos.</p>}</div>
+            <p className="publish-review-hint">Vende sin comisiones. Eliminar un anuncio no devuelve créditos ni publicaciones gratuitas usadas.</p>
             <p className="publish-review-hint">El costo indicado se descuenta al confirmar la publicación. Coordina la entrega y el pago por el chat, compartiendo solo lo necesario.</p>
             </>}
             <div className="publish-wizard-actions">
               {step>0&&<button type="button" className="publish-wizard-back" disabled={isSubmitting||isCropping||cropOpen} onClick={()=>goToStep(step-1)}><ArrowLeft size={16} aria-hidden="true"/>Atrás</button>}
-              <button type="submit" className="publish-wizard-next bg-forest-green" disabled={isSubmitting||isCropping||cropOpen||(step===4&&((selectedMode==='donacion'&&publicationLimit?.donationRemaining===0)||!publicationLimit||!!limitError||!quote.sufficient||(selectedMode==='venta'&&publicationLimit.requiresCredit&&(!usePublicationCredit||publicationLimit.balance<1))))}>{step===4?(isSubmitting?'Publicando…':featureOnPublish?`Publicar y destacar · ${quote.total} ${quote.total===1?'crédito':'créditos'}`:quote.publicationCost?'Publicar con 1 crédito':'Publicar gratis'):<>Continuar<ArrowRight size={16} aria-hidden="true"/></>}</button>
+              <button type="submit" className="publish-wizard-next bg-forest-green" disabled={isSubmitting||isCropping||cropOpen||(step===4&&((selectedMode==='donacion'&&publicationLimit?.donationRemaining===0)||!publicationLimit||!!limitError||!quote.sufficient||(selectedMode==='venta'&&publicationLimit.requiresCredit&&(!usePublicationCredit||publicationLimit.balance<quote.publicationCost))))}>{step===4?(isSubmitting?'Publicando…':featureOnPublish?`Publicar y destacar · ${quote.total} ${quote.total===1?'crédito':'créditos'}`:quote.publicationCost?`Publicar con ${creditLabel(quote.publicationCost)}`:'Publicar gratis'):<>Continuar<ArrowRight size={16} aria-hidden="true"/></>}</button>
             </div>
           </form>}
         </div>

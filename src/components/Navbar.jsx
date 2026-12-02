@@ -1,3 +1,4 @@
+import { ALL_CITIES } from '../seo/publicSite.js';
 import CatalogSearchAssist from './CatalogSearchAssist.jsx';
 import { rememberSearch } from './catalogSearch.js';
 import StyledSelect from "./StyledSelect.jsx";
@@ -81,6 +82,7 @@ export default function Navbar({
   onSearch,
   searchTerm,
   currentCity,
+  allCities = false,
   onCityChange,
 
   categories = [],
@@ -117,10 +119,10 @@ export default function Navbar({
   const sloganId = useId();
   const { ACTIVE_COLOMBIA_DATA } = useLocations();
   useEffect(() => {
-    if (ACTIVE_COLOMBIA_DATA.length && !ACTIVE_COLOMBIA_DATA.some(item => item.city === currentCity)) {
+    if (!(allCities && currentCity===ALL_CITIES) && ACTIVE_COLOMBIA_DATA.length && !ACTIVE_COLOMBIA_DATA.some(item => item.city === currentCity)) {
       onCityChange(ACTIVE_COLOMBIA_DATA[0].city);
     }
-  }, [ACTIVE_COLOMBIA_DATA, currentCity, onCityChange]);
+  }, [ACTIVE_COLOMBIA_DATA, allCities, currentCity, onCityChange]);
   const displayName = user?.nombre?.trim() || user?.displayName?.trim() || user?.email?.trim() || "";
   const avatarLetter = (displayName?.[0] || "U").toUpperCase();
 
@@ -417,6 +419,7 @@ export default function Navbar({
                 <StyledSelect align="end" value={currentCity} onChange={(e) => onCityChange?.(e.target.value)}
                   className="min-h-11 min-w-0 max-w-28 bg-transparent pr-4 text-xs font-medium text-gray-700 outline-none appearance-none cursor-pointer focus-visible:outline-2 focus-visible:outline-forest-green"
                   aria-label="Seleccionar ciudad">
+                  {allCities&&<option value={ALL_CITIES}>Todas</option>}
                   {ACTIVE_COLOMBIA_DATA.map((c) => <option key={c.city} value={c.city}>{c.city}</option>)}
                 </StyledSelect>
               </div>

@@ -1,3 +1,4 @@
+import { ALL_CITIES } from '../seo/publicSite.js';
 import CatalogSearchAssist from './CatalogSearchAssist.jsx';
 import { CatalogPriceFields } from './CatalogPriceFields.jsx';
 import { CATALOG_ORDER, catalogPriceError, rememberSearch } from './catalogSearch.js';
@@ -55,7 +56,7 @@ export default function MobileCatalogTools({ search, onSearch, value, onChange, 
       {searchHeaderTarget ? createPortal(searchForm, searchHeaderTarget) : searchForm}
       <div className={filterAccessory ? "catalog-mobile-filter-row" : undefined}>
       <button type="button" className="mobile-catalog-location" onClick={showFilters} aria-haspopup="dialog">
-        <MapPin size={15} aria-hidden="true" /><span>{value.city}{value.locality !== 'Todas' ? ` · ${value.locality}` : ' · Todas las localidades'}</span><ChevronDown size={14} aria-hidden="true" />
+        <MapPin size={15} aria-hidden="true" /><span>{value.city}{value.city!==ALL_CITIES&&(value.locality !== 'Todas' ? ` · ${value.locality}` : ' · Todas las localidades')}</span><ChevronDown size={14} aria-hidden="true" />
       </button>
         {filterAccessory}
       </div>

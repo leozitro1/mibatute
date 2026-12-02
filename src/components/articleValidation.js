@@ -4,7 +4,7 @@ const RULE_ERROR='El texto contiene una palabra o frase no permitida. Corrígelo
 const NUMBER_WORDS={cero:'0',uno:'1',dos:'2',tres:'3',cuatro:'4',cinco:'5',seis:'6',siete:'7',ocho:'8',nueve:'9'};
 
 export function normalizePublicationText(value=''){
- return String(value).normalize('NFKC').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufe0f\u20e3]/g,'')
+ return String(value).normalize('NFKC').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]|\ufe0f|\u20e3/g,'')
   .replace(/[аесорхуіјѕοα]/g,char=>({'а':'a','е':'e','с':'c','о':'o','р':'p','х':'x','у':'y','і':'i','ј':'j','ѕ':'s','ο':'o','α':'a'})[char]);
 }
 export function publicationWordKey(value=''){

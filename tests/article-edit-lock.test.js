@@ -8,7 +8,7 @@ test('canceling the pause confirmation makes no request; confirming preserves ow
   const article = { id: 'article', status: 'disponible', estado: 'disponible' };
   const never = { from() { throw new Error('Unexpected request'); } };
   assert.equal(await togglePublicationPause(never, article, 'owner', message => {
-    assert.match(message, /cupo seguirá ocupado/); return false;
+    assert.match(message, /vigencia de la publicación y del destacado/); return false;
   }), null);
   const calls = [];
   const query = { update(value) { calls.push(value); return this; }, eq(...args) { calls.push(args); return this; },

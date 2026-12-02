@@ -18,7 +18,7 @@ export async function togglePublicationPause(client, article, ownerId, confirm =
   const status = article.estado || article.status || 'disponible';
   if (!['disponible', 'pausado'].includes(status)) return null;
   const pause = status !== 'pausado';
-  if (pause && !confirm('¿Pausar esta publicación? Dejará de recibir nuevas solicitudes mientras esté pausada. El cupo seguirá ocupado.')) return null;
+  if (pause && !confirm('¿Pausar esta publicación? Dejará de recibir nuevas solicitudes mientras esté pausada. La vigencia de la publicación y del destacado seguirá transcurriendo.')) return null;
   const next = pause ? 'pausado' : 'disponible';
   const { data, error } = await client.from('articulos').update({ estado: next, status: next })
     .eq('id', article.id).eq('owner_id', ownerId).eq('status', status).select('id').single();

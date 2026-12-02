@@ -3,7 +3,7 @@ import { Share2 } from 'lucide-react';
 import { shareArticle } from './articleShare.js';
 import './ArticleShareButton.css';
 
-export default function ArticleShareButton({ articleId, title }) {
+export default function ArticleShareButton({ articleId, title, slug }) {
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   async function handleShare() {
@@ -11,7 +11,7 @@ export default function ArticleShareButton({ articleId, title }) {
     setBusy(true);
     setResult(null);
     try {
-      setResult(await shareArticle({ id: articleId, title, href: window.location.href, navigator }));
+      setResult(await shareArticle({ id: articleId, title, slug, href: window.location.href, navigator }));
     } catch {
       setResult({ status: 'error' });
     } finally {

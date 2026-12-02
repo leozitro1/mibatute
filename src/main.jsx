@@ -6,7 +6,10 @@ import LocationCatalogLoader from "./data/LocationCatalogLoader.jsx";
 import App from "./App.jsx";
 import RouteMetadata from "./seo/RouteMetadata.jsx";
 
-createRoot(document.getElementById("root")).render(
+import {readPublicPage} from './seo/readPublicPage.js';
+
+const seoPage=readPublicPage(window.location.pathname);
+if(!seoPage?.unavailable&&!seoPage?.staticOnly)createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
       <LocationCatalogLoader />

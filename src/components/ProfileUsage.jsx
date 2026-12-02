@@ -1,9 +1,15 @@
+import { commercialDate, creditLabel } from '../supabase/publicationCredits.js';
 import { useEffect, useState } from 'react';
 import { Clock3, Package, HandHeart, Gift } from 'lucide-react';
 import { publicationStatus } from '../supabase/publicationCredits.js';
 import { donationStatus } from '../supabase/donationApplications.js';
 import { listenMarketSignals } from './marketSignals.js';
 import './ProfileUsage.css';
+
+const movementLabels = {
+  reversion_recarga_wompi: 'Reversión de recarga', recarga_wompi: 'Recarga', recarga: 'Recarga', bonificacion_donacion: 'Bonificación por donación',
+  renovacion_venta: 'Renovación de venta', publicacion_venta: 'Publicación de venta', destacado: 'Destacado',
+};
 
 function FreeRequestClock({ deadline }) {
   const [now, setNow] = useState(Date.now);
@@ -23,7 +29,7 @@ function FreeRequestClock({ deadline }) {
 function UsageBar({ label, used, limit, icon }) {
   return <>
     <div className="profile-usage-label"><h3><span className="profile-usage-icon" aria-hidden="true">{icon}</span>{label}</h3><strong aria-label={`${used} de ${limit}`}>{used}/{limit}</strong></div>
-    <progress aria-label={label} value={Math.min(used, limit)} max={limit} />
+    <progress aria-label={label} value={Math.min(used, limit)} max={Math.max(limit,1)} />
   </>;
 }
 
@@ -37,11 +43,12 @@ export default function ProfileUsage({ id, client, userId, refreshKey, expanded 
       busy = true;
       clearTimeout(timer);
       try {
-        const [sales, donations] = await Promise.all([publicationStatus(client), donationStatus(client)]);
+        const [sales, donations, history] = await Promise.all([publicationStatus(client), donationStatus(client), client.rpc('my_commercial_credits')]);
+        if (history.error) throw history.error;
         if (!alive) return;
-        setStatus({ sales, donations });
+        setStatus({ sales, donations, credits: history.data });
         setFailed(false);
-        const deadlines = [!donations.freeAvailable && donations.nextFreeAt, sales.nextSlotReleaseAt]
+        const deadlines = [!donations.freeAvailable && donations.nextFreeAt]
           .map(value => Date.parse(value)).filter(Number.isFinite);
         const deadline = Math.min(...deadlines);
         if (Number.isFinite(deadline)) {
@@ -56,20 +63,20 @@ export default function ProfileUsage({ id, client, userId, refreshKey, expanded 
     }
     refresh();
     const stop = listenMarketSignals(signal => {
-      if (signal.uid === userId && ['article', 'application', 'reconnect'].includes(signal.kind)) refresh();
+      if (signal.uid === userId && ['article', 'application', 'balance', 'reconnect'].includes(signal.kind)) refresh();
     });
     window.addEventListener('focus', refresh);
     return () => { alive = false; clearTimeout(timer); stop(); window.removeEventListener('focus', refresh); };
   }, [client, userId, refreshKey]);
 
-  const sales = status?.sales, donations = status?.donations;
-  return <section id={id} className={`profile-usage${expanded ? ' is-expanded' : ''}`} aria-label="Tus cupos gratuitos">
-    {failed ? <p role="status">No pudimos actualizar tus cupos. Lo intentaremos de nuevo.</p>
-      : !status ? <p role="status">Consultando tus cupos…</p> : <>
+  const sales = status?.sales, donations = status?.donations, credits = status?.credits;
+  return <section id={id} className={`profile-usage${expanded ? ' is-expanded' : ''}`} aria-label="Publicaciones gratuitas y créditos">
+    {failed ? <p role="status">No pudimos actualizar tus créditos. Lo intentaremos de nuevo.</p>
+      : !status ? <p role="status">Consultando tus créditos…</p> : <>
         <div className="profile-usage-columns">
           <div>
-            <UsageBar label="Publicaciones" used={sales.occupied ?? sales.active} limit={sales.freeLimit} icon={<Package size={15} strokeWidth={1.7} />} />
-            <small>{sales.freeRemaining > 0 ? 'Ventas · cupos gratuitos' : 'Otra venta: 1 crédito o libera un cupo'}</small>
+            <UsageBar label="Bienvenida" used={sales.freeLimit - sales.freeRemaining} limit={sales.freeLimit} icon={<Package size={15} strokeWidth={1.7} />} />
+            <small>Te quedan {sales.freeRemaining} publicaciones gratuitas</small>
           </div>
           {Number.isInteger(sales.donationActive) && <div>
             <UsageBar label="Donaciones" used={sales.donationOccupied ?? sales.donationActive} limit={sales.donationLimit} icon={<Gift size={15} strokeWidth={1.7} />} />
@@ -82,16 +89,22 @@ export default function ProfileUsage({ id, client, userId, refreshKey, expanded 
               : <small>Donaciones · últimas 24 h</small>}
           </div>
         </div>
-        {(sales.heldSales > 0 || sales.heldDonations > 0) && <p className="profile-usage-retained">Por avisos eliminados: {sales.heldSales} cupos de venta y {sales.heldDonations} de donación retenidos.
-          {sales.nextSlotReleaseAt && <> Próximo cupo libre: {new Date(sales.nextSlotReleaseAt).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' })}.</>}
-        </p>}
+        {expanded && <div className="mt-3 text-sm">
+          <p>Comprados: <strong>{credits.purchased}</strong> · Ganados por donar: <strong>{credits.donationEarned}</strong> · Usados: <strong>{credits.spent}</strong></p>
+          <details className="profile-usage-help">
+            <summary>Historial de créditos</summary>
+            {credits.movements.length === 0 ? <p>Aún no tienes movimientos.</p> : <ul className="max-h-64 overflow-y-auto">
+              {credits.movements.map((move,index) => <li key={`${move.created_at}-${index}`}>
+                {move.cantidad > 0 ? '+' : ''}{move.cantidad} · {movementLabels[move.concepto] || move.concepto?.replaceAll('_',' ') || 'Movimiento histórico'} · {commercialDate(move.created_at)}
+              </li>)}
+            </ul>}
+          </details>
+        </div>}
         <details className="profile-usage-help">
-          <summary>Cómo funcionan tus cupos</summary>
-          <p><strong>Ventas:</strong> {sales.freeRemaining > 0 ? `Puedes publicar ${sales.freeRemaining} más gratis.`
-            : 'Tus cupos gratuitos están ocupados. Otra venta requiere 1 crédito.'} Finalizar una venta libera espacio; pausarla o reservarla no.</p>
-          <p>{sales.donationBonus ? 'Tienes un cuarto cupo por tu donación disponible.'
-            : 'Una donación disponible con foto y descripción habilita un cuarto cupo.'} Puedes tener máximo 3 donaciones activas gratis; las pausadas y reservadas también cuentan. Entregar o dejar vencer una libera espacio. No se permite exigir dinero ni ocultar precios.</p>
-          <p><strong>Al eliminar un aviso:</strong> En ventas, el cupo sigue ocupado hasta el vencimiento o el fin de la retención, lo que ocurra después. En donaciones, puedes recuperar el cupo durante las primeras 12 horas. Después, se retiene 10 días desde el borrado. Los créditos usados no se devuelven por borrar.</p>
+          <summary>Cómo funcionan tus créditos</summary>
+          <p>Publica por {creditLabel(sales.publication_cost)} después de usar tus publicaciones de bienvenida. Renueva por {creditLabel(sales.renewal_cost)} durante {sales.publication_days} días o destaca hasta el vencimiento por {creditLabel(sales.feature_cost)}.</p>
+          <p>Las publicaciones gratuitas de bienvenida se asignan una sola vez. Eliminar, pausar, vender o dejar vencer no las devuelve.</p>
+          <p>Publicar una donación es gratis. Puedes tener hasta {sales.donationLimit} donaciones activas. Al confirmar la entrega recibes {creditLabel(sales.donation_reward)}.</p>
           <p><strong>Postulaciones:</strong> tienes {donations.freeLimit} gratuitas en las últimas 24 horas. Cada cupo se recupera 24 horas después de utilizarlo. Cancelar o recibir un rechazo no recupera el cupo gratuito.</p>
           <p>{donations.pending} de {donations.maxPending} solicitudes pendientes.
             {donations.pending >= donations.maxPending ? ' Espera a resolver una antes de enviar otra.' : ' Una postulación adicional requiere 1 crédito.'}</p>

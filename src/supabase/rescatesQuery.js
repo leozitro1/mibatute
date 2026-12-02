@@ -1,8 +1,3 @@
-export const RESCATE_ARTICLE_COLUMNS = `id,title,description,category,subcategory,estado_producto,size_class,location_reference,mode,estado,status,city,locality,price,
-  owner_id,usuario_id,buyer_id,ganador_id,winner_id,recipient_id,
-  image_url,imagen_url_principal,imagenes,delivered_at,updated_at,created_at,publication_expires_at,
-  articulo_imagenes(id,url,position)`;
-
 export function saleCancellation(row) {
   const article = row?.articulo;
   const canceledAt = Date.parse(row?._canceledAt || '');
@@ -67,20 +62,20 @@ export async function queryMisRescates(client, userId) {
 
   const posts = await client.rpc("my_rescue_applications");
   const chats = await client.from("chats")
-    .select(`id,articulo_id,created_at,status,approved_at,canceled_at,canceled_by,articulo:articulos(${RESCATE_ARTICLE_COLUMNS})`)
+    .select("id,articulo_id,created_at,status,approved_at,canceled_at,canceled_by")
     .eq("buyer_id", userId);
-  const purchases = await client.from("articulos")
-    .select(RESCATE_ARTICLE_COLUMNS).eq("buyer_id", userId);
+  const purchases = await client.rpc("my_market_purchases");
 
   // A failed source must not look like an empty rescue history.
   const error = posts.error || chats.error || purchases.error;
   if (error) return { data: [], error };
 
+  const byId = new Map((purchases.data || []).map(article => [article.id,article]));
   const rows = [
     ...(posts.data || []).map(row => ({ ...row, _source: row._source || "postulaciones" })),
-    ...(chats.data || []).map(row => ({ ...row, _source: "chats", _chatId: row.id, _chatStatus: row.status,
+    ...(chats.data || []).map(row => ({ ...row, articulo: byId.get(row.articulo_id) || row.articulo, _source: "chats", _chatId: row.id, _chatStatus: row.status,
       _canceledAt: row.canceled_at, _canceledBy: row.canceled_by, _chatApprovedAt: row.approved_at })),
-    ...(purchases.data || []).map(article => ({
+    ...(purchases.data || []).filter(article => String(article.buyer_id || article.comprador_id || "")===String(userId)).map(article => ({
       id: article.id,
       articulo_id: article.id,
       created_at: article.created_at,

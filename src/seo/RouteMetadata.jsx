@@ -1,10 +1,23 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { readPublicPage } from './readPublicPage.js';
 import { metadataFor, SITE_URL, organization } from './metadata.js';
 
+const seoFields='meta[name="description"],meta[name="robots"],meta[property^="og:"],meta[name^="twitter:"],link[rel="canonical"],script[data-public-seo-graph],#site-structured-data';
+const initialSeo=globalThis.document?.getElementById('public-seo-page') ? {
+ title:document.title, tags:Array.from(document.head.querySelectorAll(seoFields),tag=>tag.cloneNode(true)),
+} : null;
+
 export default function RouteMetadata() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   useEffect(() => {
+    if (initialSeo && readPublicPage(pathname)) {
+      document.title=initialSeo.title;
+      document.head.querySelectorAll(seoFields).forEach(tag=>tag.remove());
+      document.head.append(...initialSeo.tags.map(tag=>tag.cloneNode(true)));
+      if (search) document.head.querySelector('meta[name="robots"]').content='noindex, follow';
+      return;
+    }
     const page = metadataFor(pathname);
     document.documentElement.lang = 'es-CO';
     document.title = page.title;
@@ -14,7 +27,7 @@ export default function RouteMetadata() {
       element.content = content;
     };
     setMeta('name', 'description', page.description);
-    setMeta('name', 'robots', page.index ? 'index, follow, max-image-preview:large' : 'noindex, follow');
+    setMeta('name', 'robots', page.index && !search ? 'index, follow, max-image-preview:large' : 'noindex, follow');
     for (const [key, value] of Object.entries({ title: page.title, description: page.description, url: `${SITE_URL}${page.path}` })) setMeta('property', `og:${key}`, value);
     setMeta('name', 'twitter:title', page.title);
     setMeta('name', 'twitter:description', page.description);
@@ -22,11 +35,13 @@ export default function RouteMetadata() {
     if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.append(canonical); }
     canonical.href = `${SITE_URL}${page.path}`;
     document.getElementById('site-structured-data')?.remove();
+    document.querySelectorAll('script[data-public-seo-graph],meta[property="og:image"], meta[name="twitter:image"]').forEach(element=>element.remove());
+    setMeta('name','twitter:card','summary');
     if (pathname === '/') {
       const structured = document.createElement('script');
       structured.id = 'site-structured-data'; structured.type = 'application/ld+json';
       structured.textContent = JSON.stringify(organization); document.head.append(structured);
     }
-  }, [pathname]);
+  }, [pathname, search]);
   return null;
 }

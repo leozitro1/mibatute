@@ -5,9 +5,9 @@ import { queryMisRescates, isRescateVisible, canOpenRescateChat, saleCancellatio
 function mockClient(results, calls = []) {
   return {
     async rpc(name) {
-      assert.equal(name, 'my_rescue_applications');
+      assert.ok(['my_rescue_applications','my_market_purchases'].includes(name));
       calls.push({ rpc: name });
-      return results.postulaciones || { data: [], error: null };
+      return (name==='my_market_purchases' ? results.articulos : results.postulaciones) || {data:[],error:null};
     },
     from(table) {
       return {
@@ -41,7 +41,7 @@ test("rescues include applications and purchases without a chat", async () => {
   assert.deepEqual(calls, [
     { rpc: "my_rescue_applications" },
     { table: "chats", column: "buyer_id", id: "u1" },
-    { table: "articulos", column: "buyer_id", id: "u1" },
+    { rpc: "my_market_purchases" },
   ]);
 });
 

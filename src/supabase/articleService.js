@@ -8,7 +8,6 @@ import {checkSellerRegistration} from './sellerRegistration.js';
 import { encodeCanvasImage, isPreparedCanvasImage } from '../imagekit/canvasImage.js';
 import { uploadImageKitImage } from "../imagekit/imageService";
 import { useLocalImages, removeLocalImages } from '../imagekit/localImages';
-import { queryArticlesWithCondition } from "./articleQuery";
 
 const MAX_IMAGES = 4;
 
@@ -170,8 +169,7 @@ async function removeStorageFiles(paths = []) {
 }
 
 export async function deleteArticleImages(articleId) {
-  const { data, error } = await supabase.from("articulo_imagenes")
-    .select("file_id").eq("articulo_id", articleId);
+  const { data, error } = await supabase.rpc("my_article_image_files",{p_article:articleId});
   if (error) return { success: false, error: error.message };
   return removeStorageFiles(data);
 }
@@ -205,15 +203,7 @@ async function insertArticleImages({ articuloId, ownerId, images }) {
   }));
 
   // ✅ OPT: columnas mínimas tras insert de imágenes
-  let { data, error } = await supabase.from("articulo_imagenes").insert(rows).select("id,url,path,file_id,position");
-
-  if (error?.message && /file_id/i.test(error.message)) {
-    const rowsWithoutFileId = rows.map(row => { const copy = { ...row }; delete copy.file_id; return copy; });
-    ({ data, error } = await supabase
-      .from("articulo_imagenes")
-      .insert(rowsWithoutFileId)
-      .select("id,url,path,position"));
-  }
+  const { data, error } = await supabase.from("articulo_imagenes").insert(rows).select("id,url,position");
 
   if (error) return { success: false, error: error.message };
 
@@ -224,22 +214,9 @@ async function insertArticleImages({ articuloId, ownerId, images }) {
  * Trae un artículo y sus imágenes (ordenadas).
  */
 export async function getArticleWithImages(articleId) {
-  // ✅ OPT: columnas explícitas en vez de * (evita traer todo el row en cada edit)
-  const { data, error } = await queryArticlesWithCondition(
-      `article_view_totals(view_count),id,titulo,title,mode,tipo,estado,status,size_class,
-       city,locality,location_reference,categoria,category,subcategoria,subcategory,
-       description,price,catalog_attributes,inventory_cycle,inventory_limit,inventory_added,inventory_available,inventory_reserved,inventory_sold,inventory_withdrawn,
-       owner_id,usuario_id,buyer_id,ganador_id,winner_id,recipient_id,
-       image_url,imagen_url_principal,imagenes,is_featured,
-       created_at,updated_at,delivered_at,
-       articulo_imagenes:articulo_imagenes(id,url,path,file_id,position,created_at)`
-    , columns => supabase.from("articulos").select(columns)
-    .eq("id", articleId)
-    .order("position", { foreignTable: "articulo_imagenes", ascending: true })
-    .single());
-
-  if (error) return { success: false, error: error.message };
-  return { success: true, data };
+  const {data,error}=await supabase.rpc("article_context",{p_article_id:articleId});
+  if (error || !data?.[0]) return {success:false,error:error?.message || "Publicación no disponible."};
+  return {success:true,data:data[0]};
 }
 
 /**
@@ -276,7 +253,7 @@ async function syncArticleImagesArray(articleId) {
 /**
  * ✅ Publica un artículo nuevo y guarda de 1 a 4 imágenes.
  */
-export async function publishArticle({ formData, files, user, useCredit = false, feature = false, requestId }) {
+export async function publishArticle({ formData, files, user, useCredit = false, feature = false, requestId, maxCost }) {
   if (!user?.id) return { success: false, error: "Usuario no autenticado" };
 
   const list = Array.from(files || []).filter(Boolean);
@@ -356,7 +333,7 @@ export async function publishArticle({ formData, files, user, useCredit = false,
   if (uploadError) { await removeStorageFiles(uploaded); return { success: false, error: uploadError }; }
   const urls = uploaded.map(image => image.url);
   const result = await commitPublication(supabase, {
-    article: { ...payload, imagenes: urls }, requestId, useCredit, feature,
+    article: { ...payload, imagenes: urls }, requestId, useCredit, feature, maxCost,
   });
   if (!result.success) {
     // Only a definitive server refusal proves no row was committed. On a transport
@@ -520,13 +497,9 @@ export async function replaceArticleImage(imageId, newFile, ownerId) {
     if (!newFile) return { success: false, error: "newFile es requerido" };
     if (!ownerId) return { success: false, error: "ownerId es requerido" };
 
-    const { data: oldImg, error: rErr } = await supabase
-      .from("articulo_imagenes")
-      .select("id, articulo_id, url,path,file_id,position")
-      .eq("id", imageId)
-      .single();
-
-    if (rErr) return { success: false, error: rErr.message };
+    const {data: images,error:rErr}=await supabase.rpc("my_article_image_files",{p_image:imageId});
+    const oldImg=images?.[0];
+    if (rErr || !oldImg) return {success:false,error:rErr?.message || "Imagen no disponible."};
 
     await assertArticleEditable(supabase, oldImg.articulo_id);
 
@@ -538,7 +511,7 @@ export async function replaceArticleImage(imageId, newFile, ownerId) {
       .from("articulo_imagenes")
       .update({ url: up.url, path: up.path, file_id: up.file_id || null })
       .eq("id", imageId)
-      .select("id,url,path,file_id,position")
+      .select("id,url,position")
       .single();
 
     if (uErr) {

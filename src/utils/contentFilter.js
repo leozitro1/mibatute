@@ -10,7 +10,7 @@ function _norm(s = "") {
 }
 
 // Teléfonos (flexible: +57, espacios, guiones, paréntesis)
-const PHONE_REGEX = /(\+?\d{1,3}[\s\-\.]?)?(\(?\d{2,3}\)?[\s\-\.]?)?\d{3}[\s\-\.]?\d{2}[\s\-\.]?\d{2,4}/g;
+const PHONE_REGEX = /(\+?\d{1,3}[\s.-]?)?(\(?\d{2,3}\)?[\s.-]?)?\d{3}[\s.-]?\d{2}[\s.-]?\d{2,4}/g;
 
 // Email
 const EMAIL_REGEX = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;

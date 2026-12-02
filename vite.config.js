@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import process from 'node:process'
 import react from '@vitejs/plugin-react'
+import { localSeo } from './scripts/local-seo.mjs'
 import { localApiPlugin } from './scripts/local-api.mjs'
 import { localAppPreview } from './scripts/local-app-preview.mjs'
 import { appVersion } from './scripts/app-version.mjs'
@@ -14,7 +15,7 @@ export default defineConfig(({ mode, command }) => {
     try { return ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(value).hostname) } catch { return false }
   }))) throw new Error('La revisión CSP requiere Supabase y los servicios de desarrollo locales.')
   return {
-    plugins: [react(), localApiPlugin(env), localAppPreview(), appVersion(), ...(cspReview ? [localCspReview()] : [])],
+    plugins: [react(), localSeo(env), localApiPlugin(env), localAppPreview(), appVersion(), ...(cspReview ? [localCspReview()] : [])],
     build: { rollupOptions: { input: { main: 'index.html', advertisingPreview: 'advertising-preview.html' } } },
     server: {
       host: '127.0.0.1', port: 5173, strictPort: true,

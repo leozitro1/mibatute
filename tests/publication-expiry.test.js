@@ -6,6 +6,12 @@ import { DAY_MS, publicationDaysRemaining, publicationExpiresAt,
   isPublicationExpired, isPublicationUnavailable } from '../src/components/articleLifetime.js';
 import { filterProfileItems, DEFAULT_PROFILE_FILTERS } from '../src/components/profileFilters.js';
 
+test('publication countdown respects a configured server deadline longer than the default', () => {
+  const now = Date.parse('2026-12-03T12:00:00Z');
+  const article = { created_at: new Date(now).toISOString(), publication_expires_at: new Date(now + 90 * DAY_MS).toISOString() };
+  assert.equal(publicationDaysRemaining(article, now), 90);
+});
+
 test('publication lifetime uses creation time, rounds partial days up and expires at exactly 60 days', () => {
   const created = Date.parse('2026-10-02T12:00:00Z');
   const article = { created_at: new Date(created).toISOString(), updated_at: '2027-01-01', estado: 'disponible' };

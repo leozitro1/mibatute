@@ -63,7 +63,7 @@ export function filterProfileItems(items, filters, {
       ? ['postulaciones', 'chats'].includes(row._source)
       : posts.get(id) === true || Number(notifications[id]?.newSolicitudes || 0) > 0);
     const pending = hasPendingProfileRequest(article, { rescates, row, posts, notifications, now });
-    const isFeatured = featured[id] ?? article.isFeatured ?? article.is_featured ?? false;
+    const isFeatured = featured[id] ?? article.is_featured ?? article.isFeatured ?? false;
     const canRate = status !== 'cancelado' && canRateProfileArticle(article, { rescates, userId });
     const ratingOrder = canRate ? (rated.has(id) ? 2 : 0) : 1;
     return { row: rescates ? { ...row, articulo: article } : article, article, status, sale,

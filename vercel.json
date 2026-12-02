@@ -1,6 +1,38 @@
 {
   "rewrites": [
     {
+      "source": "/",
+      "destination": "/api/public-seo?seoPath=/"
+    },
+    {
+      "source": "/producto/:path*",
+      "destination": "/api/public-seo?seoPath=/producto/:path*"
+    },
+    {
+      "source": "/categoria/:path*",
+      "destination": "/api/public-seo?seoPath=/categoria/:path*"
+    },
+    {
+      "source": "/ciudad/:path*",
+      "destination": "/api/public-seo?seoPath=/ciudad/:path*"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/public-seo?seoPath=/sitemap.xml"
+    },
+    {
+      "source": "/sitemap-catalogo.xml",
+      "destination": "/api/public-seo?seoPath=/sitemap-catalogo.xml"
+    },
+    {
+      "source": "/sitemap-productos-:page.xml",
+      "destination": "/api/public-seo?seoPath=/sitemap-productos-:page.xml"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/api/public-seo?seoPath=/robots.txt"
+    },
+    {
       "source": "/publicidad",
       "destination": "/seo/publicidad.html"
     },
@@ -66,16 +98,36 @@
     {
       "source": "/advertising-preview.html",
       "headers": [
-        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
-        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
       ]
     },
     {
       "source": "/publicidad",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, follow" }]
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
     },
     {
       "source": "/gestion/:path*",
@@ -110,5 +162,10 @@
       "path": "/api/email-dispatch",
       "schedule": "*/15 * * * *"
     }
-  ]
+  ],
+  "functions": {
+    "api/public-seo.js": {
+      "includeFiles": "dist/index.html"
+    }
+  }
 }

@@ -1,3 +1,4 @@
+import { commercialDate, creditLabel, publicationStatus } from '../supabase/publicationCredits.js';
 import { republishArticle } from '../supabase/articleRepublication.js';
 import ProfileAvatar from './ProfileAvatar.jsx';
 import { formatCOP } from '../config/creditPricing.js';
@@ -979,7 +980,6 @@ export default function UserProfile({
   const [cuposSaldo, setCuposSaldo] = useState(null); // saldo de créditos
   const [recargaOpen, setRecargaOpen] = useState(false);
   const [destacandoId, setDestacandoId] = useState(null);
-  const [featuredOverrides, setFeaturedOverrides] = useState({});
   const [profileProducts, setProfileProducts] = useState([]);
   const [profileProductsLoading, setProfileProductsLoading] = useState(false);
   const readCacheRef = useRef(null);
@@ -1357,20 +1357,19 @@ export default function UserProfile({
   }, [user?.id, rescatesReload]);
 
 
-  // Destacar publicación — cuesta 1 crédito
   const toggleDestacado = async (art) => {
     const artId = getArticuloId(art);
     if (!artId || !user?.id || destacandoId) return;
-    const isFeaturedNow = featuredOverrides[artId] ?? art?.is_featured ?? false;
+    const isFeaturedNow = art?.is_featured ?? false;
     if (isFeaturedNow) return;
-    if ((cuposSaldo ?? 0) < 1) {
-      alert("No tienes créditos suficientes.\n\nRecarga desde el panel de créditos arriba.");
-      return;
-    }
-    if (!window.confirm("¿Destacar esta publicación? Se descontará 1 crédito.")) return;
     setDestacandoId(artId);
     try {
-      const { data, error } = await supabase.rpc("feature_article", { p_articulo_id: artId });
+      const quote = await publicationStatus(supabase);
+      const cost = quote.feature_cost ?? 1;
+      const until = art.publication_expires_at || Date.parse(art.created_at) + 60 * 86400000;
+      if (quote.balance < cost) return alert('Recarga créditos para destacar tu publicación.');
+      if (!window.confirm(`¿Destacar hasta el ${commercialDate(until)} por ${creditLabel(cost)}?`)) return;
+      const { data, error } = await supabase.rpc("confirm_article_feature", { p_article: artId, p_max_cost: cost, p_expected_expiry: new Date(until).toISOString() });
       if (error) {
         if (error.code === "PGRST202" || error.code === "42883") {
           throw new Error("Falta habilitar los destacados en Supabase. Aplica la migracion de destacados.");
@@ -1382,8 +1381,9 @@ export default function UserProfile({
       }
       setCuposSaldo(data.balance);
       notifyCreditBalance(user.id, data.balance);
-      setFeaturedOverrides(p => ({ ...p, [artId]: true }));
+      setArticuloOverridesById(previous => new Map(previous).set(String(artId), data.article));
       onArticuloDestacado?.(data.article);
+      setRescatesReload(value => value + 1);
     } catch (error) { alert(error.message || "Error al destacar la publicación."); }
     finally { setDestacandoId(null); }
   };
@@ -1632,10 +1632,10 @@ export default function UserProfile({
 
   const filteredPublications = useMemo(() => filterProfileItems(publications, publicationFilters, {
     unread: unreadByArticulo, notifications: notifByArticulo, chats: hasChatOwnerByArticulo,
-    posts: hasPostulacionesByArticulo, overrides: articuloOverridesById, featured: featuredOverrides,
+    posts: hasPostulacionesByArticulo, overrides: articuloOverridesById,
     rated: yaCalifique, userId: user?.id, now: publicationNow,
   }), [publications, publicationFilters, unreadByArticulo, notifByArticulo, hasChatOwnerByArticulo,
-    hasPostulacionesByArticulo, articuloOverridesById, featuredOverrides, yaCalifique, user?.id, publicationNow]);
+    hasPostulacionesByArticulo, articuloOverridesById, yaCalifique, user?.id, publicationNow]);
 
   const filteredRescates = useMemo(() => filterProfileItems(rescatesSorted, rescateFilters, {
     rescates: true, unread: unreadByArticulo, chats: hasChatBuyerByArticulo,
@@ -2232,7 +2232,6 @@ export default function UserProfile({
     try {
       const updated = await republishArticle(supabase, id);
       setArticuloOverridesById(previous => new Map(previous).set(String(id), updated));
-      setFeaturedOverrides(previous => ({ ...previous, [id]: false }));
       onArticuloReservado?.(updated);
       setRescatesReload(value => value + 1);
     } catch (error) { alert(error.message); }
@@ -2648,7 +2647,7 @@ export default function UserProfile({
         <div className="lg:col-span-2 min-w-0 space-y-5">
 
           {/* ── CAJA DE CRÉDITOS ── */}
-          <section className={`profile-credits border-y border-gray-200 py-4${creditDetailsOpen ? ' is-expanded' : ''}`} aria-label="Créditos y cupos de mi cuenta">
+          <section className={`profile-credits border-y border-gray-200 py-4${creditDetailsOpen ? ' is-expanded' : ''}`} aria-label="Créditos y publicaciones gratuitas">
             <div className="profile-credits-summary flex flex-wrap items-center gap-3">
               <div className="profile-credits-balance flex-1 min-w-[140px]">
                 <p className="text-xs text-gray-400 font-semibold uppercase tracking-widest">{isUserBlocked ? 'Créditos bloqueados' : 'Saldo de créditos'}</p>
@@ -2658,13 +2657,13 @@ export default function UserProfile({
                   <span className="text-sm font-semibold text-gray-400">crédito{cuposSaldo !== 1 ? "s" : ""}</span>
                 </p>
                 <button type="button" className="profile-credits-toggle" aria-expanded={creditDetailsOpen} aria-controls={`${creditDetailsId} ${creditDetailsId}-usage`}
-                  aria-label={creditDetailsOpen ? 'Ocultar detalles de créditos y cupos' : 'Mostrar detalles de créditos y cupos'}
+                  aria-label={creditDetailsOpen ? 'Ocultar detalles de créditos' : 'Mostrar detalles de créditos'}
                   onClick={() => setCreditDetailsOpen(open => !open)}>
                   <ChevronDown size={18} className={creditDetailsOpen ? 'rotate-180' : ''} aria-hidden="true" />
                 </button>
                 <div id={creditDetailsId} className={`profile-credits-details${creditDetailsOpen ? ' is-open' : ''}`}>
-                  <p className="text-[11px] text-gray-400 mt-0.5">{isUserBlocked ? 'El saldo se conserva, pero no puede utilizarse mientras la cuenta esté bloqueada.' : 'Usa créditos para publicar ventas adicionales, destacar o enviar solicitudes adicionales. Los destacados no son reembolsables.'}</p>
-                  {!isUserBlocked && <p className="mt-2 text-xs text-forest-green">Desde $2.500 COP, menos que muchos cafés. Recargar es opcional y nos ayuda a mantener Mercaremate funcionando.</p>}
+                  <p className="text-[11px] text-gray-400 mt-0.5">{isUserBlocked ? 'El saldo se conserva, pero no puede utilizarse mientras la cuenta esté bloqueada.' : 'Usa créditos para publicar, renovar o destacar ventas. Vende sin comisiones.'}</p>
+                  {!isUserBlocked && <p className="mt-2 text-xs text-forest-green">Los créditos comprados no vencen.</p>}
                   {donacionLimit?.heldCredits > 0 && <p className="mt-1 text-xs text-gray-600">{donacionLimit.heldCredits} crédito{donacionLimit.heldCredits === 1 ? '' : 's'} retenido{donacionLimit.heldCredits === 1 ? '' : 's'} en solicitudes pendientes. El saldo muestra los disponibles.</p>}
                 </div>
               </div>
@@ -2685,6 +2684,7 @@ export default function UserProfile({
           {recargaOpen && !isUserBlocked && <WompiTopupDialog onClose={() => setRecargaOpen(false)} onConfirmed={balance => {
             setCuposSaldo(balance);
             notifyCreditBalance(user.id,balance);
+            setRescatesReload(value => value + 1);
           }} />}
 
           <div className="profile-activity min-w-0">
@@ -2963,12 +2963,12 @@ export default function UserProfile({
                       const pendingRequest = hasPendingProfileRequest(art, { posts: hasPostulacionesByArticulo, notifications: notifByArticulo, now: publicationNow });
                       const canRate = !!currentId && canRateProfileArticle(art);
                       const pendingRating = canRate && !yaCalifique.has(String(currentId));
-                      const isFeatured = featuredOverrides[currentId] ?? art?.is_featured ?? false;
-                      const canFeature = !isEntregado && !isVencido && !hasWinner;
+                      const isFeatured = art?.is_featured ?? false;
                       const editLocked = articleEditingLocked(art, currentId && hasPostulacionesByArticulo.has(String(currentId))
                         ? hasPostulacionesByArticulo.get(String(currentId)) : undefined);
                       const canPause = !isVencido && ["disponible", "pausado"].includes(estado);
                       const inventoryExhausted = isVenta && art.inventory_available === 0 && art.inventory_reserved === 0 && !isEntregado;
+                      const canFeature = !isEntregado && !isVencido && !hasWinner && !inventoryExhausted;
                       const rowKey = `publicacion-${currentId ?? idx}`;
                       const panelId = `${profileRowPanelId}-${rowKey}`;
                       const expanded = expandedProfileRow === rowKey;
@@ -3078,11 +3078,11 @@ export default function UserProfile({
                             <span className="profile-article-date profile-publication-date text-[10px] text-gray-400 font-medium">{formatDate(art)}</span>
                           <fieldset disabled={isUserBlocked} data-profile-actions className="profile-publication-actions" aria-label="Acciones de la publicación">
                             {isVencido && !isReview && <button type="button"
-                              className="profile-republish-button" title="Republicar por 30 días"
+                              className="profile-republish-button" title={isVenta ? "Renovar publicación" : "Republicar por 30 días"}
                               disabled={isUserBlocked || republishingId !== null}
-                              onClick={event => { event.stopPropagation(); void republicar(art); }}>
+                              onClick={event => { event.stopPropagation(); if (isVenta) abrirGestion(art); else void republicar(art); }}>
                               {republishingId === currentId ? <Loader2 size={15} className="animate-spin" aria-hidden="true"/> : <RefreshCw size={15} aria-hidden="true"/>}
-                              {republishingId === currentId ? 'Republicando…' : 'Republicar'}
+                              {isVenta ? 'Renovar publicación' : republishingId === currentId ? 'Republicando…' : 'Republicar'}
                             </button>}
                             <button
                               type="button"
@@ -3122,7 +3122,7 @@ export default function UserProfile({
                                   className={`p-3 rounded-2xl transition ${
                                     isFeatured ? "bg-yellow-100 text-yellow-500" : "bg-gray-100 text-gray-600 hover:bg-yellow-50 hover:text-yellow-700"
                                   }`}
-                                  title={isFeatured ? "Publicación destacada" : canFeature ? "Destacar — 1 crédito" : "Destacar no disponible"}
+                                  title={isFeatured ? "Publicación destacada" : canFeature ? "Destacar publicación" : "Destacar no disponible"}
                                   aria-label={isFeatured ? "Publicación destacada" : "Destacar publicación"}
                                 >
                                   <Star size={16} fill={isFeatured ? "currentColor" : "none"} />

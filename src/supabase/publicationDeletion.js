@@ -9,6 +9,11 @@ export async function publicationDeletionStatus(client, articleId) {
 
 export function publicationDeletionMessage(status) {
   let message = '¿Eliminar esta publicación? Esta acción no se puede deshacer.';
+  if (status.permanentCreditUse) {
+    return message + (status.mode === 'venta'
+      ? '\n\nEliminarla no devuelve la publicación gratuita ni los créditos utilizados.'
+      : '\n\nEliminar una donación sin entrega no genera créditos. Los créditos usados para destacarla no se devuelven.');
+  }
   if (status.holdsSlot) {
     const date = new Date(status.releaseAt);
     if (!Number.isFinite(date.getTime())) throw new Error('No se pudo comprobar la fecha de liberación del cupo.');

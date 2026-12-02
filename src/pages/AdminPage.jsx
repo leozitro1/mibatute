@@ -49,15 +49,6 @@ function countReasons(reports) {
   return Object.entries(map).sort((a, b) => b[1] - a[1]);
 }
 
-function greenStatusText({ aggStatus, artEstado, isBlocked }) {
-  const inReview = aggStatus === "reviewing" || artEstado === "en_revision";
-  const resolved = aggStatus === "resolved";
-  if (resolved) return "Estado: RESUELTA";
-  if (isBlocked) return "Estado: BLOQUEADA";
-  if (inReview) return "Estado: EN REVISIÓN";
-  return "Estado: NUEVA";
-}
-
 function addDaysISO(days) {
   const d = new Date();
   d.setDate(d.getDate() + Number(days || 0));
@@ -67,7 +58,7 @@ function addDaysISO(days) {
 function notifyModerationUpdated() {
   try {
     window.dispatchEvent(new CustomEvent("mb:moderation-updated"));
-  } catch {}
+  } catch { /* Keep the current value if it cannot be refreshed. */ }
 }
 
 function showSupabaseError(prefix, e) {
@@ -153,7 +144,7 @@ export default function AdminPage() {
     setGateErr("");
     try {
       localStorage.removeItem("mb_admin_gate_ok");
-    } catch {}
+    } catch { /* Keep the current value if it cannot be refreshed. */ }
   }, []);
 
   // anti spam
@@ -364,7 +355,7 @@ export default function AdminPage() {
         loadInFlightRef.current = false;
       }
     },
-    [fetchOwnersSafely]
+    [fetchOwnersSafely, viewMode]
   );
 
   useEffect(() => {
@@ -392,7 +383,7 @@ export default function AdminPage() {
       return db - da;
     });
     return out;
-  }, [rows, viewMode]);
+  }, [rows]);
 
   // ---------------- city/locality options ----------------
   const cities = useMemo(() => {
@@ -416,7 +407,7 @@ export default function AdminPage() {
       set.add(l);
     }
     return ["Todas", ...Array.from(set).sort((a, b) => a.localeCompare(b))];
-  }, [rows, cityFilter]);
+  }, [rows, cityFilter, viewMode]);
 
   const filteredGroups = useMemo(() => {
     const passCityLocality = (g) => {
@@ -842,7 +833,6 @@ export default function AdminPage() {
               const isBannedNow = !!(banUntilMs && banUntilMs > Date.now());
               const isBlocked = !!flags?.is_blocked;
 
-              const greenTxt = greenStatusText({ aggStatus, artEstado, isBlocked });
 
               // Textos de explicación de los denunciantes
               const detailTexts = repList

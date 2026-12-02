@@ -4,8 +4,11 @@ import { readFile } from 'node:fs/promises';
 
 test('Vercel serves direct client routes without intercepting API endpoints or assets',async()=>{
   const config=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
-  assert.deepEqual(config.rewrites.map(rule=>rule.source),['/publicidad','/gestion/:path*','/auth/callback','/reset-password','/terminos','/privacidad','/pagos','/cookies','/datos-personales','/normas']);
-  assert.ok(config.rewrites.every(rule=>rule.destination.startsWith('/seo/')&&rule.destination.endsWith('.html')));
+  const staticRoutes=config.rewrites.filter(rule=>rule.destination.startsWith('/seo/'));
+  const seoRoutes=config.rewrites.filter(rule=>rule.destination.startsWith('/api/public-seo?'));
+  assert.deepEqual(staticRoutes.map(rule=>rule.source),['/publicidad','/gestion/:path*','/auth/callback','/reset-password','/terminos','/privacidad','/pagos','/cookies','/datos-personales','/normas']);
+  assert.ok(staticRoutes.every(rule=>rule.destination.endsWith('.html')));
+  assert.ok(['/','/producto/:path*','/categoria/:path*','/ciudad/:path*','/sitemap.xml','/robots.txt'].every(path=>seoRoutes.some(rule=>rule.source===path)));
   assert.ok(config.rewrites.every(rule=>!rule.source.startsWith('/api')&&!rule.source.startsWith('/assets')));
 });
 

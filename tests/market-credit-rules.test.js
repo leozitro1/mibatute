@@ -522,3 +522,16 @@ test('publication highlight selection is explicit and the quote includes both co
  assert.equal(calls.length,1);assert.equal(calls[0].args.p_feature,true);
  await commitPublication(client,{article:{},requestId:'request'});assert.ok(!('p_feature' in calls[1].args));
 });
+
+test('publication review uses configured prices and forwards the confirmed maximum', async () => {
+ const status={requiresCredit:true,balance:7,publication_cost:2,feature_cost:4};
+ const quote=publicationQuote(status,'venta',true);
+ assert.equal(quote.total,6);
+ const client={rpc:async(name,args)=>{
+   assert.equal(name,'publish_article_with_credit');
+   assert.equal(args.p_article.max_credit_cost,6);
+   assert.equal(args.p_feature,true);
+   return {data:{success:true}};
+ }};
+ await commitPublication(client,{article:{mode:'venta'},requestId:'request',feature:true,maxCost:quote.total});
+});
