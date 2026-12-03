@@ -1,3 +1,4 @@
+import { formatCOP } from './config/creditPricing.js';
 import {createFavoriteRefresh,FAVORITES_CHANGE_KEY} from './components/favoriteRefresh.js';
 import { ALL_CITIES } from './seo/publicSite.js';
 import { readPublicPage } from './seo/readPublicPage.js';
@@ -5,9 +6,9 @@ import { CATALOG_ORDER, EMPTY_PRICE_RANGE, rememberSearch } from './components/c
 import { CatalogPriceEditor } from './components/CatalogPriceFields.jsx';
 import { assertArticleEditable } from './supabase/articleEditing.js';
 import { isCatalogReservationHidden } from './components/catalogVisibility.js';
-import { cleanCatalogFavorites, favoriteLifecycle, isFavoriteFinished } from './components/catalogFavorites.js';
+import { cleanCatalogFavorites, favoriteLifecycle, isFavoriteFinished, isFavoriteRestricted } from './components/catalogFavorites.js';
 // src/App.jsx
-import { Fragment, lazy, Suspense, useEffect, useMemo, useState, useCallback, useRef } from "react";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useState, useCallback, useRef } from "react";
 import { Routes, Route } from "react-router-dom";
 import { Clock, Heart, ImageOff, Trash2, Eye, EyeOff, ChevronLeft, ChevronRight, ChevronDown, LayoutGrid, MapPin, SlidersHorizontal, Gift, Tag, Star, BadgeCheck, RotateCcw } from "lucide-react";
 import { articleShareUrl, sharedArticleId } from "./components/articleShare.js";
@@ -333,8 +334,14 @@ export default function MarketplaceApp() {
 
   const [accountFavorites, setAccountFavorites] = useState({ uid: null, items: [] });
   const [favoriteError, setFavoriteError] = useState('');
-  const [refreshFavorites] = useState(()=>createFavoriteRefresh(
-    ()=>supabase.rpc('my_article_favorites'),setAccountFavorites));
+  const [favoriteReadError, setFavoriteReadError] = useState(null);
+  const [refreshFavorites] = useState(() => createFavoriteRefresh(async uid => {
+    const result = await supabase.rpc('my_article_favorites');
+    if (notificationUidRef.current === uid) {
+      setFavoriteReadError(result.error ? { uid, message: 'No se pudieron cargar tus favoritos.' } : null);
+    }
+    return result;
+  }, setAccountFavorites));
   const uidForFavorites = currentUser?.id;
   const favorites = uidForFavorites
     ? (accountFavorites.uid === uidForFavorites ? accountFavorites.items : [])
@@ -404,6 +411,10 @@ export default function MarketplaceApp() {
       setFavoriteError('No se pudieron actualizar los favoritos.');
     }
   }
+
+  useLayoutEffect(() => {
+    if (currentView === 'profile') window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [currentView]);
 
   const mobileViewHistory = useRef(['home']);
   useEffect(() => {
@@ -542,6 +553,16 @@ export default function MarketplaceApp() {
 
   // ✅ Chat global
   const [chatOpen, setChatOpen] = useState(null);
+  const draftSession = useMemo(() => ({ userId: currentUser?.id, drafts: new Map() }), [currentUser?.id]);
+  const chatOpenRequest = useRef(0);
+  const integratedChatRequest = useRef(0);
+  const closeIntegratedChat = useCallback(() => {
+    integratedChatRequest.current++;
+    setChatOpen(current => current?.integrated ? null : current);
+  }, []);
+  useEffect(() => {
+    if (currentView !== 'profile') closeIntegratedChat();
+  }, [currentView, closeIntegratedChat]);
   const [mobileCreditsUser, setMobileCreditsUser] = useState(null);
   const [wompiReturn,setWompiReturn]=useState(()=>{
     const query=new URLSearchParams(window.location.search);
@@ -559,7 +580,6 @@ export default function MarketplaceApp() {
   const notificationsRef = useRef([]);
   const historyUidRef = useRef(null);
   const notificationUidRef = useRef(null);
-  notificationUidRef.current = currentUser?.id || null;
   const notificationRefreshRef = useRef({ uid: null, at: 0, pending: null });
   const activityRefreshRef = useRef({ uid: null, at: 0, pending: null, items: [] });
   const [profileNotificationTarget, setProfileNotificationTarget] = useState(null);
@@ -601,7 +621,7 @@ export default function MarketplaceApp() {
     saveNotificationHistory(next, uid);
   }, [saveNotificationHistory]);
 
-  const getActiveUid = useCallback(() => currentUser?.id || null, [currentUser?.id]);
+  const getActiveUid = useCallback(() => currentUser?.id === notificationUidRef.current ? currentUser.id : null, [currentUser?.id]);
   const isUserBlocked = !!(currentUser?.is_blocked || currentUser?.bloqueado);
 
 
@@ -1035,16 +1055,21 @@ export default function MarketplaceApp() {
   // =========================================================
 
   const openChatByArticleAndBuyer = useCallback(
-    async ({ article: requestedArticle, buyerId: requestedBuyerId, expectedChatId = null, fromInbox = false }) => {
+    async ({ article: requestedArticle, buyerId: requestedBuyerId, expectedChatId = null, fromInbox = false, integrated = false }) => {
       const uid = getActiveUid();
       const articuloId = getArticuloId(requestedArticle);
       if (!uid) return alert("Debes iniciar sesión.");
       if (!articuloId) return alert("Este artículo no tiene ID válido.");
       if (isUserBlocked) return alert("Tu cuenta está bloqueada. No puedes acceder a chats.");
+      const request = ++chatOpenRequest.current;
+      const profileRequest = integratedChatRequest.current;
+      const isCurrent = () => notificationUidRef.current === uid && request === chatOpenRequest.current
+        && (!integrated || profileRequest === integratedChatRequest.current);
       try {
         const article = expectedChatId
           ? await readNotificationChatContext(supabase, { chatId: expectedChatId, articleId: articuloId, userId: uid })
           : await readArticleContext(supabase, articuloId);
+        if (!isCurrent()) return;
         const historicalChat = expectedChatId && article.transaction_chat?.status === 'closed';
         const inboxChat = fromInbox && expectedChatId && article.transaction_chat;
         if (isInReview(article) && !inboxChat) return alert("Este artículo está en revisión. Puedes consultar su historial desde el buzón.");
@@ -1067,6 +1092,7 @@ export default function MarketplaceApp() {
           if (!ensured.chat?.id) throw new Error(ensured.errorMessage || "No se pudo abrir el chat.");
           finalChat = ensured.chat;
         }
+        if (!isCurrent()) return;
         if (!finalChat) throw new Error("No se encontró el chat de esta reserva o no tienes permiso para abrirlo.");
         const otherUserId = safeGetOtherUserId(uid, finalChat);
         if (!historicalChat) {
@@ -1074,13 +1100,14 @@ export default function MarketplaceApp() {
           setManageArticle(previous => previous?.id === article.id ? { ...previous, ...article } : previous);
         }
         setChatOpen({
-          article, chat: finalChat, otherUserId,
+          article, chat: finalChat, otherUserId, integrated, userId: uid,
           otherUserProfile: String(otherUserId) === String(article.owner_id) ? article.owner_public : article.buyer_public,
           role: String(uid) === String(finalChat.buyer_id) ? "buyer" : "seller",
           errorMessage: null,
         });
         markChatSeen(finalChat.id);
       } catch (error) {
+        if (!isCurrent()) return;
         console.error("Error abriendo chat:", error);
         if (expectedChatId) {
           alert(error.message || 'No se pudo abrir la conversación. Intenta nuevamente.');
@@ -1138,6 +1165,44 @@ export default function MarketplaceApp() {
     let requestedUid;
     let hydrationVersion = 0;
 
+    const clearPrivateSession = () => {
+      notificationUidRef.current = null;
+      historyUidRef.current = null;
+      notificationsRef.current = [];
+      notificationRefreshRef.current = { uid: null, at: 0, pending: null };
+      activityRefreshRef.current = { uid: null, at: 0, pending: null, items: [] };
+      homeRequestRef.current++;
+      homeSearchAbort.current?.abort();
+      listingCacheRef.current.clear();
+      personalArticlesRef.current = { uid: null, rows: null };
+      productsRef.current = [];
+      chatOpenRequest.current++;
+      integratedChatRequest.current++;
+      setProducts([]);
+      setNotifications([]);
+      setNotifChatCount(0);
+      setNotifProfileCount(0);
+      setNotifByArticulo({});
+      setProfileNotificationTarget(null);
+      setAccountFavorites({ uid: null, items: [] });
+      setFavoriteError('');
+      setFavoriteReadError(null);
+      setMobileCreditsUser(null);
+      setWompiReturn(null);
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('wompi_return') === '1') {
+        ['wompi_return', 'reference', 'id'].forEach(key => url.searchParams.delete(key));
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      }
+      setSelectedProduct(null);
+      setIsPublishOpen(false);
+      setIsManageOpen(false);
+      setManageArticle(null);
+      setIsEditOpen(false);
+      setEditArticle(null);
+      setChatOpen(null);
+    };
+
     const hydrateUser = async (session, force = false) => {
       const sbUser = session?.user || null;
       const uid = sbUser?.id || null;
@@ -1146,24 +1211,15 @@ export default function MarketplaceApp() {
       const version = ++hydrationVersion;
       try {
         if (!alive || version !== hydrationVersion) return;
+        if (notificationUidRef.current && notificationUidRef.current !== uid) {
+          setLoading(true);
+          clearPrivateSession();
+        }
 
         if (!sbUser) {
           setCurrentUser(null);
           setCurrentView("home");
-          setSelectedProduct(null);
-          setIsPublishOpen(false);
           setIsAuthOpen(false);
-          setIsManageOpen(false);
-          setManageArticle(null);
-          setIsEditOpen(false);
-          setEditArticle(null);
-          setChatOpen(null);
-
-          setNotifChatCount(0);
-          setNotifProfileCount(0);
-          setNotifByArticulo({});
-          setNotifications([]);
-
           setLoading(false);
           return;
         }
@@ -1173,18 +1229,11 @@ export default function MarketplaceApp() {
         const verifiedUser = verified?.user || null;
 
         if (verifyError || !verifiedUser || verifiedUser.id !== sbUser.id) {
+          if (notificationUidRef.current) clearPrivateSession();
           await supabase.auth.signOut();
           if (!alive || version !== hydrationVersion) return;
           setCurrentUser(null);
           setCurrentView("home");
-          setSelectedProduct(null);
-          setIsPublishOpen(false);
-          setIsAuthOpen(false);
-          setIsManageOpen(false);
-          setManageArticle(null);
-          setIsEditOpen(false);
-          setEditArticle(null);
-          setChatOpen(null);
           setLoading(false);
           return;
         }
@@ -1209,11 +1258,13 @@ if (!merged.foto_url && metaFoto) merged.foto_url = metaFoto;
 if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nombre || m.full_name || m.name;
 
         if (!alive || version !== hydrationVersion) return;
+        notificationUidRef.current = uid;
         setCurrentUser(merged);
         setLoading(false);
       } catch (e) {
         console.error("Error cargando sesión/perfil:", e);
         if (!alive || version !== hydrationVersion) return;
+        if (notificationUidRef.current) clearPrivateSession();
         setCurrentUser(null);
         setLoading(false);
       }
@@ -1944,6 +1995,86 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     return <div className="h-screen flex items-center justify-center font-black uppercase">Cargando Mercaremate...</div>;
   }
 
+  const activeChat = chatOpen && chatOpen.userId === currentUser?.id ? chatOpen : null;
+  const chatPanel = activeChat && <Suspense fallback={<p className="p-4 text-sm" role="status">Cargando conversación…</p>}>
+  <ChatMessenger
+    key={`${activeChat.userId}:${activeChat.chat?.id}`}
+    isOpen
+    integrated={activeChat.integrated}
+    drafts={activeChat.integrated ? draftSession.drafts : undefined}
+    onClose={activeChat.integrated ? closeIntegratedChat : () => setChatOpen(null)}
+    userId={currentUser.id}
+    suspended={Date.parse(currentUser.ban_until) > publicationNow}
+    chat={activeChat.chat}
+    article={activeChat.article}
+    otherUserId={activeChat.otherUserId}
+    otherUserProfile={activeChat.otherUserProfile}
+    role={activeChat.role}
+    errorMessage={activeChat.errorMessage}
+    onSeenChange={markChatSeen}
+  /></Suspense>;
+  const favoriteReadFailure = favoriteReadError && favoriteReadError.uid === uidForFavorites ? favoriteReadError.message : '';
+  const favoritesLoading = uidForFavorites && accountFavorites.uid !== uidForFavorites && !favoriteReadFailure;
+  const renderFavorites = (inProfile = false) => {
+    const knownArticles = new Map(products.map(item => [String(getArticuloId(item)), item]));
+    const publicArticles = new Map(loadedPublicItems.map(item => [String(getArticuloId(item)), item]));
+    const visibleFavorites = inProfile ? favorites.filter(favorite => {
+      const known = knownArticles.get(String(favorite.id));
+      return !isFavoriteRestricted(favorite, known) && !(known && articleOwnerMarketPaused(known, currentUser, publicationNow));
+    }) : favorites;
+    return (
+      <>
+        {favoritesLoading ? <p role="status">Cargando favoritos…</p>
+          : !favoriteReadFailure && <p>{uidForFavorites
+            ? `${visibleFavorites.length} ${visibleFavorites.length === 1 ? 'artículo guardado' : 'artículos guardados'}`
+            : `${favorites.length}/${FAVORITES_LIMIT} guardados en este navegador`}</p>}
+        {!favoritesLoading && !favoriteReadFailure && !visibleFavorites.length && <p>Guarda artículos con el corazón.</p>}
+        {favoriteReadFailure && <p role="alert">{favoriteReadFailure} <button type="button"
+          onClick={() => void refreshFavorites(uidForFavorites)}>Reintentar</button></p>}
+        <ul>
+          {visibleFavorites.map(favorite => {
+            const article = publicArticles.get(String(favorite.id));
+            const loadedImage = article?.image_url || article?.imagen_url_principal || article?.imagenes || article?.imagenes_db;
+            const image = favorite.image || (loadedImage ? cardImageUrl(pickImageSrc(loadedImage)) : null);
+            const location = favorite.location || [article?.city || article?.ciudad, article?.locality || article?.localidad_es]
+              .filter(Boolean).join(', ');
+            const life = favorite.lifecycle || {};
+            const available = ['disponible', 'available'].includes(life.status);
+            const favoriteState = { 'no-disponible': 'No disponible', agotado: 'Agotado', pausado: 'Pausado', paused: 'Pausado',
+              reservado: 'Reservado', reserved: 'Reservado', vendido: 'Vendido', sold: 'Vendido', entregado: 'Vendido', delivered: 'Vendido' }[life.status]
+              || (isFavoriteFinished(life, publicationNow) ? 'Vencido' : inProfile && available ? 'Disponible' : '');
+            const publicPrice = article?.price ?? article?.precio;
+            const price = inProfile && article && (normTipo(article.mode || article.tipo) === 'donacion' ? 'Gratis'
+              : publicPrice != null && Number.isFinite(Number(publicPrice)) && Number(publicPrice) > 0 ? `${formatCOP(publicPrice)} COP` : '');
+            const content = <>
+              <span className="catalog-saved-thumbnail" aria-hidden="true">
+                <ImageOff size={20} />
+                {image && <img key={image} src={image} alt="" width="56" height="56" loading="lazy"
+                  onError={event => { event.currentTarget.hidden = true; }} />}
+              </span>
+              <span className="catalog-saved-item-copy">
+                <strong>{favorite.title}</strong>
+                {price && <span className="member-favorite-price">{price}</span>}
+                {location && <small><MapPin size={13} aria-hidden="true" />{location}</small>}
+                {favoriteState && <small className="member-favorite-state">{favoriteState}</small>}
+              </span>
+            </>;
+            return <li key={favorite.id} className="catalog-saved-item">
+              {isUserBlocked ? <span className="catalog-saved-item-link">{content}</span>
+                : <a className="catalog-saved-item-link" href={`/?articulo=${encodeURIComponent(favorite.id)}&design=catalogo`}>{content}</a>}
+              <button type="button" className="catalog-saved-remove" title="Quitar de favoritos"
+                aria-label={`Quitar de favoritos: ${favorite.title}`} onClick={() => void toggleFavorite(favorite, true)}>
+                {inProfile ? <Heart size={18} fill="currentColor" aria-hidden="true" /> : <Trash2 size={17} aria-hidden="true" />}
+              </button>
+            </li>;
+          })}
+        </ul>
+        {favoriteError && <p role="alert">{favoriteError}</p>}
+        {catalogStorageError && <p role="status">El navegador no permitió conservar los cambios al cerrar la página.</p>}
+      </>
+    );
+  };
+
   const favoritesMenu = catalogProposal && (
     <details className="catalog-saves catalog-saves--favorites" onToggle={event=>{
       if(event.currentTarget.open&&uidForFavorites) void refreshFavorites(uidForFavorites);
@@ -1952,50 +2083,9 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
         <Heart size={19} aria-hidden="true" />
         {favorites.length > 0 && <span>{favorites.length}</span>}
       </summary>
-      <section className="catalog-saves-panel">
+        <section className="catalog-saves-panel">
         <h2>Favoritos</h2>
-        <p>{uidForFavorites ? `${favorites.length} guardados en tu cuenta` : `${favorites.length}/${FAVORITES_LIMIT} guardados en este navegador`}</p>
-        {favorites.length === 0 && <p>Guarda artículos con el corazón.</p>}
-        <ul>
-          {favorites.map(favorite => {
-            const article = loadedPublicItems.find(item => String(getArticuloId(item)) === String(favorite.id));
-            const loadedImage = article?.image_url || article?.imagen_url_principal || article?.imagenes || article?.imagenes_db;
-            const image = favorite.image || (loadedImage ? cardImageUrl(pickImageSrc(loadedImage)) : null);
-            const location = favorite.location || [article?.city || article?.ciudad, article?.locality || article?.localidad_es]
-              .filter(Boolean).join(', ');
-            const life = favorite.lifecycle || {};
-            const favoriteState = { 'no-disponible': 'No disponible', agotado: 'Agotado', pausado: 'Pausado', paused: 'Pausado',
-              vendido: 'Vendido', sold: 'Vendido', entregado: 'Vendido', delivered: 'Vendido' }[life.status]
-              || (isFavoriteFinished(life, publicationNow) ? 'Vencido' : '');
-            const content = (
-              <>
-                <span className="catalog-saved-thumbnail" aria-hidden="true">
-                  <ImageOff size={20} />
-                  {image && <img key={image} src={image} alt="" width="56" height="56" loading="lazy"
-                    onError={event => { event.currentTarget.hidden = true; }} />}
-                </span>
-                <span className="catalog-saved-item-copy">
-                  <strong>{favorite.title}</strong>
-                  {favoriteState && <small>{favoriteState}</small>}
-                  {location && <small><MapPin size={13} aria-hidden="true" />{location}</small>}
-                </span>
-              </>
-            );
-            return (
-              <li key={favorite.id} className="catalog-saved-item">
-                {isUserBlocked ? <span className="catalog-saved-item-link">{content}</span>
-                  : <a className="catalog-saved-item-link" href={`/?articulo=${encodeURIComponent(favorite.id)}&design=catalogo`}>{content}</a>}
-                <button type="button" className="catalog-saved-remove" title="Quitar de favoritos"
-                  aria-label={`Quitar de favoritos: ${favorite.title}`}
-                  onClick={() => void toggleFavorite(favorite, true)}>
-                  <Trash2 size={17} aria-hidden="true" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        {favoriteError && <p role="status">{favoriteError}</p>}
-        {catalogStorageError && <p role="status">El navegador no permitió conservar los cambios al cerrar la página.</p>}
+        {renderFavorites()}
       </section>
     </details>
   );
@@ -2220,6 +2310,10 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
               onProfileClick={handleProfileClick}
               onCreditsClick={balance => {
                 if (!currentUser) return setIsAuthOpen(true);
+                if (currentView === 'profile') {
+                  setProfileNotificationTarget({ tab: 'creditos' });
+                  return;
+                }
                 if (!isUserBlocked) setMobileCreditsUser({id:currentUser.id,balance});
               }}
               onLoginClick={() => setIsAuthOpen(true)}
@@ -2230,7 +2324,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
               isProfile={currentView === "profile"}
               mobileCatalogHome={mobileApp && currentView === 'home'}
               appMode={mobileApp}
-              activeChatId={chatOpen?.chat?.id || null}
+              activeChatId={activeChat?.chat?.id || null}
               profileHeaderRef={setMobileProfileHeader}
               appSearchHeaderRef={setMobileSearchHeader}
               notifications={historyUidRef.current === currentUser?.id ? notifications.map(item=>({...item,read:item.read||!!item.bellRead})) : []}
@@ -2258,7 +2352,10 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                 }
 
                 if (item?.type === "chat") {
-                  await openChatByArticleAndBuyer({ article: { id: item.articulo_id }, buyerId: item?.buyer_id || uid, expectedChatId: item.chat_id });
+                  const integrated = currentView === 'profile' && !!item.chat_id;
+                  if (integrated) setProfileNotificationTarget({ id: item.id, tab: 'buzon', inboxView: 'users' });
+                  await openChatByArticleAndBuyer({ article: { id: item.articulo_id }, buyerId: item?.buyer_id || uid,
+                    expectedChatId: item.chat_id, integrated });
                   return;
                 }
 
@@ -2316,11 +2413,12 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
               }}
               onMessagesClick={() => {
                 if (!currentUser) return setIsAuthOpen(true);
+                setProfileNotificationTarget({ tab: 'buzon', inboxView: 'users' });
                 setCurrentView("profile");
               }}
             />
 
-            <main className="marketplace-main max-w-7xl mx-auto px-4 py-8">
+            <main className={`marketplace-main mx-auto ${currentView === "profile" ? "member-main" : "max-w-7xl px-4 py-8"}`}>
               <Suspense fallback={<div role="status" className="py-12 text-center">Cargando...</div>}>
               {currentView === "home" && (
                 <div className={`animate-in fade-in duration-500${mobileApp ? ' mobile-app-catalog' : ''}`}>
@@ -2699,6 +2797,15 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
 
               {currentView === "profile" && (
                 <UserProfile
+                  key={currentUser?.id}
+                  integratedChat={activeChat?.integrated ? chatPanel : null}
+                  selectedChatId={activeChat?.integrated ? activeChat.chat?.id : null}
+                  onExitConversations={closeIntegratedChat}
+                  chatNotifications={notifications}
+                  onOpenCreditReceipt={messageId => setProfileNotificationTarget({ tab: 'buzon', receiptMessageId: messageId })}
+                  renderProfileFavorites={() => <div className="catalog-saves-panel member-favorites">{renderFavorites(true)}</div>}
+                  onOpenFavorites={() => { if (uidForFavorites) void refreshFavorites(uidForFavorites); }}
+                  onLogout={() => { if (window.confirm("¿Cerrar sesión en Mercaremate?")) void handleLogout(); }}
                   mobileHeaderTarget={mobileProfileHeader}
                   notificationTarget={profileNotificationTarget}
                   onNotificationHandled={target => setProfileNotificationTarget(previous => previous === target ? null : previous)}
@@ -2737,7 +2844,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                     } catch (error) { alert(error.message); }
                   }}
                   onOpenChat={async ({ article, buyerId, chatId, fromInbox }) => {
-                    if(chatId){await openChatByArticleAndBuyer({article,buyerId,expectedChatId:chatId,fromInbox});return;}
+                    if(chatId){await openChatByArticleAndBuyer({article,buyerId,expectedChatId:chatId,fromInbox,integrated:fromInbox});return;}
                     // ✅ BLOQUEO REVISIÓN (perfil)
                     if (isInReview(article)) {
                       alert("Este artículo está en revisión. El chat está deshabilitado temporalmente.");
@@ -2847,22 +2954,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
             />
             </DeferredPanel>
 
-            {/* ✅ CHAT GLOBAL */}
-            <DeferredPanel active={!!chatOpen}>
-            <ChatMessenger
-              isOpen={!!chatOpen}
-              onClose={() => setChatOpen(null)}
-              userId={currentUser?.id}
-              suspended={Date.parse(currentUser?.ban_until) > publicationNow}
-              chat={chatOpen?.chat}
-              article={chatOpen?.article}
-              otherUserId={chatOpen?.otherUserId}
-              otherUserProfile={chatOpen?.otherUserProfile}
-              role={chatOpen?.role}
-              errorMessage={chatOpen?.errorMessage}
-              onSeenChange={markChatSeen}
-            />
-            </DeferredPanel>
+            {!activeChat?.integrated && chatPanel}
             {currentView==="home"&&seoPage?.links?.length>0&&<nav className="mx-auto max-w-6xl px-4 pb-4 text-sm" aria-label="Explorar catálogo">
               <ul className="flex flex-wrap gap-x-4 gap-y-2">{seoPage.links.map(path=><li key={path}>
                 <a className="capitalize text-forest-green hover:underline" href={path}>{path.split('/').at(-1).replaceAll('-',' ')}</a>
@@ -2877,7 +2969,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       {mobileCreditsUser && mobileCreditsUser.id === currentUser?.id && !isUserBlocked && !wompiReturn &&
         <WompiReturnDialog key={`mobile-credits-${mobileCreditsUser.id}`} accountCredits={mobileCreditsUser} onClose={() => setMobileCreditsUser(null)}
           onConfirmed={balance => notifyCreditBalance(currentUser.id,balance)} />}
-      {wompiReturn&&<WompiReturnDialog reference={wompiReturn.reference} transactionId={wompiReturn.transactionId}
+      {wompiReturn&&currentUser?.id&&<WompiReturnDialog key={`wompi-return-${currentUser.id}`} reference={wompiReturn.reference} transactionId={wompiReturn.transactionId}
         onConfirmed={balance=>notifyCreditBalance(currentUser?.id,balance)} onClose={()=>{
           const url=new URL(window.location.href);for(const key of ['wompi_return','reference','id'])url.searchParams.delete(key);
           window.history.replaceState(null,'',url.pathname+url.search+url.hash);setWompiReturn(null);

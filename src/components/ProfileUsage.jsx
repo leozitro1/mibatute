@@ -1,5 +1,5 @@
 import { commercialDate, creditLabel } from '../supabase/publicationCredits.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Clock3, Package, HandHeart, Gift } from 'lucide-react';
 import { publicationStatus } from '../supabase/publicationCredits.js';
 import { donationStatus } from '../supabase/donationApplications.js';
@@ -33,20 +33,25 @@ function UsageBar({ label, used, limit, icon }) {
   </>;
 }
 
-export default function ProfileUsage({ id, client, userId, refreshKey, expanded = false }) {
+export default function ProfileUsage({ client, userId, refreshKey, active, showMovements, movementPanelId, navigation, children }) {
   const [status, setStatus] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [movementRevision, setMovementRevision] = useState(0);
+  const [movementRetry, setMovementRetry] = useState(0);
+  const [movements, setMovements] = useState(null);
+  const [movementError, setMovementError] = useState(null);
+  const movementSnapshot = useRef(null);
   useEffect(() => {
+    if (!active) return;
     let alive = true, busy = false, queued = false, timer;
     async function refresh() {
       if (busy) { queued = true; return; }
       busy = true;
       clearTimeout(timer);
       try {
-        const [sales, donations, history] = await Promise.all([publicationStatus(client), donationStatus(client), client.rpc('my_commercial_credits')]);
-        if (history.error) throw history.error;
+        const [sales, donations] = await Promise.all([publicationStatus(client), donationStatus(client)]);
         if (!alive) return;
-        setStatus({ sales, donations, credits: history.data });
+        setStatus({ sales, donations });
         setFailed(false);
         const deadlines = [!donations.freeAvailable && donations.nextFreeAt]
           .map(value => Date.parse(value)).filter(Number.isFinite);
@@ -63,20 +68,41 @@ export default function ProfileUsage({ id, client, userId, refreshKey, expanded 
     }
     refresh();
     const stop = listenMarketSignals(signal => {
-      if (signal.uid === userId && ['article', 'application', 'balance', 'reconnect'].includes(signal.kind)) refresh();
+      if (signal.uid === userId && ['article', 'application', 'balance', 'reconnect'].includes(signal.kind)) {
+        setMovementRevision(value => value + 1);
+        refresh();
+      }
     });
     window.addEventListener('focus', refresh);
-    return () => { alive = false; clearTimeout(timer); stop(); window.removeEventListener('focus', refresh); };
-  }, [client, userId, refreshKey]);
+    return () => { alive = false; clearTimeout(timer); stop(); window.removeEventListener('focus', refresh); movementSnapshot.current = null; };
+  }, [active, client, userId, refreshKey]);
 
-  const sales = status?.sales, donations = status?.donations, credits = status?.credits;
-  return <section id={id} className={`profile-usage${expanded ? ' is-expanded' : ''}`} aria-label="Publicaciones gratuitas y créditos">
+  const movementKey = JSON.stringify([userId, refreshKey, movementRevision, movementRetry]);
+  useEffect(() => {
+    if (!active || !showMovements || movementSnapshot.current === movementKey) return;
+    const controller = new AbortController();
+    client.rpc('my_commercial_credits').abortSignal(controller.signal).then(({ data, error }) => {
+      if (controller.signal.aborted) return;
+      if (error) setMovementError(movementKey);
+      else {
+        setMovementError(null);
+        movementSnapshot.current = movementKey;
+        setMovements(data.movements);
+      }
+    });
+    return () => controller.abort();
+  }, [active, showMovements, client, movementKey]);
+
+  const sales = status?.sales, donations = status?.donations;
+  return <>
+  <section className="profile-usage is-expanded" aria-label="Beneficios y límites">
+    <h3 className="credit-subtitle">Beneficios y límites</h3>
     {failed ? <p role="status">No pudimos actualizar tus créditos. Lo intentaremos de nuevo.</p>
       : !status ? <p role="status">Consultando tus créditos…</p> : <>
         <div className="profile-usage-columns">
           <div>
             <UsageBar label="Bienvenida" used={sales.freeLimit - sales.freeRemaining} limit={sales.freeLimit} icon={<Package size={15} strokeWidth={1.7} />} />
-            <small>Te quedan {sales.freeRemaining} publicaciones gratuitas</small>
+            <small>{sales.freeRemaining} {sales.freeRemaining === 1 ? 'publicación gratuita restante' : 'publicaciones gratuitas restantes'}</small>
           </div>
           {Number.isInteger(sales.donationActive) && <div>
             <UsageBar label="Donaciones" used={sales.donationOccupied ?? sales.donationActive} limit={sales.donationLimit} icon={<Gift size={15} strokeWidth={1.7} />} />
@@ -84,22 +110,11 @@ export default function ProfileUsage({ id, client, userId, refreshKey, expanded 
           </div>}
           <div>
             <UsageBar label="Postulaciones" used={donations.freeUsed} limit={donations.freeLimit} icon={<HandHeart size={15} strokeWidth={1.7} />} />
-            {expanded && !donations.freeAvailable && donations.nextFreeAt
+            {active && !donations.freeAvailable && donations.nextFreeAt
               ? <FreeRequestClock key={donations.nextFreeAt} deadline={donations.nextFreeAt} />
               : <small>Donaciones · últimas 24 h</small>}
           </div>
         </div>
-        {expanded && <div className="mt-3 text-sm">
-          <p>Comprados: <strong>{credits.purchased}</strong> · Ganados por donar: <strong>{credits.donationEarned}</strong> · Usados: <strong>{credits.spent}</strong></p>
-          <details className="profile-usage-help">
-            <summary>Historial de créditos</summary>
-            {credits.movements.length === 0 ? <p>Aún no tienes movimientos.</p> : <ul className="max-h-64 overflow-y-auto">
-              {credits.movements.map((move,index) => <li key={`${move.created_at}-${index}`}>
-                {move.cantidad > 0 ? '+' : ''}{move.cantidad} · {movementLabels[move.concepto] || move.concepto?.replaceAll('_',' ') || 'Movimiento histórico'} · {commercialDate(move.created_at)}
-              </li>)}
-            </ul>}
-          </details>
-        </div>}
         <details className="profile-usage-help">
           <summary>Cómo funcionan tus créditos</summary>
           <p>Publica por {creditLabel(sales.publication_cost)} después de usar tus publicaciones de bienvenida. Renueva por {creditLabel(sales.renewal_cost)} durante {sales.publication_days} días o destaca hasta el vencimiento por {creditLabel(sales.feature_cost)}.</p>
@@ -110,5 +125,27 @@ export default function ProfileUsage({ id, client, userId, refreshKey, expanded 
             {donations.pending >= donations.maxPending ? ' Espera a resolver una antes de enviar otra.' : ' Una postulación adicional requiere 1 crédito.'}</p>
         </details>
       </>}
-  </section>;
+  </section>
+  {navigation}
+  <section id={movementPanelId} role="tabpanel" aria-labelledby={`${movementPanelId}-tab`} hidden={!showMovements}>
+    {movementError === movementKey ? <div role="alert">
+      No se pudo cargar el historial. <button type="button" className="min-h-11 font-semibold text-forest-green"
+        onClick={() => setMovementRetry(value => value + 1)}>Reintentar</button>
+    </div> : movementSnapshot.current !== movementKey ? <p role="status">Cargando movimientos…</p>
+      : !movements?.length ? <p>Aún no tienes movimientos.</p>
+        : <ul className="credit-movement-list">
+          {movements.map((move, index) => <li key={`${move.created_at}-${index}`}>
+            <div>
+              <strong>{movementLabels[move.concepto] || move.concepto?.replaceAll('_', ' ') || 'Movimiento histórico'}</strong>
+              <time dateTime={move.created_at}>{commercialDate(move.created_at)}</time>
+              {move.referencia_id && <p className="credit-movement-reference">Referencia {move.referencia_id}</p>}
+            </div>
+            <span data-credit-direction={move.cantidad > 0 ? 'in' : move.cantidad < 0 ? 'out' : undefined}>
+              {move.cantidad > 0 ? '+' : ''}{move.cantidad}
+            </span>
+          </li>)}
+        </ul>}
+  </section>
+  {children}
+  </>;
 }

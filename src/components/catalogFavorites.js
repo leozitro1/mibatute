@@ -1,6 +1,18 @@
 import { isPublicationUnavailable } from './articleLifetime.js';
 
 const finished = new Set(['vencido','expired','vendido','sold','entregado','delivered','finalizado','finalized','completed']);
+const hiddenStatuses = new Set(['no-disponible','en_revision','en revisión','review','reviewing','suspendido','suspended','rechazado','rejected','removed','eliminado','deleted']);
+const moderationFields = ['review_status', 'approval_status', 'moderation_status', 'revision_status'];
+
+export function isFavoriteRestricted(favorite, knownArticle) {
+  const statuses = [favorite?.lifecycle?.status, knownArticle?.estado, knownArticle?.status];
+  if (statuses.some(value => hiddenStatuses.has(String(value ?? '').trim().toLowerCase()))) return true;
+  return moderationFields.some(field => {
+    const value = String(knownArticle?.[field] ?? '').trim().toLowerCase();
+    return !['', 'approved', 'aprobado', 'none'].includes(value);
+  });
+}
+
 const idOf = article => String(article?.id ?? article?.articulo_id ?? article?.uuid ?? article?.product_id ?? '');
 const statusOf = article => String(article?.estado || article?.status || '').trim().toLowerCase();
 

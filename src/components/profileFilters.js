@@ -17,6 +17,11 @@ function statusOf(article) {
     'en revision': 'en_revision', revision: 'en_revision', review: 'en_revision' }[status] || status;
 }
 
+export function isProfileInventoryExhausted(article) {
+  return isSaleArticle(article) && article.inventory_available === 0
+    && article.inventory_reserved === 0 && statusOf(article) !== 'entregado';
+}
+
 export function canRateProfileArticle(article, { rescates = false, userId } = {}) {
   if (statusOf(article) !== 'entregado') return false;
   const recipient = isSaleArticle(article)
@@ -55,8 +60,10 @@ export function filterProfileItems(items, filters, {
     const id = String(raw.id || raw.articulo_id || row.articulo_id || '');
     const article = preferLatestArticle(raw, overrides.get(id));
     const status = rescates && (saleCancellation(row) || donationRejection(row)) ? 'cancelado'
-      : isPublicationUnavailable(article, now) ? 'vencido' : statusOf(article);
+      : isPublicationUnavailable(article, now) ? 'vencido'
+        : statusOf(article);
     const sale = isSaleArticle(article);
+    const exhausted = !rescates && status !== 'vencido' && isProfileInventoryExhausted(article);
     const hasUnread = unread.get(id) === true || Number(notifications[id]?.unreadChats || 0) > 0;
     const hasChat = chats.get(id) === true || !!row._chatId || !!article.transaction_chat?.id;
     const hasRequests = !sale && (rescates
@@ -66,11 +73,16 @@ export function filterProfileItems(items, filters, {
     const isFeatured = featured[id] ?? article.is_featured ?? article.isFeatured ?? false;
     const canRate = status !== 'cancelado' && canRateProfileArticle(article, { rescates, userId });
     const ratingOrder = canRate ? (rated.has(id) ? 2 : 0) : 1;
-    return { row: rescates ? { ...row, articulo: article } : article, article, status, sale,
+    return { row: rescates ? { ...row, articulo: article } : article, article, status, sale, exhausted,
       hasUnread, hasChat, hasRequests, pending, isFeatured, ratingOrder, index };
   }).filter(item => {
     if (term && !normalize([item.article.title || item.article.titulo,item.article.city || item.article.ciudad,item.article.locality || item.article.localidad_es,item.article.location_reference].filter(Boolean).join(' ')).includes(term)) return false;
-    if (filters.status !== 'todos' && (filters.status === 'pendiente' ? !item.pending : item.status !== filters.status)) return false;
+    const matchesStatus = {
+      todos: true,
+      pendiente: item.pending,
+      agotado: item.exhausted,
+    };
+    if (!(matchesStatus[filters.status] ?? (item.status === filters.status))) return false;
     if (filters.type !== 'todos' && item.sale !== (filters.type === 'venta')) return false;
     if (filters.featured && !item.isFeatured) return false;
     if (filters.activity === 'unread' && !item.hasUnread) return false;

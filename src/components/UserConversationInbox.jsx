@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useId,useRef,useState} from 'react';
-import {MessageCircle,RefreshCw,LockKeyhole,ArrowLeft,ArrowRight, CircleHelp} from 'lucide-react';
+import {MessageCircle,RefreshCw,ArrowLeft,ArrowRight, CircleHelp} from 'lucide-react';
 import {supabase} from '../supabase/supabaseClient';
 import {listenMarketSignals} from './marketSignals.js';
 import useMobileApp from './useMobileApp.js';
@@ -8,13 +8,19 @@ import { USER_CHAT_FILTERS, userChatType } from './userChatType.js';
 import ChatRetentionNotice from './ChatRetentionNotice.jsx';
 import useChatRetentionClock from './useChatRetentionClock.js';
 
-export default function UserConversationInbox({userId,isActive,onOpenChat,suspended=false}){
+export default function UserConversationInbox({userId,isActive,onOpenChat,selectedChatId,notifications=[],suspended=false}){
  const [page,setPage]=useState(1),[data,setData]=useState({rows:[],hasMore:false}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[opening,setOpening]=useState(null);
  const [onlyOpen,setOnlyOpen]=useState(true);
  const [kind,setKind]=useState('all');
  const mobileApp=useMobileApp(),helpId=useId();
  const selectedKind=kind;
  const [helpOpen,setHelpOpen]=useState(false);
+ const lastTrigger = useRef(null);
+ const wasSelected = useRef(false);
+ useEffect(() => {
+  if (wasSelected.current && !selectedChatId) lastTrigger.current?.focus({ preventScroll: true });
+  wasSelected.current = !!selectedChatId;
+ }, [selectedChatId]);
  useEffect(()=>{
   if(!helpOpen)return;
   const timer=setTimeout(()=>setHelpOpen(false),10000);
@@ -53,7 +59,9 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,suspen
  const rows=currentData.rows.filter(row=>(!onlyOpen||(row.chat_status==='open'&&!['entregado','delivered'].includes(row.article_status)))
   &&(selectedKind==='all'||userChatType(row,userId)?.key===selectedKind));
  const retentionNow=useChatRetentionClock(isActive&&rows.some(row=>row.deletion_after));
- const open=async row=>{
+ const open=async (row, trigger)=>{
+  if (row.chat_id === selectedChatId) return;
+  if (trigger) lastTrigger.current = trigger;
   setOpening(row.chat_id);setError('');
   try{await onOpenChat?.({article:{id:row.article_id},buyerId:row.buyer_id,chatId:row.chat_id,fromInbox:true});}
   catch{setError('No se pudo abrir la conversación. Es posible que el artículo ya no exista.');}
@@ -78,19 +86,36 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,suspen
    const closed=suspended||row.chat_status==='closed'||['entregado','delivered'].includes(row.article_status);
    const pending=row.chat_status==='pending';
    const stateLabel=closed?'Solo lectura':pending?'Pendiente':row.article_status==='en_revision'?'En revisión':'Abierta';
-   return <li key={row.chat_id} className="user-conversation-card"><button className="user-conversation-main" type="button" onClick={()=>open(row)} disabled={!!opening}>
-    {row.image_url?<img src={row.image_url} alt="" loading="lazy"/>:<span className="user-conversation-placeholder"><MessageCircle size={24}/></span>}
-    <span className="user-conversation-copy"><strong title={row.title||'Artículo'}>{row.title||'Artículo'}</strong><span>{row.other_name} · {userChatType(row,userId)?.label||'Conversación'}</span><small>{new Date(row.activity_at).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})}<span className="user-conversation-mobile-state"> · {stateLabel}</span></small></span>
-   </button><ChatRetentionNotice compact status={{delete_after:row.deletion_after,held:row.deletion_held,cleanup_enabled:row.cleanup_enabled}} now={retentionNow}/>{row.mode==='venta'&&<SaleSafetyButton articleId={row.article_id} chatId={row.chat_id} title={row.title} iconOnly
+   const notice = notifications.find(item => item.type === 'chat' && String(item.chat_id) === String(row.chat_id) && !item.read);
+   const unread = Number(notice?.unreadCount || 0);
+   const selected = row.chat_id === selectedChatId;
+   const timestamp = Date.parse(row.activity_at);
+   return <li key={row.chat_id} className="user-conversation-card" data-selected={selected} data-unread={unread > 0}>
+    <button className="user-conversation-main" type="button" onClick={event=>open(row, event.currentTarget)}
+      disabled={!!opening} aria-current={selected ? 'true' : undefined}>
+     {row.image_url?<img src={row.image_url} alt="" loading="lazy"/>:<span className="user-conversation-placeholder"><MessageCircle size={20} aria-hidden="true" /></span>}
+     <span className="user-conversation-copy">
+      <strong>{row.other_name || 'Usuario'}</strong>
+      <span>{row.title || 'Artículo'}</span>
+      <small>{userChatType(row,userId)?.label || 'Conversación'} · {stateLabel}</small>
+      {opening === row.chat_id && <small role="status">Abriendo…</small>}
+     </span>
+     <span className="member-inbox-activity">
+      {Number.isFinite(timestamp) && <time dateTime={new Date(timestamp).toISOString()}>
+       {new Date(timestamp).toLocaleDateString('es-CO',{day:'numeric',month:'short'})}
+      </time>}
+      {unread > 0 && <span className="member-counter" aria-label={`${unread} mensajes sin leer`}>{unread > 99 ? '99+' : unread}</span>}
+     </span>
+    </button>
+    <ChatRetentionNotice compact status={{delete_after:row.deletion_after,held:row.deletion_held,cleanup_enabled:row.cleanup_enabled}} now={retentionNow}/>
+    {row.mode==='venta'&&<SaleSafetyButton articleId={row.article_id} chatId={row.chat_id} title={row.title} iconOnly
      onOpenChat={!opening ? ()=>open(row) : undefined} canMarkDelivered={!suspended}
      className="user-conversation-security" onUpdated={result=>{
        loaded.current=null;
        if(result.article||result.chat)setData(previous=>({...previous,rows:previous.rows.map(item=>item.chat_id===row.chat_id
          ?{...item,article_status:result.article?.status??item.article_status,chat_status:result.chat?.status??item.chat_status}:item)}));
      }} />}
-    <button type="button" className="user-conversation-status-button" onClick={()=>open(row)} disabled={!!opening} aria-label={`Ver chat: ${row.title||'Artículo'}`}>
-      <span className={`user-conversation-state ${closed?'is-closed':''}`}><span className="user-conversation-state-label">{closed&&<LockKeyhole size={13}/>} {stateLabel}</span><span className="user-conversation-open-label">{opening===row.chat_id?'Abriendo…':'Ver chat'}</span></span>
-    </button></li>;
+   </li>;
   })}</ul>:!error&&<p className="user-conversations-empty"><MessageCircle size={28}/>{selectedKind!=='all'
    ? `No tienes chats${onlyOpen?' abiertos':''} en ${USER_CHAT_FILTERS.find(filter=>filter.key===selectedKind)?.label.toLowerCase()}.${onlyOpen?' Desmarca «Abiertos» para ver también pendientes y cerrados.':''}`
    :onlyOpen?'No tienes chats abiertos. Desmarca el filtro para consultar los demás.':'Aún no tienes conversaciones con otros usuarios.'}</p>}

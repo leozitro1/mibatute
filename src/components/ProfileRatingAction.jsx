@@ -1,8 +1,8 @@
 import { CheckCircle2, ClipboardCheck } from 'lucide-react';
 
-export default function ProfileRatingAction({rated,onClick}) {
+export default function ProfileRatingAction({rated,onClick,disabled=false}) {
   const label = rated ? 'Transacción calificada' : 'Calificar transacción';
-  return <button type="button" disabled={rated} data-rating-action
+  return <button type="button" disabled={rated||disabled} data-rating-action
     data-rating-pending={!rated ? 'true' : undefined}
     onPointerDown={event=>event.stopPropagation()} onMouseDown={event=>event.stopPropagation()}
     onClick={event=>{event.stopPropagation();onClick?.();}}

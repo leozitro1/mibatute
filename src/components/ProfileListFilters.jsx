@@ -3,7 +3,7 @@ import { Search, X, RotateCcw, SlidersHorizontal, ChevronDown } from 'lucide-rea
 import { DEFAULT_PROFILE_FILTERS } from './profileFilters.js';
 import './ProfileListFilters.css';
 
-export default function ProfileListFilters({ value, onChange, rescates = false, count, total }) {
+export default function ProfileListFilters({ value, onChange, rescates = false, donationOnly = false, count, total }) {
   const [open, setOpen] = useState(false);
   const optionsId = useId();
   const update = (key, next) => onChange(previous => ({ ...previous, [key]: next }));
@@ -39,7 +39,7 @@ export default function ProfileListFilters({ value, onChange, rescates = false, 
           className="profile-list-reset inline-flex items-center gap-1.5 text-xs font-semibold text-forest-green" title="Limpiar filtros"><RotateCcw size={14} />Limpiar</button>}
         </div>
       </div>
-      <div id={optionsId} className={`${open ? 'block' : 'hidden'} lg:block mt-2`}>
+      <div id={optionsId} className={`${open ? 'block' : 'hidden'} mt-2`}>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <label className="min-w-0">
           <span className="mb-1 block text-xs font-semibold text-gray-600">Estado</span>
@@ -50,15 +50,15 @@ export default function ProfileListFilters({ value, onChange, rescates = false, 
             <option value="entregado">Entregados</option>
             <option value="vencido">Vencidos</option>
             {rescates && <option value="cancelado">No aprobadas</option>}
-            {!rescates && <><option value="pausado">Pausados</option><option value="en_revision">En revisión</option></>}
+            {!rescates && <><option value="agotado">Agotadas</option><option value="pausado">Pausados</option><option value="en_revision">En revisión</option></>}
           </select>
         </label>
-        <label className="min-w-0">
+        {!donationOnly && <label className="min-w-0">
           <span className="mb-1 block text-xs font-semibold text-gray-600">Tipo</span>
           <select value={value.type} onChange={event => update('type', event.target.value)} className={inputClass}>
             <option value="todos">Ventas y donaciones</option><option value="venta">Venta</option><option value="donacion">Donación / regalo</option>
           </select>
-        </label>
+        </label>}
         <label className="min-w-0">
           <span className="mb-1 block text-xs font-semibold text-gray-600">Actividad</span>
           <select value={value.activity} onChange={event => update('activity', event.target.value)} className={inputClass}>

@@ -2,7 +2,7 @@ import ChatSaleInventory from './ChatSaleInventory.jsx';
 import useProfilePhoto from '../imagekit/useProfilePhoto.js';
 // src/components/ChatMessenger.jsx
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { Flag, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, Flag, ShieldCheck, X } from 'lucide-react';
 import { supabase } from "../supabase/supabaseClient";
 import { submitChatReport } from '../supabase/reports.js';
 import { detectarContenidoNoPermitido, enmascararContenido } from "../supabase/solicitudesService";
@@ -15,6 +15,7 @@ import { CHAT_MESSAGE_FIELDS, listenMarketSignals, mergeChatMessages, readChatMe
 import { trackChatViewport } from './chatViewport.js';
 import { transactionChatReadOnly } from './chatAvailability.js';
 import { attachChatPresence } from './chatPresence.js';
+import { formatCOP } from '../config/creditPricing.js';
 import './ChatPresence.css';
 
 const FALLBACK_SVG =
@@ -303,6 +304,8 @@ function getSeenMs(userId, chatId) {
 
 export default function ChatMessenger({
   isOpen,
+  integrated = false,
+  drafts,
   onClose,
   userId,
   suspended = false,
@@ -333,7 +336,18 @@ export default function ChatMessenger({
   const [otherUserLoading, setOtherUserLoading] = useState(false);
 
   const [uiError, setUiError] = useState("");
-  const [text, setText] = useState("");
+  const draftKey = chat?.id;
+  const [text, setDraftText] = useState(() => drafts?.get(draftKey) || '');
+  const draftText = useRef(text);
+  const setText = useCallback(next => {
+    const value = typeof next === 'function' ? next(draftText.current) : next;
+    draftText.current = value;
+    if (drafts && draftKey) {
+      if (value) drafts.set(draftKey, value);
+      else drafts.delete(draftKey);
+    }
+    setDraftText(value);
+  }, [drafts, draftKey]);
 
   // 🚩 Reporte de chat (simple)
   const [showReport, setShowReport] = useState(false);
@@ -347,6 +361,18 @@ export default function ChatMessenger({
   const endRef = useRef(null);
   const listRef = useRef(null);
   const overlayRef = useRef(null);
+  const [compactPanel, setCompactPanel] = useState(() => integrated && window.matchMedia('(max-width: 900px)').matches);
+  useEffect(() => {
+    if (!integrated) return;
+    const media = window.matchMedia('(max-width: 900px)');
+    const update = () => setCompactPanel(media.matches);
+    media.addEventListener('change', update);
+    update();
+    return () => media.removeEventListener('change', update);
+  }, [integrated]);
+  useEffect(() => {
+    if (isOpen && integrated) overlayRef.current?.querySelector('[data-mobile-back]')?.focus({ preventScroll: true });
+  }, [isOpen, integrated]);
   useEffect(() => {
     if (!isOpen || !overlayRef.current) return;
     return trackChatViewport(overlayRef.current);
@@ -486,7 +512,7 @@ export default function ChatMessenger({
   useEffect(() => {
     if (!isOpen) return;
 
-    setText("");
+    setText(drafts?.get(draftKey) || "");
     setShowArticleDescription(false);
     setMessages([]);
     setOtherUser(null);
@@ -843,11 +869,17 @@ export default function ChatMessenger({
     && peerPresence.chatId === chatRow?.id && peerPresence.peerId === resolvedOtherUserId;
   const presenceLabel = peerOnline ? 'Activo en esta conversación' : 'Sin presencia confirmada en esta conversación';
 
-  return (
-    <div ref={overlayRef} className="marketplace-chat-overlay fixed inset-0 z-[9999] flex">
-      <button type="button" onClick={onClose} className="absolute inset-0 bg-black/40" aria-label="Cerrar chat" />
+  const price = Number(article?.price ?? article?.precio);
+  const availability = Number.isInteger(article?.inventory_available)
+    ? `${article.inventory_available} ${article.inventory_available === 1 ? 'unidad disponible' : 'unidades disponibles'}` : null;
 
-      <div role="dialog" data-mobile-back-block={!!text.trim() || sending || showReport} aria-modal="true" aria-label="Conversación" className="marketplace-surface marketplace-chat relative ml-auto h-full w-full max-w-xl bg-white shadow-2xl border-l border-gray-200 flex flex-col">
+  return (
+    <div ref={overlayRef} className={integrated ? "member-chat-frame" : "marketplace-chat-overlay fixed inset-0 z-[9999] flex"}>
+      {!integrated && <button type="button" onClick={onClose} className="absolute inset-0 bg-black/40" aria-label="Cerrar chat" />}
+
+      <div role={integrated && !compactPanel ? "region" : "dialog"} data-member-chat={integrated || undefined}
+        data-mobile-back-block={!!text.trim() || sending || showReport} aria-modal={!integrated || compactPanel ? true : undefined}
+        aria-label="Conversación" className="marketplace-surface marketplace-chat relative ml-auto h-full w-full max-w-xl bg-white shadow-2xl border-l border-gray-200 flex flex-col">
         {/* HEADER */}
         <div className="marketplace-chat-header sticky top-0 z-10 bg-white border-b border-gray-100 px-4 py-3 flex flex-wrap items-center gap-3">
           <button
@@ -855,8 +887,9 @@ export default function ChatMessenger({
             onClick={onClose}
             data-mobile-back
             className="h-10 px-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-xs font-black uppercase"
+            aria-label={integrated ? 'Volver a conversaciones' : undefined}
           >
-            Volver
+            {integrated ? <ArrowLeft size={18} aria-hidden="true" /> : 'Volver'}
           </button>
 
           <div className="chat-presence-avatar w-10 h-10 rounded-full bg-gray-100 border border-gray-200 shrink-0">
@@ -896,7 +929,7 @@ export default function ChatMessenger({
 
         {retention?.chatId===chatRow?.id&&<ChatRetentionNotice status={retention} now={retentionNow}/>}
         {/* CARD ARTÍCULO */}
-        <div className="px-4 pt-4">
+        <div className="chat-article-wrap px-4 pt-4">
           <div className="marketplace-chat-article rounded-3xl border border-gray-100 bg-gray-50 p-4 flex gap-3">
             <img
               src={getThumb(article)}
@@ -913,7 +946,10 @@ export default function ChatMessenger({
               <button type="button" className="chat-article-link font-black text-gray-900 truncate" aria-label={`Ver detalle de ${title}`}
                 title="Ver detalle del artículo" onClick={() => setShowArticleDescription(true)}>{title}</button>
               <p className="text-xs text-gray-600 mt-1">
-                {chatClosed ? 'Conversación finalizada' : isEntregado ? "Transacción cerrada" : estado === "reservado" ? "Reserva activa" : "Disponible"}
+                {integrated && Number.isFinite(price) && price > 0 && <strong>{formatCOP(price)} · </strong>}
+                {chatClosed ? 'Conversación finalizada' : isEntregado ? 'Transacción cerrada'
+                  : integrated && availability !== null ? availability
+                  : estado === 'reservado' ? 'Reserva activa' : !integrated || estado === 'disponible' ? 'Disponible' : null}
               </p>
             </div>
           </div>
@@ -1085,6 +1121,7 @@ export default function ChatMessenger({
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={handleKeyDown}
                 rows={1}
+                aria-label="Mensaje"
                 placeholder="Escribe un mensaje..."
                 className="min-w-0 flex-1 resize-none rounded-3xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:ring-2 focus:ring-forest-green text-sm"
               />

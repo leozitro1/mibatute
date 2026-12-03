@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cleanCatalogFavorites,favoriteLifecycle,isFavoriteFinished} from '../src/components/catalogFavorites.js';
+import {cleanCatalogFavorites,favoriteLifecycle,isFavoriteFinished,isFavoriteRestricted} from '../src/components/catalogFavorites.js';
 const now=Date.parse('2026-11-25T12:00:00Z');
 const article=(id,extra={})=>({id,status:'disponible',created_at:'2026-11-01T12:00:00Z',updated_at:'2026-11-25T10:00:00Z',...extra});
 const favorite=id=>({id,title:`Title ${id}`,image:'saved-image',location:'Bogotá'});
@@ -47,4 +47,14 @@ test('lifecycle snapshots keep only the fields needed for cleanup and apply stat
   status:'disponible',created_at:'2026-11-01T12:00:00Z',publication_expires_at:null,updated_at:'2026-11-25T10:00:00Z'});
  assert.equal(isFavoriteFinished(article('a',{status:' RESERVED ',created_at:'2026-08-01'}),now),false);
  assert.equal(isFavoriteFinished({estado:'VENDIDO'},now),true);
+});
+
+
+test('profile favorites omit masked and moderated items without dropping an unloaded public favorite',()=>{
+ const saved=favorite('saved');
+ assert.equal(isFavoriteRestricted({...saved,lifecycle:{status:'no-disponible'}}),true);
+ assert.equal(isFavoriteRestricted(saved,article('saved',{estado:'disponible',status:'en_revision'})),true);
+ assert.equal(isFavoriteRestricted(saved,article('saved',{review_status:'pending'})),true);
+ assert.equal(isFavoriteRestricted(saved,article('saved',{moderation_status:'approved'})),false);
+ assert.equal(isFavoriteRestricted(saved),false);
 });

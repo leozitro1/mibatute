@@ -16,7 +16,7 @@ export function createFavoriteRefresh(read,apply,now=Date.now) {
    let result;
    do {
     current.dirty=false;
-    result=await read();
+    result=await read(uid);
     if(entry!==current)return result.error;
     if(!result.error&&!current.dirty){
      current.checked=now();

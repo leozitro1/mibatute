@@ -245,6 +245,10 @@ test('package list shows only quantity and price while the review shows the full
   const markup=renderToStaticMarkup(createElement(Cards,{offers:[offer],disabled:false,onSelect:()=>{}}));
   assert.match(markup,/<button[^>]*>.*20 créditos.*42\.000 COP.*<\/button>/);
   for(const text of ['Sin descuento','16%','Recomendado','8.000','Comprar']) assert.ok(!markup.includes(text),text);
+  const grid=renderToStaticMarkup(createElement(Cards,{offers:[offer],layout:'grid'}));
+  for(const text of ['Recomendado','16%','50.000','8.000','Comprar']) assert.ok(grid.includes(text),text);
+  const fullPrice=renderToStaticMarkup(createElement(Cards,{offers:[{...offer,recommended:false,savingCop:0}],layout:'grid'}));
+  assert.doesNotMatch(fullPrice, /Recomendado|descuento|Ahorras|<del>/);
   const breakdown=renderToStaticMarkup(createElement(PackagePrice,{offer}));
   for(const text of ['42.000','50.000','16%','2.100','8.000']) assert.ok(breakdown.includes(text),text);
   assert.match(renderToStaticMarkup(createElement(Cards,{offers:[]})),/No hay paquetes disponibles/);

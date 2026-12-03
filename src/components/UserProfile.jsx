@@ -5,7 +5,9 @@ import { formatCOP } from '../config/creditPricing.js';
 import useProfilePhoto from '../imagekit/useProfilePhoto.js';
 import { articleEditingLocked, ARTICLE_EDIT_LOCK_MESSAGE, togglePublicationPause } from '../supabase/articleEditing.js';
 import { PROFILE_PHOTO_MAX_SOURCE_MB } from '../imagekit/prepareProfilePhoto.js';
-import AccountVerification, { AccountVerificationBadge } from './AccountVerification.jsx';
+import AccountVerification from './AccountVerification.jsx';
+import UserTrustBadges from './UserTrustBadges.jsx';
+import useAccountBadges from './useAccountBadges.js';
 import {ProfileSellerRegistration} from './SellerRegistration.jsx';
 import {SELLER_REGISTRATION_PREVIEW,SELLER_REGISTRATION_REQUIRED,SELLER_REGISTRATION_MESSAGE} from '../supabase/sellerRegistration.js';
 import StyledSelect from "./StyledSelect.jsx";
@@ -19,16 +21,13 @@ import { accountCreditStatus } from '../supabase/donationApplications.js';
 import { accountMarketPaused } from '../supabase/accountProfile.js';
 import './UserProfile.css';
 import './TransactionActions.css';
-import CreditBalanceValue from './CreditBalanceValue.jsx';
-import ProfileUsage from './ProfileUsage.jsx';
+import ProfileCredits from './ProfileCredits.jsx';
 import RescateArticleDetail from './RescateArticleDetail.jsx';
-import WompiTopupDialog from './WompiTopupDialog.jsx';
 import SupportInbox from './SupportInbox.jsx';
 import SaleSafetyButton from './SaleSafetyButton.jsx';
 import UserConversationInbox from './UserConversationInbox.jsx';
 import ContactButton from './ContactButton.jsx';
 import SystemMessageDialog from './SystemMessageDialog.jsx';
-import useMobileApp from './useMobileApp.js';
 import { publicContactText } from './contactText.js';
 import {
   Camera,
@@ -39,7 +38,7 @@ import {
   LockKeyhole,
   Loader2,
   Pencil,
-  Trash2, Pause, Play,
+  Trash2, Pause,
   MessageCircle,
   MessageSquare,
   CheckCircle2,
@@ -53,7 +52,14 @@ import {
   AlertTriangle,
   X,
   XCircle,
-  Inbox,
+  CircleHelp,
+  Heart,
+  HandHeart,
+  LogOut,
+  Ellipsis,
+  Menu,
+  ShieldCheck,
+  UserRound,
   Star,
   Users,
 } from "lucide-react";
@@ -69,7 +75,7 @@ import usePublicationClock from './usePublicationClock.js';
 import { isPublicationUnavailable } from './articleLifetime.js';
 import ProfilePagination from "./ProfilePagination";
 import { paginateProfileItems } from "./profilePageData";
-import { DEFAULT_PROFILE_FILTERS, filterProfileItems, canRateProfileArticle, hasPendingProfileRequest } from "./profileFilters";
+import { DEFAULT_PROFILE_FILTERS, filterProfileItems, isProfileInventoryExhausted, canRateProfileArticle, hasPendingProfileRequest } from "./profileFilters";
 
 // ✅ IMPORT CORRECTO
 import {
@@ -878,21 +884,43 @@ async function fetchProfileFallback(userId) {
   };
 }
 
-function compactProfileList() {
-  return window.matchMedia('(max-width: 767px)').matches;
+function ProfileRowActions({ name, title, children }) {
+  return <details className="profile-row-menu" name={name}
+    onKeyDown={event => {
+      if (event.key !== 'Escape' || !event.currentTarget.open) return;
+      event.stopPropagation();
+      event.currentTarget.open = false;
+      event.currentTarget.querySelector('summary')?.focus();
+    }}>
+    <summary aria-label={`Más acciones de ${title}`}><Ellipsis size={19} aria-hidden="true" /></summary>
+    <div className="profile-row-menu-panel" onClick={event => {
+      const button = event.target.closest('button');
+      if (!button || button.disabled || button.hasAttribute('data-sale-safety')) return;
+      const details = event.currentTarget.parentElement;
+      details.open = false;
+      details.querySelector('summary')?.focus();
+    }}>{children}</div>
+  </details>;
 }
 
-function ProfileRowToggle({ title, expanded, panelId, pendingRequest, onToggle }) {
-  return <button type="button" className="profile-row-toggle"
-    aria-label={`Acciones de ${title}${pendingRequest ? ', solicitud pendiente' : ''}`} aria-expanded={expanded} aria-controls={panelId}
-    onClick={event => { event.stopPropagation(); onToggle(); }}>
-    <ChevronDown size={18} aria-hidden="true" />
-    {pendingRequest && <span className="profile-row-request-badge" aria-hidden="true">!</span>}
-  </button>;
+function ProfileRowPhoto({ src }) {
+  return <img src={src} alt="" className="profile-row-photo" loading="lazy" onError={event => {
+    if (event.currentTarget.dataset.fallbackApplied) return;
+    event.currentTarget.dataset.fallbackApplied = '1';
+    event.currentTarget.src = FALLBACK_SVG;
+  }} />;
 }
 
 export default function UserProfile({
   mobileHeaderTarget,
+  integratedChat,
+  selectedChatId,
+  onExitConversations,
+  chatNotifications,
+  onOpenCreditReceipt,
+  renderProfileFavorites,
+  onOpenFavorites,
+  onLogout,
   notificationTarget,
   onNotificationHandled,
   user,
@@ -913,20 +941,29 @@ export default function UserProfile({
   onArticuloDestacado,
 }) {
   const publicationNow = usePublicationClock();
-  const [activeTab, setActiveTab] = useState("publicaciones"); // ✅ ahora inicia en Buzón
-  const [expandedProfileRow, setExpandedProfileRow] = useState(null);
+  const [section, setSection] = useState('publicaciones');
+  const [personalOpened, setPersonalOpened] = useState(false);
+  const accountBadges = useAccountBadges(user?.id, notificationTarget?.receiptId);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreButtonRef = useRef(null);
+  const sectionHeadingRef = useRef(null);
+  const donationView = section === 'donaciones' || section === 'postulaciones';
+  const activeTab = section === 'donaciones' ? 'publicaciones'
+    : section === 'postulaciones' ? 'rescates' : section === 'soporte' ? 'buzon' : section;
   const profileRowPanelId = useId();
-  const toggleProfileRow = key => setExpandedProfileRow(current => current === key ? null : key);
-  const mobileInbox = useMobileApp();
-  const [inboxTab,setInboxTab]=useState('users');
-  const selectedInboxTab = mobileInbox && inboxTab === 'conversations' ? 'system' : inboxTab;
-  const systemInboxActive = selectedInboxTab === 'system';
-  const supportInboxActive = mobileInbox ? systemInboxActive : inboxTab === 'conversations';
-  const inboxTabs = mobileInbox
-    ? [['users','Chats de usuarios',MessageSquare,inboxCategoryCounts.users],['system','Sistema',Bell,inboxCategoryCounts.system + inboxCategoryCounts.conversations]]
-    : [['users','Conversaciones de usuarios',MessageSquare,inboxCategoryCounts.users],['system','Avisos del sistema',Bell,inboxCategoryCounts.system],['conversations','Conversaciones del sistema',MessageCircle,inboxCategoryCounts.conversations]];
+  const [selectedInboxTab, setInboxTab] = useState('users');
+  const systemInboxActive = section === 'buzon' && selectedInboxTab === 'system';
+  const supportInboxActive = section === 'soporte';
+  const inboxTabs = [
+    ['users', 'Conversaciones', MessageSquare, inboxCategoryCounts.users],
+    ['system', 'Avisos', Bell, inboxCategoryCounts.system],
+  ];
   const inboxTabId=useId();
-  const changeInboxTab=tab=>{setInboxTab(tab);setSysMsgModal(null);};
+  const changeInboxTab = tab => {
+    if (tab !== 'users') onExitConversations?.();
+    setInboxTab(tab);
+    setSysMsgModal(null);
+  };
   const inboxTabKey=event=>{
     if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
     event.preventDefault();
@@ -934,18 +971,29 @@ export default function UserProfile({
     const next=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(selectedInboxTab)+(event.key==='ArrowRight'?1:tabs.length-1))%tabs.length];
     changeInboxTab(next);event.currentTarget.parentElement.querySelector(`[data-inbox-tab="${next}"]`)?.focus();
   };
-  const [personalDetailsOpen, setPersonalDetailsOpen] = useState(false);
-  const [creditDetailsOpen, setCreditDetailsOpen] = useState(false);
-  const creditDetailsId = useId();
   useEffect(() => {
     if (!notificationTarget) return;
-    if (['publicaciones', 'rescates', 'buzon'].includes(notificationTarget.tab)) setActiveTab(notificationTarget.tab);
-    if(notificationTarget.tab==='buzon'){setInboxTab(notificationTarget.receiptKind==='support'?'conversations':'system');setSysMsgModal(null);}
+    if (['publicaciones', 'rescates', 'buzon', 'creditos'].includes(notificationTarget.tab)) setSection(notificationTarget.receiptKind === 'support' ? 'soporte' : notificationTarget.tab);
+    if (notificationTarget.tab === 'buzon') {
+      setInboxTab(notificationTarget.inboxView || 'system');
+      setSysMsgModal(null);
+    }
+    if (notificationTarget.inboxView !== 'users') onExitConversations?.();
+    if (notificationTarget.tab === 'creditos' || notificationTarget.receiptMessageId) return;
     setPublicationFilters({ ...DEFAULT_PROFILE_FILTERS });
     setRescateFilters({ ...DEFAULT_PROFILE_FILTERS });
-  }, [notificationTarget]);
+  }, [notificationTarget, onExitConversations]);
   const [publicationFilters, setPublicationFilters] = useState(() => ({ ...DEFAULT_PROFILE_FILTERS }));
   const [rescateFilters, setRescateFilters] = useState({ ...DEFAULT_PROFILE_FILTERS });
+  const [donationFilters, setDonationFilters] = useState(() => ({
+    donaciones: { ...DEFAULT_PROFILE_FILTERS }, postulaciones: { ...DEFAULT_PROFILE_FILTERS },
+  }));
+  const offeredFilters = section === 'donaciones' ? donationFilters.donaciones : publicationFilters;
+  const purchaseFilters = section === 'postulaciones' ? donationFilters.postulaciones : rescateFilters;
+  const changeDonationFilters = update => setDonationFilters(previous => ({
+    ...previous, [section]: typeof update === 'function' ? update(previous[section]) : update,
+  }));
+  const [donationPage, setDonationPage] = useState({ key: '', page: 1 });
   const [publicationPage, setPublicationPage] = useState({ key: '', page: 1 });
   const [rescatePage, setRescatePage] = useState({ key: '', page: 1 });
   const [authEmail, setAuthEmail] = useState("");
@@ -978,7 +1026,6 @@ export default function UserProfile({
   const [cargandoRescates, setCargandoRescates] = useState(false);
   const [donacionLimit, setDonacionLimit] = useState(null); // { used, remaining, proximaEn }
   const [cuposSaldo, setCuposSaldo] = useState(null); // saldo de créditos
-  const [recargaOpen, setRecargaOpen] = useState(false);
   const [destacandoId, setDestacandoId] = useState(null);
   const [profileProducts, setProfileProducts] = useState([]);
   const [profileProductsLoading, setProfileProductsLoading] = useState(false);
@@ -993,6 +1040,9 @@ export default function UserProfile({
   const [calificarEstrellas, setCalificarEstrellas] = useState(0);
   const [calificarHover, setCalificarHover] = useState(0);
   const [calificarLoading, setCalificarLoading] = useState(false);
+  const [ratingsLoaded, setRatingsLoaded] = useState(false);
+  const [purchasesLoaded, setPurchasesLoaded] = useState(false);
+  const [reputationError, setReputationError] = useState(false);
   const [yaCalifique, setYaCalifique] = useState(new Set()); // articuloIds ya calificados
 
   const [previewRescateId, setPreviewRescateId] = useState(null);
@@ -1048,10 +1098,17 @@ export default function UserProfile({
   useEffect(() => {
     if (!user?.id) return;
     supabase.from("reputacion_promedio").select("promedio,total").eq("usuario_id", user.id).maybeSingle()
-      .then(({ data }) => setMiReputacion(data ? { promedio: parseFloat(data.promedio), total: parseInt(data.total) } : { promedio: 0, total: 0 }));
+      .then(({ data, error }) => {
+        setReputationError(Boolean(error));
+        if (!error) setMiReputacion(data ? { promedio: Number(data.promedio), total: Number(data.total) } : { promedio: 0, total: 0 });
+      });
     // Cargar articulos ya calificados por este usuario
     supabase.from("reputacion").select("articulo_id").eq("reviewer_id", user.id)
-      .then(({ data }) => setYaCalifique(new Set((data || []).map(r => String(r.articulo_id)))));
+      .then(({ data, error }) => {
+        if (error) return;
+        setYaCalifique(new Set((data || []).map(r => String(r.articulo_id))));
+        setRatingsLoaded(true);
+      });
   }, [user?.id]);
 
   // ✅ OPT: is_blocked ya viene en el objeto user desde App.jsx (hydrateUser lo merge desde DB).
@@ -1059,7 +1116,6 @@ export default function UserProfile({
   const [isUserBlocked, setIsUserBlocked] = useState(
     !!(user?.is_blocked || user?.bloqueado || false)
   );
-  useEffect(()=>{if(isUserBlocked)setRecargaOpen(false);},[isUserBlocked]);
 
   useEffect(() => {
     // Si ya tenemos el dato en el prop user, no hacemos query
@@ -1329,6 +1385,7 @@ export default function UserProfile({
         if (!alive) return;
         const visible = (data || []).map(row => ({ ...row, articulo: preferLatestArticle(row.articulo, liveArticlesRef.current.get(String(row.articulo_id))) }));
         setRescates(visible);
+        setPurchasesLoaded(true);
       } catch (error) {
         console.error("Error cargando rescates:", error);
         if (alive) setRescatesError("No se pudieron cargar tus postulaciones y compras. Intenta de nuevo.");
@@ -1630,24 +1687,26 @@ export default function UserProfile({
       });
   }, [rescates, user?.id, rescateExpiryClock]);
 
-  const filteredPublications = useMemo(() => filterProfileItems(publications, publicationFilters, {
+  const filteredPublications = useMemo(() => filterProfileItems(publications, donationView ? { ...offeredFilters, type: 'donacion' } : offeredFilters, {
     unread: unreadByArticulo, notifications: notifByArticulo, chats: hasChatOwnerByArticulo,
     posts: hasPostulacionesByArticulo, overrides: articuloOverridesById,
     rated: yaCalifique, userId: user?.id, now: publicationNow,
-  }), [publications, publicationFilters, unreadByArticulo, notifByArticulo, hasChatOwnerByArticulo,
+  }), [publications, offeredFilters, donationView, unreadByArticulo, notifByArticulo, hasChatOwnerByArticulo,
     hasPostulacionesByArticulo, articuloOverridesById, yaCalifique, user?.id, publicationNow]);
 
-  const filteredRescates = useMemo(() => filterProfileItems(rescatesSorted, rescateFilters, {
+  const filteredRescates = useMemo(() => filterProfileItems(rescatesSorted, donationView ? { ...purchaseFilters, type: 'donacion' } : purchaseFilters, {
     rescates: true, unread: unreadByArticulo, chats: hasChatBuyerByArticulo,
     rated: yaCalifique, userId: user?.id, now: publicationNow,
-  }), [rescatesSorted, rescateFilters, unreadByArticulo, hasChatBuyerByArticulo, yaCalifique, user?.id, publicationNow]);
+  }), [rescatesSorted, purchaseFilters, donationView, unreadByArticulo, hasChatBuyerByArticulo, yaCalifique, user?.id, publicationNow]);
 
   const publicationPageKey = JSON.stringify([user?.id, publicationFilters, [...yaCalifique]]);
   const rescatePageKey = JSON.stringify([user?.id, rescateFilters, [...yaCalifique]]);
+  const donationPageKey = JSON.stringify([section, donationFilters[section], [...yaCalifique]]);
+  const currentDonationPage = donationPage.key === donationPageKey ? donationPage.page : 1;
   const publicationListing = paginateProfileItems(filteredPublications,
-    publicationPage.key === publicationPageKey ? publicationPage.page : 1);
+    donationView ? currentDonationPage : publicationPage.key === publicationPageKey ? publicationPage.page : 1);
   const rescateListing = paginateProfileItems(filteredRescates,
-    rescatePage.key === rescatePageKey ? rescatePage.page : 1);
+    donationView ? currentDonationPage : rescatePage.key === rescatePageKey ? rescatePage.page : 1);
 
   const focusedNotificationRef = useRef(null);
   useEffect(() => {
@@ -1667,7 +1726,6 @@ export default function UserProfile({
     const frame = requestAnimationFrame(() => {
       const row = document.querySelector(`[data-profile-article-id="${CSS.escape(String(notificationTarget.articleId))}"]`);
       if (!row) return;
-      if (compactProfileList() && row.dataset.profileRow) setExpandedProfileRow(row.dataset.profileRow);
       row.scrollIntoView({ block: 'center' });
       row.focus({ preventScroll: true });
       focusedNotificationRef.current = notificationTarget;
@@ -1896,9 +1954,11 @@ export default function UserProfile({
   // ✅ sysMsgs: solo se carga cuando el usuario abre "buzon" (lazy)
   const openedSystemNotificationRef = useRef(null);
   useEffect(() => {
-    if (activeTab !== 'buzon' || !systemInboxActive || notificationTarget?.receiptKind==='support' || !notificationTarget?.receiptId
+    if (activeTab !== 'buzon' || !systemInboxActive || notificationTarget?.receiptKind==='support' || !(notificationTarget?.receiptId || notificationTarget?.receiptMessageId)
       || openedSystemNotificationRef.current === notificationTarget) return;
-    const message = sysMsgs.find(item => String(item.receipt_id) === String(notificationTarget.receiptId));
+    const message = sysMsgs.find(item => notificationTarget.receiptMessageId
+      ? item.receipt_kind === 'system' && String(item.id) === String(notificationTarget.receiptMessageId)
+      : String(item.receipt_id) === String(notificationTarget.receiptId));
     if (!message) return;
     openedSystemNotificationRef.current = notificationTarget;
     setSysMsgModal({ ...message, read_at: message.read_at || new Date().toISOString() });
@@ -1954,42 +2014,6 @@ export default function UserProfile({
 
   const {publicaciones:pubNotifCount=0,rescates:rescNotifCount=0}=notificationBadges;
   const inboxUnreadCount=inboxCategoryCounts.system+inboxCategoryCounts.conversations+inboxCategoryCounts.users;
-
-  const formatDate = (item) => {
-    try {
-      if (item?.created_at) {
-        const d = new Date(item.created_at);
-        if (!isNaN(d.getTime())) {
-          return d.toLocaleDateString("es-CO", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          });
-        }
-      }
-      if (item?.createdAt?.seconds) {
-        const d = new Date(item.createdAt.seconds * 1000);
-        return d.toLocaleDateString("es-CO", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        });
-      }
-      if (typeof item?.createdAt === "string") {
-        const d = new Date(item.createdAt);
-        if (!isNaN(d.getTime())) {
-          return d.toLocaleDateString("es-CO", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          });
-        }
-      }
-      return "Sin fecha";
-    } catch {
-      return "Sin fecha";
-    }
-  };
 
   const abrirGestion = (art) => {
     if (isUserBlocked) return alert(blockedUserMsg());
@@ -2279,7 +2303,10 @@ export default function UserProfile({
       setCalificarEstrellas(0);
       // Refrescar mi reputación si yo fui calificado
       supabase.from("reputacion_promedio").select("promedio,total").eq("usuario_id", user.id).maybeSingle()
-        .then(({ data }) => setMiReputacion(data ? { promedio: parseFloat(data.promedio), total: parseInt(data.total) } : { promedio: 0, total: 0 }));
+        .then(({ data, error }) => {
+          setReputationError(Boolean(error));
+          if (!error) setMiReputacion(data ? { promedio: Number(data.promedio), total: Number(data.total) } : { promedio: 0, total: 0 });
+        });
     } catch { alert("No se pudo enviar la calificación."); }
     finally { setCalificarLoading(false); }
   };
@@ -2347,14 +2374,75 @@ export default function UserProfile({
     return <div className="p-10 text-center font-black uppercase">Cargando perfil...</div>;
   }
 
+  const openProfileRating = (reviewedId, articuloId, rol) => {
+    if (!reviewedId || isUserBlocked) return;
+    setCalificarModal({ reviewedId, articuloId, rol });
+    setCalificarEstrellas(0);
+  };
+  const pendingProfileRatings = section === 'reputacion' && ratingsLoaded ? [
+    ...publications.map(getArtEffective).flatMap(article => {
+      const articleId = getArticuloId(article);
+      if (!articleId || yaCalifique.has(String(articleId)) || !canRateProfileArticle(article)) return [];
+      const reviewedId = isVentaArticulo(article) ? article.buyer_id || article.buyerId
+        : article.ganador_id || article.winner_id || article.winnerUid || article.recipient_id;
+      return [{ article, articleId, reviewedId, role: 'vendedor' }];
+    }),
+    ...rescatesSorted.flatMap(row => {
+      const article = getArtEffective(row.articulo);
+      const articleId = row.articulo_id || getArticuloId(article);
+      if (!articleId || yaCalifique.has(String(articleId)) || saleCancellation(row)?.bySeller || donationRejection(row)
+        || !canRateProfileArticle(article, { rescates: true, userId: user.id })) return [];
+      return [{ article, articleId, reviewedId: article.owner_id, role: 'ganador' }];
+    }),
+  ] : [];
+
+  const navigation = [
+    ['Mi actividad', [
+      ['publicaciones', 'Mis publicaciones', Package, pubNotifCount],
+      ['buzon', 'Mensajes', MessageCircle, inboxUnreadCount],
+      ['rescates', 'Mis compras', ShoppingBag, rescNotifCount],
+      ['favoritos', 'Favoritos', Heart],
+      ['donaciones', 'Donaciones', HandHeart],
+    ]],
+    ['Mi cuenta', [
+      ['creditos', 'Mis créditos', CircleDollarSign],
+      ['reputacion', 'Mi reputación', Star],
+      ['datos', 'Datos personales', UserRound],
+    ]],
+    ['Ayuda', [
+      ['soporte', 'Soporte', CircleHelp],
+      ['privacidad', 'Privacidad', ShieldCheck],
+    ]],
+  ];
+  const selectedSection = donationView ? 'donaciones' : section;
+  const caption = navigation.flatMap(([, links]) => links).find(([id]) => id === selectedSection)?.[1];
+  const selectSection = id => {
+    setSection(id);
+    if (id === 'datos') setPersonalOpened(true);
+    if (moreOpen) requestAnimationFrame(() => sectionHeadingRef.current?.focus());
+    setMoreOpen(false);
+    if (id === 'buzon') changeInboxTab('users');
+    else onExitConversations?.();
+    if (id === 'favoritos' && section !== id) onOpenFavorites?.();
+  };
+  const navButton = ([id, label, Icon, count = 0], text = label) => (
+    <button key={id} type="button" className="member-nav-link" aria-current={selectedSection === id ? 'page' : undefined}
+      onClick={() => selectSection(id)}>
+      {createElement(Icon, { size: 17, "aria-hidden": true })}<span>{text}</span>
+      {count > 0 && <span className="member-counter" aria-label={`${count} pendientes`}>{count > 99 ? '99+' : count}</span>}
+    </button>
+  );
+
   return (
-    <div className="user-profile max-w-5xl mx-auto p-4 animate-in slide-in-from-bottom-4 duration-300">
-      <header className="profile-page-heading">
-        <h1>Mi cuenta</h1>
+    <div className="user-profile member-center">
+      <ProfileIdentityPlacement target={mobileHeaderTarget}>
+        <div className="member-mobile-identity">Mi Mercaremate</div>
+      </ProfileIdentityPlacement>
+      <header className="member-header">
+        <h1>Mi Mercaremate</h1>
         <button type="button" onClick={onBack} className="profile-return-home">
           <ArrowLeft size={16} aria-hidden="true" /> Volver al inicio
         </button>
-        <p>Administra tus publicaciones, compras y mensajes.</p>
       </header>
 
       {isUserBlocked ? (
@@ -2370,40 +2458,119 @@ export default function UserProfile({
         </div>
       ) : null}
 
-      <div className="profile-layout grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-8">
-        {/* IZQUIERDA */}
-        <div className={`profile-personal-column profile-personal-column--card lg:col-span-1 min-w-0 space-y-6${personalDetailsOpen || isEditing ? '' : ' profile-personal-collapsed'}`}>
-          <section className="profile-personal profile-personal-card overflow-hidden lg:rounded-lg lg:border lg:border-gray-200 lg:bg-white" aria-label="Datos de mi cuenta">
-            <div className="hidden lg:block h-24 bg-forest-green" />
-            <div className="profile-personal-body lg:px-6 lg:pb-6">
-              <ProfileIdentityPlacement target={mobileHeaderTarget} insideCard>
-              <div className="profile-identity-group">
-              <div className="profile-identity relative lg:-mt-12 mb-3 flex items-center gap-4 lg:justify-center">
-                <div className="relative group">
-                  <img
-                    key={avatarSrc}
-                    src={avatarSrc}
-                    referrerPolicy="no-referrer"
-                    alt="Foto de perfil"
-                    className="profile-avatar w-16 h-16 lg:w-24 lg:h-24 rounded-full border-4 border-white object-cover shadow-sm"
-                    onError={(e) => {
-                      if (e.currentTarget.dataset.fallbackApplied) return;
-                      e.currentTarget.dataset.fallbackApplied = "1";
-                      setAvatarBroken(true);
-                      e.currentTarget.src = fallbackAvatar;
-                    }}
-                  />
+      <div className="member-layout">
+        <aside className="member-sidebar">
+          <div className="member-identity">
+            <img src={avatarSrc} alt="" width="44" height="44" onError={() => setAvatarBroken(true)} />
+            <div className="min-w-0">
+              <strong>{profile.nombre || 'Mi cuenta'}</strong>
+              {accountBadges && !accountBadges.error
+                ? <UserTrustBadges verified={accountBadges.verified} sellerRegistered={accountBadges.sellerRegistered} />
+                : <span className="text-xs text-gray-500" role="status">{accountBadges?.error ? 'Verificación no disponible' : 'Consultando verificación…'}</span>}
+            </div>
+          </div>
+          {!isUserBlocked && Number.isFinite(cuposSaldo) && (
+            <button type="button" className="member-balance" onClick={() => selectSection('creditos')}>
+              <CircleDollarSign size={16} aria-hidden="true" />
+              <span>{cuposSaldo} {cuposSaldo === 1 ? 'crédito disponible' : 'créditos disponibles'}</span>
+            </button>
+          )}
+          <nav aria-label="Mi Mercaremate" className="member-desktop-nav">
+            {navigation.map(([label, links]) => (
+              <div className="member-nav-group" key={label}>
+                <p>{label}</p>
+                {links.map(link => navButton(link))}
+              </div>
+            ))}
+            <button type="button" className="member-nav-link member-logout" onClick={onLogout}>
+              <LogOut size={17} aria-hidden="true" /><span>Cerrar sesión</span>
+            </button>
+          </nav>
+        </aside>
 
-                  <label
-                    className={`absolute bottom-0 right-0 bg-white p-2 rounded-full shadow-md cursor-pointer hover:scale-110 transition ${
-                      isUserBlocked ? "opacity-50 pointer-events-none" : ""
-                    }`}
-                    title={isUserBlocked ? "Cuenta bloqueada" : "Cambiar foto · se guarda a 500 × 500 px"}
-                  >
-                    <Camera size={18} className="text-forest-green" />
+        <div className="member-workspace">
+          <nav className="member-mobile-nav" aria-label="Mi Mercaremate" onKeyDown={event => {
+            if (event.key !== 'Escape' || !moreOpen) return;
+            setMoreOpen(false);
+            moreButtonRef.current?.focus();
+          }}>
+            <div className="member-mobile-primary">
+              {navigation[0][1].slice(0, 3).map((link, index) => navButton(link, ['Publicaciones', 'Mensajes', 'Compras'][index]))}
+              <button ref={moreButtonRef} type="button" className="member-nav-link"
+                data-secondary-active={!['publicaciones', 'buzon', 'rescates'].includes(section)} aria-expanded={moreOpen}
+                aria-controls="member-more" onClick={() => setMoreOpen(open => !open)}>
+                <Menu size={17} aria-hidden="true" /><span>Más</span>
+              </button>
+            </div>
+            <div id="member-more" hidden={!moreOpen} className="member-more">
+              {navigation.map(([label, links], index) => (
+                <div className="member-nav-group" key={label}>
+                  <p>{label}</p>
+                  {(index === 0 ? links.slice(3) : links).map(link => navButton(link))}
+                </div>
+              ))}
+              <button type="button" className="member-nav-link member-logout" onClick={onLogout}>
+                <LogOut size={17} aria-hidden="true" /><span>Cerrar sesión</span>
+              </button>
+            </div>
+          </nav>
+          <section className="member-panel" data-member-section={section} aria-labelledby="member-section-heading">
+            <h2 id="member-section-heading" ref={sectionHeadingRef} tabIndex={-1} className="member-section-heading">{caption}</h2>
+            {donationView && <div role="group" aria-label="Donaciones" className="member-donation-nav">
+              <button type="button" aria-pressed={section === 'donaciones'} onClick={() => selectSection('donaciones')}>Mis donaciones ofrecidas</button>
+              <button type="button" aria-pressed={section === 'postulaciones'} onClick={() => selectSection('postulaciones')}>Mis postulaciones</button>
+            </div>}
+            {section === 'favoritos' && renderProfileFavorites?.()}
+            {section === 'privacidad' && <nav className="member-privacy-cards" aria-label="Privacidad y cuenta">
+              <a href="/privacidad"><ShieldCheck size={18} aria-hidden="true" /> <span>Política de privacidad</span></a>
+              <a href="/terminos"><ShieldCheck size={18} aria-hidden="true" /> <span>Términos y condiciones</span></a>
+              <a href="/datos-personales"><LockKeyhole size={18} aria-hidden="true" />
+                <span>Solicitudes de datos personales <small>Presenta una solicitud o consulta su estado y respuesta.</small></span>
+              </a>
+              <button type="button" onClick={() => selectSection('datos')}><UserRound size={18} aria-hidden="true" />
+                <span>Gestión de cuenta <small>Edita tus datos o solicita el cierre.</small></span>
+              </button>
+            </nav>}
+            {section === 'reputacion' && <div className="member-reputation-panel">
+              <section className="member-data-block" aria-label="Calificaciones recibidas">
+                {reputationError ? <p role="alert">No se pudieron consultar tus calificaciones.</p>
+                  : !miReputacion ? <p role="status">Consultando reputación…</p>
+                  : miReputacion.total > 0 ? <div className="member-rating-score">
+                    <strong>{miReputacion.promedio.toFixed(1)} <small>de 5</small></strong>
+                    <div><span className="member-rating-stars" aria-hidden="true">
+                      {[1, 2, 3, 4, 5].map(star => <Star key={star} size={17} fill={star <= Math.round(miReputacion.promedio) ? 'currentColor' : 'none'} />)}
+                    </span><p>{miReputacion.total} {miReputacion.total === 1 ? 'calificación recibida' : 'calificaciones recibidas'}</p></div>
+                  </div> : <p>Aún no tienes calificaciones.</p>}
+                {accountBadges && !accountBadges.error ? <UserTrustBadges
+                  verified={accountBadges.verified} sellerRegistered={accountBadges.sellerRegistered} />
+                  : <p role="status">{accountBadges?.error ? 'No se pudieron consultar los estados de la cuenta.' : 'Consultando estados de la cuenta…'}</p>}
+              </section>
+              <section className="member-data-block" aria-label="Calificaciones pendientes">
+                <h3>Calificaciones pendientes</h3>
+                {!ratingsLoaded ? <p role="status">No hay información de calificaciones pendientes disponible todavía.</p> : <>
+                  {pendingProfileRatings.length > 0 ? <ul className="member-rating-list">
+                    {pendingProfileRatings.map(({ article, reviewedId, role, articleId }) => <li key={`${role}:${articleId}`}>
+                      <div><strong>{article.title || article.titulo || 'Artículo'}</strong><small>{role === 'vendedor' ? 'Mis publicaciones' : 'Mis compras'}</small></div>
+                      <ProfileRatingAction rated={false} onClick={() => openProfileRating(reviewedId, articleId, role)} disabled={isUserBlocked} />
+                    </li>)}
+                  </ul> : purchasesLoaded && <p>No tienes calificaciones pendientes.</p>}
+                  {!purchasesLoaded && <button type="button" className="member-data-button" onClick={() => selectSection('rescates')}>Revisar calificaciones en Mis compras</button>}
+                </>}
+              </section>
+            </div>}
+
+            <div hidden={section !== 'datos'}>
+              <div className="member-personal-blocks">
+                <section className="member-data-block" aria-labelledby="member-photo-title">
+                  <h3 id="member-photo-title">Fotografía de perfil</h3>
+                  <div className="member-photo-row">
+                    <img src={avatarSrc} alt="Foto de perfil" className="member-photo-avatar" width="68" height="68"
+                      onError={() => setAvatarBroken(true)} />
+                  <label className="member-data-button member-photo-upload" aria-disabled={saving || isUserBlocked}>
+                    <Camera size={16} aria-hidden="true" /> Cambiar foto
                     <input
                       type="file"
-                      className="hidden"
+                      className="sr-only"
                       accept="image/jpeg,image/png,image/webp,image/gif"
                       aria-label="Cambiar foto de perfil; se recorta y guarda a 500 por 500 píxeles"
                       disabled={saving || isUserBlocked}
@@ -2414,50 +2581,17 @@ export default function UserProfile({
                       }}
                     />
                   </label>
-                </div>
-                <div className="min-w-0 flex-1 lg:hidden">
-                  <h2 className="text-lg font-bold text-gray-900 break-words">
-                    <button type="button" className="profile-name-toggle" onClick={() => setPersonalDetailsOpen(open => !open)}
-                      aria-expanded={personalDetailsOpen || isEditing} aria-controls="profile-personal-details"
-                      title="Mostrar u ocultar datos del perfil">
-                      <span>{profile.nombre || 'Mi perfil'}</span>
-                      <ChevronDown size={16} className={personalDetailsOpen || isEditing ? 'rotate-180' : ''} aria-hidden="true" />
-                    </button>
-                  </h2>
-                </div>
-              </div>
-
-              {/* \u2b50 Reputación propia */}
-                <div className="profile-reputation flex flex-col items-start lg:items-center gap-1 mb-3">
-                  <AccountVerificationBadge userId={user.id} refreshKey={notificationTarget?.receiptId} showStatus/>
-                  {miReputacion&&<div className="flex flex-wrap items-center gap-1 lg:justify-center">
-                  <span className="inline-flex items-center gap-1">
-                  {[1,2,3,4,5].map(s => (
-                    <span key={s} className={`text-xl ${s <= Math.round(miReputacion.promedio) ? "text-yellow-400" : "text-gray-200"}`}>★</span>
-                  ))}
-                  </span>
-                  <span className="text-xs font-black text-gray-500 ml-1">
-                    {miReputacion.promedio > 0 ? miReputacion.promedio.toFixed(1) : "Sin calificaciones"}
-                    {miReputacion.total > 0 && <span className="font-normal text-gray-400"> ({miReputacion.total})</span>}
-                  </span>
-                  </div>}
-                </div>
-
-              </div>
-              </ProfileIdentityPlacement>
-              <button type="button" onClick={() => setPersonalDetailsOpen(open => !open)}
-                aria-expanded={personalDetailsOpen || isEditing} aria-controls="profile-personal-details"
-                className="profile-personal-details-toggle flex min-h-11 w-full items-center justify-between gap-3 py-3 text-sm font-semibold text-gray-700">
-                <span className="text-left break-words">{[profile.ciudad, profile.localidad].filter(Boolean).join(' · ') || 'Agregar ubicación'}</span>
-                <ChevronDown size={18} className={personalDetailsOpen || isEditing ? 'rotate-180' : ''} aria-hidden="true" />
-              </button>
-              <div id="profile-personal-details" hidden={!personalDetailsOpen && !isEditing} className="profile-personal-card-details">
-<form id="profile-personal-form" onSubmit={handleUpdate} className="space-y-3">
+                  </div>
+                </section>
+                <form id="profile-personal-form" onSubmit={handleUpdate} className="member-personal-blocks">
+                  <section className="member-data-block member-form-fields" aria-labelledby="member-person-title">
+                    <h3 id="member-person-title">Información personal</h3>
                 <div>
-                  <label className="text-[10px] font-black uppercase text-gray-400 ml-2">
+                  <label htmlFor="member-person-name">
                     Nombre completo (no editable)
                   </label>
                   <input
+                    id="member-person-name"
                     value={profile.nombre ?? ""}
                     onChange={(e) => setProfile((p) => ({ ...p, nombre: e.target.value }))}
                     className="w-full p-3 rounded-2xl bg-gray-100 border-none outline-none opacity-80 cursor-not-allowed"
@@ -2466,8 +2600,9 @@ export default function UserProfile({
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-black uppercase text-gray-400 ml-2">Correo (no editable)</label>
+                  <label htmlFor="member-person-email">Correo (no editable)</label>
                   <input
+                    id="member-person-email"
                     value={emailReadonly || "—"}
                     className="w-full p-3 rounded-2xl bg-gray-100 border-none outline-none opacity-80 cursor-not-allowed"
                     disabled
@@ -2510,10 +2645,14 @@ export default function UserProfile({
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
+                  </section>
+                  <section className="member-data-block member-form-fields" aria-labelledby="member-location-title">
+                    <h3 id="member-location-title">Ubicación privada</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[10px] font-black uppercase text-gray-400 ml-2">Ciudad</label>
+                    <label htmlFor="member-person-city">Ciudad</label>
                     <StyledSelect
+                      id="member-person-city"
                       value={profile.ciudad ?? ""}
                       onChange={(e) => setProfile((p) => ({ ...p, ciudad: e.target.value, localidad: "" }))}
                       className={`w-full p-3 rounded-2xl border-none outline-none ${
@@ -2534,8 +2673,9 @@ export default function UserProfile({
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-black uppercase text-gray-400 ml-2">Localidad</label>
+                    <label htmlFor="member-person-locality">Localidad</label>
                     <select
+                      id="member-person-locality"
                       value={profile.localidad ?? ""}
                       onChange={(e) => setProfile((p) => ({ ...p, localidad: e.target.value }))}
                       disabled={!isEditing || !profile.ciudad || saving || isUserBlocked}
@@ -2581,12 +2721,13 @@ export default function UserProfile({
                   </p>
                 </div>
 
+                  </section>
                 {!isEditing ? (
                   <button
                     type="button"
                     onClick={handleToggleEdit}
                     disabled={saving || isUserBlocked}
-                    className="w-full mt-2 bg-gray-100 text-gray-700 p-4 rounded-2xl font-black uppercase tracking-widest hover:bg-gray-200 transition disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="member-data-button member-edit-toggle"
                     title={isUserBlocked ? "Cuenta bloqueada" : "Editar"}
                   >
                     <Pencil size={16} />
@@ -2594,12 +2735,12 @@ export default function UserProfile({
                   </button>
                 ) : (
                   <>
-                    <div className="mt-3 flex items-center justify-center gap-2">
+                    <div className="member-form-actions">
                       <button
                         type="button"
                         onClick={handleCancelEdit}
                         disabled={saving || isUserBlocked}
-                        className="w-36 px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-black uppercase transition disabled:opacity-50"
+                        className="member-data-button"
                       >
                         Cancelar
                       </button>
@@ -2607,26 +2748,13 @@ export default function UserProfile({
                       <button
                         type="submit"
                         disabled={saving || isUserBlocked}
-                        className="w-36 px-4 py-2 rounded-xl bg-forest-green text-white text-xs font-black uppercase hover:brightness-110 transition disabled:opacity-50 inline-flex items-center justify-center"
+                        className="member-data-button member-data-primary"
                         title={isUserBlocked ? "Cuenta bloqueada" : "Guardar"}
                       >
                         {saving ? <Loader2 className="animate-spin" size={16} /> : "Guardar"}
                       </button>
                     </div>
 
-                    <div className="pt-3 flex justify-center">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDeleteEmailInput("");
-                          setDeleteModalOpen(true);
-                        }}
-                        disabled={saving || isUserBlocked}
-                        className="text-xs font-black text-red-600 hover:underline disabled:opacity-50"
-                      >
-                        Solicitar cierre y supresión
-                      </button>
-                    </div>
                   </>
                 )}
 
@@ -2635,144 +2763,56 @@ export default function UserProfile({
                     Por seguridad, el nombre y el correo no se pueden editar.
                   </p>
                 ) : null}
-              </form>
-              <AccountVerification key={user.id} userId={user.id} disabled={isUserBlocked} refreshKey={notificationTarget?.receiptId}/>
-              <ProfileSellerRegistration key={`seller-${user.id}`} userId={user.id} disabled={isUserBlocked}/>
+                </form>
+                {personalOpened && <>
+                  <AccountVerification key={user.id} userId={user.id} disabled={isUserBlocked} refreshKey={notificationTarget?.receiptId} />
+                  <ProfileSellerRegistration key={`seller-${user.id}`} userId={user.id} disabled={isUserBlocked} />
+                </>}
+                <section className="member-data-block member-account-close" aria-labelledby="member-account-title">
+                  <h3 id="member-account-title">Gestión y cierre de cuenta</h3>
+                  <p>Si ya presentaste una solicitud, consulta su radicado y estado en <a href="/datos-personales">Solicitudes de datos</a>.</p>
+                  <button type="button" className="member-data-button" disabled={saving || isUserBlocked}
+                    onClick={() => { setDeleteEmailInput(""); setDeleteModalOpen(true); }}>Solicitar cierre y supresión</button>
+                </section>
               </div>
             </div>
-          </section>
-        </div>
 
-        {/* DERECHA */}
-        <div className="lg:col-span-2 min-w-0 space-y-5">
-
-          {/* ── CAJA DE CRÉDITOS ── */}
-          <section className={`profile-credits border-y border-gray-200 py-4${creditDetailsOpen ? ' is-expanded' : ''}`} aria-label="Créditos y publicaciones gratuitas">
-            <div className="profile-credits-summary flex flex-wrap items-center gap-3">
-              <div className="profile-credits-balance flex-1 min-w-[140px]">
-                <p className="text-xs text-gray-400 font-semibold uppercase tracking-widest">{isUserBlocked ? 'Créditos bloqueados' : 'Saldo de créditos'}</p>
-                <p className="flex flex-wrap items-center gap-x-2 text-2xl font-black text-gray-800">
-                  <CircleDollarSign size={23} strokeWidth={1.7} className="shrink-0 text-forest-green" aria-hidden="true" />
-                  <CreditBalanceValue value={cuposSaldo}/>
-                  <span className="text-sm font-semibold text-gray-400">crédito{cuposSaldo !== 1 ? "s" : ""}</span>
-                </p>
-                <button type="button" className="profile-credits-toggle" aria-expanded={creditDetailsOpen} aria-controls={`${creditDetailsId} ${creditDetailsId}-usage`}
-                  aria-label={creditDetailsOpen ? 'Ocultar detalles de créditos' : 'Mostrar detalles de créditos'}
-                  onClick={() => setCreditDetailsOpen(open => !open)}>
-                  <ChevronDown size={18} className={creditDetailsOpen ? 'rotate-180' : ''} aria-hidden="true" />
-                </button>
-                <div id={creditDetailsId} className={`profile-credits-details${creditDetailsOpen ? ' is-open' : ''}`}>
-                  <p className="text-[11px] text-gray-400 mt-0.5">{isUserBlocked ? 'El saldo se conserva, pero no puede utilizarse mientras la cuenta esté bloqueada.' : 'Usa créditos para publicar, renovar o destacar ventas. Vende sin comisiones.'}</p>
-                  {!isUserBlocked && <p className="mt-2 text-xs text-forest-green">Los créditos comprados no vencen.</p>}
-                  {donacionLimit?.heldCredits > 0 && <p className="mt-1 text-xs text-gray-600">{donacionLimit.heldCredits} crédito{donacionLimit.heldCredits === 1 ? '' : 's'} retenido{donacionLimit.heldCredits === 1 ? '' : 's'} en solicitudes pendientes. El saldo muestra los disponibles.</p>}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {if(!isUserBlocked)setRecargaOpen(true);}}
-                disabled={isUserBlocked}
-                title={isUserBlocked ? 'Recargas desactivadas por bloqueo de cuenta' : 'Recargar con Wompi'}
-                className="profile-topup inline-flex items-center justify-center gap-2 shrink-0 min-h-11 px-4 py-2 rounded-lg bg-forest-green text-white font-bold text-sm hover:bg-green-700 transition disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <Gift size={18} strokeWidth={1.8} aria-hidden="true" />
-                Recargar créditos
-              </button>
-            </div>
-            <ProfileUsage key={user.id} id={`${creditDetailsId}-usage`} client={supabase} userId={user.id} refreshKey={rescatesReload} expanded={creditDetailsOpen} />
-          </section>
-
-          {recargaOpen && !isUserBlocked && <WompiTopupDialog onClose={() => setRecargaOpen(false)} onConfirmed={balance => {
-            setCuposSaldo(balance);
-            notifyCreditBalance(user.id,balance);
-            setRescatesReload(value => value + 1);
-          }} />}
-
-          <div className="profile-activity min-w-0">
-            <div className="profile-tabs grid grid-cols-3 border-b border-gray-200" role="group" aria-label="Actividad de mi cuenta">
-              <button
-                onClick={() => setActiveTab("publicaciones")}
-                className={`flex-1 py-4 text-sm font-bold transition flex items-center justify-center gap-2 ${
-                  activeTab === "publicaciones"
-                    ? "border-b-2 border-forest-green text-forest-green"
-                    : "text-gray-400 hover:text-gray-600"
-                }`}
-                type="button"
-                aria-label="Mis Publicaciones"
-                aria-pressed={activeTab === 'publicaciones'}
-              >
-                <Package size={17} aria-hidden="true" className="profile-tab-icon" />
-                <span><span className="hidden sm:inline">Mis </span>Publicaciones</span>
-                {pubNotifCount > 0 ? (
-                  <span className="ml-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-black">
-                    {pubNotifCount}
-                  </span>
-                ) : null}
-              </button>
-
-              <button
-                onClick={() => setActiveTab("rescates")}
-                className={`flex-1 py-4 text-sm font-bold transition flex items-center justify-center gap-2 ${
-                  activeTab === "rescates"
-                    ? "border-b-2 border-forest-green text-forest-green"
-                    : "text-gray-400 hover:text-gray-600"
-                }`}
-                type="button"
-                aria-label="Mis Compras"
-                aria-pressed={activeTab === 'rescates'}
-              >
-                <ShoppingBag size={17} aria-hidden="true" className="profile-tab-icon" />
-                <span><span className="hidden sm:inline">Mis </span>Compras</span>
-                {rescNotifCount > 0 ? (
-                  <span className="ml-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-black">
-                    {rescNotifCount}
-                  </span>
-                ) : null}
-              </button>
-
-              <button
-                onClick={() => {
-                  setActiveTab("buzon");
-                  changeInboxTab('users');
-                }}
-                className={`flex-1 py-4 text-sm font-bold transition flex items-center justify-center gap-2 ${
-                  activeTab === "buzon"
-                    ? "border-b-2 border-forest-green text-forest-green"
-                    : "text-gray-400 hover:text-gray-600"
-                }`}
-                type="button"
-                aria-pressed={activeTab === 'buzon'}
-              >
-                <Inbox size={16} />
-                Buzón
-                {inboxUnreadCount > 0 ? (
-                  <span className="ml-1 inline-flex items-center justify-center min-w-[22px] h-[22px] px-2 rounded-full bg-red-600 text-white text-xs font-black">
-                    {inboxUnreadCount}
-                  </span>
-                ) : null}
-              </button>
-            </div>
+          <ProfileCredits key={user.id} active={section === 'creditos'} userId={user.id} balance={cuposSaldo}
+            held={donacionLimit?.heldCredits} blocked={isUserBlocked} refreshKey={rescatesReload} onReceipt={onOpenCreditReceipt}
+            onConfirmed={balance => {
+              setCuposSaldo(balance);
+              notifyCreditBalance(user.id, balance);
+              setRescatesReload(value => value + 1);
+            }} />
 
             <div className="profile-activity-body py-4 space-y-4">
               {activeTab === "buzon" && (
                 <>
-                  <div className="profile-inbox-tabs" role="tablist" aria-label="Secciones del buzón">
+                  {section !== 'soporte' && <div className="profile-inbox-tabs" role="tablist" aria-label="Secciones del buzón">
                     {inboxTabs.map(([tab,label,Icon,count])=>(
                       <button key={tab} type="button" role="tab" id={`${inboxTabId}-${tab}-tab`} aria-controls={`${inboxTabId}-${tab}-panel`} aria-selected={selectedInboxTab===tab} tabIndex={selectedInboxTab===tab?0:-1} data-inbox-tab={tab} onKeyDown={inboxTabKey} onClick={()=>changeInboxTab(tab)}>
                         {createElement(Icon, { size: 16, "aria-hidden": true })}<span>{label}</span>{count>0&&<span className="profile-inbox-count" aria-label={`${count} sin leer`}>{count}</span>}
                       </button>
                     ))}
-                  </div>
-                  <div role="tabpanel" id={`${inboxTabId}-users-panel`} aria-labelledby={`${inboxTabId}-users-tab`} hidden={selectedInboxTab!=='users'} className="profile-inbox-panel">
-                    <UserConversationInbox key={user.id} userId={user.id} isActive={selectedInboxTab==='users'} onOpenChat={onOpenChat}
+                  </div>}
+                  <div role="tabpanel" id={`${inboxTabId}-users-panel`} aria-labelledby={`${inboxTabId}-users-tab`}
+                    hidden={section !== 'buzon' || selectedInboxTab !== 'users'} className="profile-inbox-panel member-message-grid">
+                    <UserConversationInbox key={user.id} userId={user.id} isActive={section === 'buzon' && selectedInboxTab === 'users'}
+                      onOpenChat={onOpenChat} selectedChatId={selectedChatId} notifications={chatNotifications}
                       suspended={Date.parse(user.ban_until)>publicationNow}/>
+                    <div className="member-chat-slot">
+                      {section === 'buzon' && selectedInboxTab === 'users' && (integratedChat || (
+                        <div className="member-chat-empty"><MessageCircle size={26} aria-hidden="true" /><p>Selecciona una conversación</p></div>
+                      ))}
+                    </div>
                   </div>
-                  <div role={mobileInbox ? 'tabpanel' : undefined} id={mobileInbox ? `${inboxTabId}-system-panel` : undefined}
-                    aria-labelledby={mobileInbox ? `${inboxTabId}-system-tab` : undefined} hidden={mobileInbox && !systemInboxActive}
-                    className={mobileInbox ? 'profile-inbox-panel profile-inbox-system-group' : undefined}>
-                  <div role={mobileInbox ? undefined : 'tabpanel'} id={mobileInbox ? undefined : `${inboxTabId}-system-panel`}
-                    aria-labelledby={mobileInbox ? undefined : `${inboxTabId}-system-tab`} hidden={!systemInboxActive} className="profile-inbox-panel">
+                  <div role="tabpanel" id={`${inboxTabId}-system-panel`}
+                    aria-labelledby={`${inboxTabId}-system-tab`} hidden={!systemInboxActive} className="profile-inbox-panel">
+                  {notificationTarget?.receiptMessageId && !sysMsgsLoading && sysMsgsCargadosRef.current
+                    && !sysMsgs.some(item => item.receipt_kind === 'system' && String(item.id) === String(notificationTarget.receiptMessageId))
+                    && <p role="status" className="mb-3 text-sm text-gray-600">El recibo no está entre los avisos disponibles.</p>}
                   {/* ── Mensajes del sistema ──────────────────────────── */}
-                  <div className="mb-3 flex items-center justify-between gap-3"><h3 className="text-xs font-bold text-gray-500">{mobileInbox ? 'Avisos del sistema' : 'Mensajes de Mercaremate'}</h3><button type="button" aria-label="Actualizar buzón" title="Actualizar buzón" disabled={sysMsgsLoading} onClick={loadSysMsgs} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-600 disabled:opacity-40"><RefreshCw size={16} className={sysMsgsLoading?'animate-spin':''} /></button></div>
+                  <div className="mb-3 flex items-center justify-between gap-3"><h3 className="text-xs font-bold text-gray-500">Avisos del sistema</h3><button type="button" aria-label="Actualizar buzón" title="Actualizar buzón" disabled={sysMsgsLoading} onClick={loadSysMsgs} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-600 disabled:opacity-40"><RefreshCw size={16} className={sysMsgsLoading?'animate-spin':''} /></button></div>
                   {sysMsgsLoading ? (
                     <div className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-white border border-gray-100 shadow-sm mb-3">
                       <Loader2 size={14} className="animate-spin text-gray-400" />
@@ -2870,15 +2910,10 @@ export default function UserProfile({
                     </div>
                   )}
                   </div>
-                  <div role={mobileInbox ? undefined : 'tabpanel'} id={`${inboxTabId}-conversations-panel`}
-                    aria-labelledby={mobileInbox ? undefined : `${inboxTabId}-conversations-tab`} hidden={!supportInboxActive} className="profile-inbox-panel">
-                  <SupportInbox key={user.id} userId={user.id} isActive={supportInboxActive}
-                    heading={mobileInbox ? 'Conversaciones del sistema' : undefined}
-                    targetThreadId={notificationTarget?.receiptKind==='support'?notificationTarget.receiptId:null} targetVersion={notificationTarget}
+                  {supportInboxActive && <SupportInbox key={user.id} userId={user.id} isActive
+                    targetThreadId={notificationTarget?.receiptKind === 'support' ? notificationTarget.receiptId : null} targetVersion={notificationTarget}
                     onRemoved={threadId=>onInboxReceiptChange?.(user.id,threadId,'delete','support')}
-                    onSeen={(threadId,throughAt)=>onInboxReceiptChange?.(user.id,threadId,'read','support',throughAt)} />
-                  </div>
-                  </div>
+                    onSeen={(threadId,throughAt)=>onInboxReceiptChange?.(user.id,threadId,'read','support',throughAt)} />}
                 </>
               )}
 
@@ -2888,7 +2923,7 @@ export default function UserProfile({
 
               {activeTab === "publicaciones" && (
                 <>
-                  <ProfileListFilters value={publicationFilters} onChange={setPublicationFilters}
+                  <ProfileListFilters donationOnly={donationView} value={offeredFilters} onChange={donationView ? changeDonationFilters : setPublicationFilters}
                     count={filteredPublications.length} total={publications.length} />
                   {filteredPublications.length === 0 ? (
                     <div className="text-center py-12">
@@ -2911,7 +2946,7 @@ export default function UserProfile({
                         cargandoSolicitudes && selectedId && selectedId === currentId;
 
                       const isEntregado = estado === "entregado";
-      const isPausado = String(art?.estado || art?.status || "").toLowerCase() === "pausado";
+                      const isPausado = estado === "pausado";
                       const isReservado = estado === "reservado";
                       const reservadoAt = art?.updated_at ? new Date(art.updated_at) : null;
                       const diasDesdeReserva = reservadoAt ? Math.floor((Date.now() - reservadoAt.getTime()) / 86400000) : 0;
@@ -2967,289 +3002,102 @@ export default function UserProfile({
                       const editLocked = articleEditingLocked(art, currentId && hasPostulacionesByArticulo.has(String(currentId))
                         ? hasPostulacionesByArticulo.get(String(currentId)) : undefined);
                       const canPause = !isVencido && ["disponible", "pausado"].includes(estado);
-                      const inventoryExhausted = isVenta && art.inventory_available === 0 && art.inventory_reserved === 0 && !isEntregado;
+                      const inventoryExhausted = isProfileInventoryExhausted(art);
                       const canFeature = !isEntregado && !isVencido && !hasWinner && !inventoryExhausted;
-                      const rowKey = `publicacion-${currentId ?? idx}`;
-                      const panelId = `${profileRowPanelId}-${rowKey}`;
-                      const expanded = expandedProfileRow === rowKey;
-                      const openPublication = () => {
-                        if (isEntregado || isVencido) return;
-                        abrirGestion(art);
+                      const canManage = !isUserBlocked && !isReview;
+                      const canEdit = canManage && !isReservado && !isEntregado && !editLocked;
+                      const canHighlight = canManage && canFeature && !isFeatured;
+                      const canDelete = !isUserBlocked && !(isVenta && (isReservado || isEntregado))
+                        && !bloqueadoPorReserva && (!isEntregado || !pendingRating);
+                      const canUseSafety = !isUserBlocked && isVenta && (hasBuyer || hasChatOwner);
+                      const safetyIsPrimary = isReservado && canUseSafety;
+                      const canShowManagement = canManage && !isEntregado && !isVencido;
+                      const mainLabel = isVencido ? (isVenta ? 'Renovar' : 'Republicar')
+                        : isReservado ? 'Gestionar reserva'
+                        : inventoryExhausted && art.inventory_added >= art.inventory_limit ? 'Renovar'
+                        : isVenta ? 'Gestionar inventario' : 'Gestionar';
+                      const badgeStatus = isVencido ? 'vencido' : inventoryExhausted ? 'agotado'
+                        : !isEntregado && !isReservado && accountMarketPaused(user, publicationNow) ? 'sancionado' : estado;
+                      const unreadMessages = Number(notif?.unreadChats || 0);
+                      const messages = canOpenMsgs && <button type="button" className={isEntregado && !pendingRating ? 'profile-row-primary' : 'profile-row-message'}
+                        aria-label={isEntregado ? 'Ver historial del chat' : 'Ver mensajes'} title={isEntregado ? 'Ver historial del chat' : 'Ver mensajes'}
+                        disabled={isLoadingThis} onClick={() => verMensajes(art)}>
+                        {isLoadingThis ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <MessageCircle size={17} aria-hidden="true" />}
+                        {isEntregado && !pendingRating && <span>Historial</span>}
+                        {(hasUnread || unreadMessages > 0) && <span className="profile-row-unread" aria-label="Mensajes sin leer">{unreadMessages || '•'}</span>}
+                      </button>;
+                      const manage = () => {
+                        if (isVencido && !isVenta) void republicar(art);
+                        else abrirGestion(art);
                       };
+                      const safety = canUseSafety && <SaleSafetyButton articleId={currentId} title={titulo}
+                        label={safetyIsPrimary ? 'Gestionar reserva' : 'Seguridad'} canMarkDelivered={!isReview}
+                        onOpenChat={canOpenMsgs && !isLoadingThis ? () => verMensajes(art) : undefined}
+                        className={safetyIsPrimary ? 'profile-row-primary' : 'profile-row-secondary'}
+                        onUpdated={result => { if (result.article) onArticuloReservado?.(result.article); }} />;
+                      const rate = () => openProfileRating(isVenta ? buyerId : ganadorId, currentId, "vendedor");
 
                       return (
-                        <div
-                          key={currentId ? `art-${currentId}` : `art-idx-${idx}`}
-                          data-profile-article-id={currentId}
-                          data-profile-row={rowKey}
-                          data-profile-expanded={expanded}
+                        <article key={currentId || idx} data-profile-article-id={currentId}
                           data-profile-expired={isVencido ? 'true' : undefined}
-                          data-pending-request={pendingRequest ? "true" : undefined}
-                          data-unread-notification={hasUnreadNotifications ? "true" : undefined}
-                          tabIndex={-1}
-                          className={`relative flex flex-wrap items-center gap-4 p-4 mb-3 rounded-3xl shadow-sm border transition focus:outline-2 focus:outline-forest-green focus:outline-offset-2 sm:flex-nowrap ${
-                            isVencido
-                              ? "bg-gray-100 border-gray-200 [&>img]:opacity-60"
-                              : isEntregado
-                              ? "bg-gray-50 border-gray-200 [&>img]:opacity-50 [&>[data-profile-content]>:not([data-rating-notice])]:opacity-50"
-                              : isReservado
-                              ? "bg-emerald-50 border-emerald-400 ring-1 ring-emerald-200"
-                              : hasSolicitudes
-                              ? "bg-amber-50 border-amber-400 ring-1 ring-amber-200"
-                              : !isVenta && notif?.total
-                              ? "bg-orange-50 border-orange-200 ring-1 ring-orange-200"
-                              : "bg-white border-gray-100"
-                          } ${
-                            isEntregado
-                              ? "cursor-default"
-                              : isReview || isUserBlocked
-                              ? "opacity-70 cursor-not-allowed"
-                              : "hover:shadow-md cursor-pointer"
-                          }`}
-                          onClick={event => {
-                            if (compactProfileList()) {
-                              if (!event.target.closest('.profile-article-side')) toggleProfileRow(rowKey);
-                              return;
-                            }
-                            openPublication();
-                          }}
-                        >
-                          <img
-                            src={getThumb(art)}
-                            onError={(e) => {
-                              if (e.currentTarget.dataset.fallbackApplied) return;
-                              e.currentTarget.dataset.fallbackApplied = "1";
-                              e.currentTarget.src = FALLBACK_SVG;
-                            }}
-                            className="w-16 h-16 rounded-2xl object-cover"
-                            alt="miniatura"
-                          />
-
-                          <div data-profile-content className="flex-1 min-w-0">
-                            {pendingRequest && <p className="profile-request-priority">Solicitud pendiente</p>}
-                            {pendingRating && <p data-rating-notice className="profile-rating-notice">Calificación pendiente</p>}
-                            <div className="profile-publication-heading">
-                              <h4 className="font-bold text-gray-800 truncate" title={titulo}>{titulo}</h4>
-                              <span className="profile-publication-price" aria-label={isVenta && articlePrice > 0 ? `Precio: ${articleValue} COP` : articleValue}>{articleValue}</span>
-                            </div>
-
-                            <div className="profile-article-labels flex flex-wrap items-center gap-2 mt-1">
-                              <span
-                                className={`inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-1 rounded-xl ${statusUI.cls}`}
-                              >
-                                <statusUI.Icon size={12} />
-                                {isVencido ? "Vencida" : inventoryExhausted ? "Agotada" : statusUI.label}
+                          data-pending-request={pendingRequest ? 'true' : undefined}
+                          data-unread-notification={hasUnreadNotifications ? 'true' : undefined}
+                          tabIndex={-1} className="profile-compact-row">
+                          <ProfileRowPhoto src={getThumb(art)} />
+                          <div className="profile-compact-content">
+                            <h4>{titulo}</h4>
+                            <div className="profile-row-summary">
+                              <strong className="profile-row-price">{articleValue}</strong>
+                              <span className="profile-state-chip" data-state={badgeStatus}>
+                                {badgeStatus === 'vencido' ? 'Vencida' : badgeStatus === 'agotado' ? 'Agotada' : badgeStatus === 'pausado' ? 'Pausada' : statusUI.label}
                               </span>
-
-                              <span
-                                className={`inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-1 rounded-xl ${tipoUI.cls}`}
-                              >
-                                <tipoUI.Icon size={12} />
-                                {tipoUI.label}
-                              </span>
-
-
-                              {hasSolicitudes ? (
-                                <span className="inline-flex items-center gap-1 bg-orange-100 text-orange-800 ring-1 ring-orange-200 px-2 py-1 rounded-xl text-[10px] font-black uppercase">
-                                  <Bell size={12} />
-                                  TIENE SOLICITUDES
-                                </span>
-                              ) : null}
-
-                              {notif?.total ? (
-                                <span className="inline-flex items-center gap-1 bg-gray-100 text-gray-700 ring-1 ring-gray-200 px-2 py-1 rounded-xl text-[10px] font-black uppercase">
-                                  {notif.total} NUEVO
-                                </span>
-                              ) : null}
-
-                              {isPausado ? (
-                                <span className="inline-flex items-center gap-1 bg-yellow-100 text-yellow-800 ring-1 ring-yellow-200 px-2 py-1 rounded-xl text-[10px] font-black uppercase">
-                                  <Pause size={10} />
-                                  PAUSADA
-                                </span>
-                              ) : null}
+                              <span className="profile-type-chip">{tipoUI.label}</span>
+                              {isFeatured && <span className="profile-feature-chip"><Star size={12} aria-hidden="true" /> Destacada</span>}
                             </div>
-                          </div>
-
-                          <ProfileRowToggle title={titulo} expanded={expanded} panelId={panelId} pendingRequest={pendingRequest} onToggle={() => toggleProfileRow(rowKey)} />
-                          <div id={panelId} className="profile-article-side">
-                            {!isEntregado && !isVencido && <button type="button" className={`profile-row-detail${isVenta ? " profile-inventory-action" : ""}`}
-                              onClick={event => { event.stopPropagation(); openPublication(); }}>{inventoryExhausted && art.inventory_added >= art.inventory_limit ? "Renovar publicación" : isVenta ? "Gestionar inventario" : "Gestionar publicación"}</button>}
-                            <span className="profile-article-date profile-publication-date text-[10px] text-gray-400 font-medium">{formatDate(art)}</span>
-                          <fieldset disabled={isUserBlocked} data-profile-actions className="profile-publication-actions" aria-label="Acciones de la publicación">
-                            {isVencido && !isReview && <button type="button"
-                              className="profile-republish-button" title={isVenta ? "Renovar publicación" : "Republicar por 30 días"}
-                              disabled={isUserBlocked || republishingId !== null}
-                              onClick={event => { event.stopPropagation(); if (isVenta) abrirGestion(art); else void republicar(art); }}>
-                              {republishingId === currentId ? <Loader2 size={15} className="animate-spin" aria-hidden="true"/> : <RefreshCw size={15} aria-hidden="true"/>}
-                              {isVenta ? 'Renovar publicación' : republishingId === currentId ? 'Republicando…' : 'Republicar'}
-                            </button>}
-                            <button
-                              type="button"
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onMouseDown={(e) => e.stopPropagation()}
-                              onClick={async (e) => {
-                                e.stopPropagation();
-                                if (isUserBlocked) return alert(blockedUserMsg());
-                                if (isReview) return alert(revisionBlockMsg(titulo));
-                                await verMensajes(art);
-                              }}
-                              className="relative bg-forest-green/10 text-forest-green p-3 rounded-2xl hover:bg-forest-green hover:text-white transition disabled:opacity-50"
-                              disabled={isUserBlocked || isLoadingThis || !canOpenMsgs}
-                              aria-label="Ver mensajes"
-                            >
-                              {canOpenMsgs && (hasUnread || (notif?.unreadChats > 0)) ? (
-                                <span aria-hidden="true" className="profile-unread-dot absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-600 ring-2 ring-white" />
-                              ) : null}
-                              {isLoadingThis ? (
-                                <Loader2 className="animate-spin" size={16} />
-                              ) : (
-                                <MessageCircle size={16} />
+                            <div className="profile-row-metadata">
+                              {isVenta && Number.isInteger(art.inventory_available) && <span>{art.inventory_available} {art.inventory_available === 1 ? 'disponible' : 'disponibles'}</span>}
+                              {isVenta && Number.isInteger(art.inventory_sold) && <span>{art.inventory_sold} {art.inventory_sold === 1 ? 'vendida' : 'vendidas'}</span>}
+                              {art.article_view_totals?.view_count != null && <PublicationViews article={art} />}
+                              <PublicationCountdown article={art} now={publicationNow} />
+                              {isVenta && hasBuyer && art.buyer_public?.nombre && (
+                                <span>{isEntregado ? 'Comprado por' : 'Reservado por'} {art.buyer_public.nombre}</span>
                               )}
-                            </button>
-
-                            <SaleSafetyButton articleId={currentId} title={titulo} iconOnly disabled={isUserBlocked || !isVenta || !(hasBuyer || hasChatOwner)}
-                              canMarkDelivered={!isReview} onOpenChat={canOpenMsgs && !isLoadingThis ? () => verMensajes(art) : undefined}
-                              className="inline-flex items-center justify-center bg-forest-green/10 text-forest-green p-3 rounded-2xl hover:bg-forest-green hover:text-white transition disabled:opacity-50"
-                              onUpdated={result => { if (result.article) onArticuloReservado?.(result.article); }} />
-
-                                <button
-                                  type="button"
-                                  onPointerDown={(e) => e.stopPropagation()}
-                                  onMouseDown={(e) => e.stopPropagation()}
-                                  onClick={(e) => { e.stopPropagation(); toggleDestacado(art); }}
-                                  disabled={isUserBlocked || !canFeature || isFeatured || !!destacandoId}
-                                  className={`p-3 rounded-2xl transition ${
-                                    isFeatured ? "bg-yellow-100 text-yellow-500" : "bg-gray-100 text-gray-600 hover:bg-yellow-50 hover:text-yellow-700"
-                                  }`}
-                                  title={isFeatured ? "Publicación destacada" : canFeature ? "Destacar publicación" : "Destacar no disponible"}
-                                  aria-label={isFeatured ? "Publicación destacada" : "Destacar publicación"}
-                                >
-                                  <Star size={16} fill={isFeatured ? "currentColor" : "none"} />
-                                </button>
-
-                              <button
-                                type="button"
-                                onPointerDown={(e) => e.stopPropagation()}
-                                onMouseDown={(e) => e.stopPropagation()}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (isUserBlocked) return alert(blockedUserMsg());
-                                  if (isReview) return alert(revisionBlockMsg(titulo));
-                                  if (isReservado) return alert("Este artículo ya tiene un ganador asignado y no puede editarse.");
-                                  if (editLocked) return alert(ARTICLE_EDIT_LOCK_MESSAGE);
-                                  abrirEditar(art);
-                                }}
-                                className="bg-gray-100 p-3 rounded-2xl hover:bg-forest-green hover:text-white transition disabled:opacity-50 disabled:cursor-not-allowed"
-                                disabled={isReview || isUserBlocked || isReservado || isEntregado || editLocked}
-                                aria-label="Editar"
-                                title={editLocked ? ARTICLE_EDIT_LOCK_MESSAGE : isReservado ? "No se puede editar un artículo reservado" : "Editar"}
-                              >
-                                <Pencil size={16} />
-                              </button>
-
-                            <button
-                              type="button"
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onMouseDown={(e) => e.stopPropagation()}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (isUserBlocked) return alert(blockedUserMsg());
-                                togglePausado(art0);
-                              }}
-                              disabled={isUserBlocked || !canPause}
-                              className={`p-3 rounded-2xl transition disabled:opacity-50 ${isPausado ? "bg-yellow-100 text-yellow-700 hover:bg-yellow-500 hover:text-white" : "bg-gray-100 text-gray-600 hover:bg-yellow-100 hover:text-yellow-700"}`}
-                              aria-label={isPausado ? "Reactivar publicación" : "Pausar publicación"}
-                              title={isPausado ? "Reactivar publicación" : "Pausar publicación"}
-                            >
-                              {isPausado ? <Play size={16} /> : <Pause size={16} />}
-                            </button>
-
-                            {/* Botón eliminar: solo si NO está en cuenta regresiva de reserva */}
-                            {(isVenta && (isReservado || isEntregado)) || bloqueadoPorReserva ? (
-                              <div className="flex flex-col items-center gap-0.5">
-                                <button type="button" disabled aria-label="Eliminar publicación"
-                                  className="bg-gray-100 text-gray-400 p-3 rounded-2xl cursor-not-allowed"
-                                  title={isVenta ? "Se retira de la lista siete días después de confirmar la entrega" : `Se borrará automáticamente en ${diasRestantes} días`}>
-                                  <Trash2 size={16} />
-                                </button>
-                                {!isVenta && <span className="text-[9px] font-bold text-red-300 uppercase tracking-tight leading-none">
-                                  {diasRestantes}d
-                                </span>}
-                              </div>
-                            ) : !isEntregado ? (
-                            <div className="flex flex-col items-center gap-0.5">
-                              <button
-                                type="button"
-                                onPointerDown={(e) => e.stopPropagation()}
-                                onMouseDown={(e) => e.stopPropagation()}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (isUserBlocked) return alert(blockedUserMsg());
-                                  if (isReservado) {
-                                    const ok = window.confirm("¿Ya entregaste el artículo?\n\nTe recomendamos marcarlo como Entregado antes de borrar, así quien recibió el artículo sabe que todo quedó bien.");
-                                    if (!ok) return;
-                                  }
-                                  eliminarPublicacion(art);
-                                }}
-                                disabled={!!isDeletingThis || isUserBlocked}
-                                className="bg-red-100 text-red-700 p-3 rounded-2xl hover:bg-red-600 hover:text-white transition disabled:opacity-50 disabled:cursor-not-allowed"
-                                aria-label="Eliminar publicación"
-                                title="Eliminar publicación"
-                              >
-                                {isDeletingThis ? (
-                                  <Loader2 className="animate-spin" size={16} />
-                                ) : (
-                                  <Trash2 size={16} />
-                                )}
-                              </button>
-                            </div>
-                            ) : (
-                            <div className="flex flex-col items-center gap-0.5">
-                              <button
-                                type="button"
-                                onPointerDown={(e) => e.stopPropagation()}
-                                onMouseDown={(e) => e.stopPropagation()}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  const ok = window.confirm("¿Eliminar esta venta del historial?");
-                                  if (!ok) return;
-                                  eliminarPublicacion(art);
-                                }}
-                                disabled={isUserBlocked || !!isDeletingThis || pendingRating}
-                                className="bg-red-100 text-red-700 p-3 rounded-2xl hover:bg-red-600 hover:text-white transition disabled:opacity-50 disabled:cursor-not-allowed"
-                                aria-label="Eliminar publicación"
-                                title={pendingRating ? "Califica la transacción antes de eliminar" : "Eliminar publicación"}
-                              >
-                                {isDeletingThis ? (
-                                  <Loader2 className="animate-spin" size={16} />
-                                ) : (
-                                  <Trash2 size={16} />
-                                )}
-                              </button>
-                            </div>
-                            )}
-                            {canRate && <ProfileRatingAction
-                              rated={yaCalifique.has(String(currentId))}
-                              onClick={() => {
-                                const target = isVenta ? buyerId : ganadorId;
-                                setCalificarModal({ reviewedId: target, articuloId: currentId, rol: "vendedor" });
-                                setCalificarEstrellas(0);
-                              }}
-                            />}
-                          </fieldset>
-                            <div className="profile-article-metrics profile-publication-metrics">
-                              <span className="profile-publication-created text-gray-400 font-medium" title="Fecha de creación de la publicación">{formatDate(art)}</span>
-                              <PublicationViews article={art}/>
-                              <PublicationCountdown article={art} now={publicationNow}/>
+                              {pendingRating && <span data-rating-notice>Calificación pendiente</span>}
+                              {pendingRequest ? <span className="profile-row-attention">Solicitud pendiente</span>
+                                : hasSolicitudes && <span className="profile-row-attention">Tiene solicitudes</span>}
+                              {!canOpenMsgs && (hasUnread || unreadMessages > 0) && <span className="profile-row-attention">
+                                {unreadMessages > 0 ? `${unreadMessages} ${unreadMessages === 1 ? 'mensaje' : 'mensajes'} sin leer` : 'Mensajes sin leer'}
+                              </span>}
+                              {notif?.total > 0 && <span className="profile-row-attention">{notif.total} {notif.total === 1 ? 'aviso' : 'avisos'}</span>}
                             </div>
                           </div>
-                            {isVenta && hasBuyer && art.buyer_public?.nombre && (
-                              <p className="profile-transaction-copy" title={`${isEntregado ? "Comprado por" : "Reservado por"} ${art.buyer_public.nombre}`}>
-                                {isEntregado ? "Comprado por" : "Reservado por"} <span className="profile-buyer-name">{art.buyer_public.nombre}</span>
-                              </p>
+                          <div className="profile-compact-actions" aria-label="Acciones de la publicación">
+                            {isEntregado && pendingRating && !isUserBlocked && <ProfileRatingAction rated={false} onClick={rate} />}
+                            {safetyIsPrimary ? safety : canManage && ((!isEntregado && isVencido) || canShowManagement) && (
+                              isPausado && canPause
+                                ? <button type="button" className="profile-row-primary" onClick={() => togglePausado(art0)}>Reactivar</button>
+                                : <button type="button" className="profile-row-primary" disabled={isVencido && republishingId !== null}
+                                    onClick={manage}>{republishingId === currentId ? 'Republicando…' : mainLabel}</button>
                             )}
-                        </div>
+                            {messages}
+                            {(canEdit || canHighlight || canDelete || canUseSafety && !safetyIsPrimary
+                              || canShowManagement && (isPausado || safetyIsPrimary) || canManage && canPause && !isPausado) && (
+                              <ProfileRowActions name={profileRowPanelId} title={titulo}>
+                                {canShowManagement && (isPausado || safetyIsPrimary) && <button type="button" onClick={manage}>Gestionar publicación</button>}
+                                {!safetyIsPrimary && safety}
+                                {canEdit && <button type="button" onClick={() => abrirEditar(art)}>Editar</button>}
+                                {canHighlight && <button type="button" disabled={!!destacandoId} onClick={() => toggleDestacado(art)}>Destacar</button>}
+                                {canManage && canPause && !isPausado && <button type="button" onClick={() => togglePausado(art0)}>Pausar</button>}
+                                {canDelete && <button type="button" className="profile-secondary-danger" disabled={!!isDeletingThis}
+                                  onClick={() => {
+                                    if (isReservado && !window.confirm("¿Ya entregaste el artículo?\n\nTe recomendamos marcarlo como Entregado antes de borrar, así quien recibió el artículo sabe que todo quedó bien.")) return;
+                                    if (isEntregado && !window.confirm("¿Eliminar esta venta del historial?")) return;
+                                    void eliminarPublicacion(art);
+                                  }}>Eliminar</button>}
+                              </ProfileRowActions>
+                            )}
+                          </div>
+                        </article>
                       );
                     })
                   )}
@@ -3257,11 +3105,11 @@ export default function UserProfile({
               )}
 
               {activeTab === "publicaciones" && <ProfilePagination {...publicationListing}
-                onChange={page => setPublicationPage({ key: publicationPageKey, page })} />}
+                onChange={page => donationView ? setDonationPage({ key: donationPageKey, page }) : setPublicationPage({ key: publicationPageKey, page })} />}
 
               {activeTab === "rescates" && (
                 <>
-                  <ProfileListFilters value={rescateFilters} onChange={setRescateFilters} rescates
+                  <ProfileListFilters donationOnly={donationView} value={purchaseFilters} onChange={donationView ? changeDonationFilters : setRescateFilters} rescates
                     count={filteredRescates.length} total={rescatesSorted.length} />
 
                   {cargandoRescates ? (
@@ -3344,193 +3192,86 @@ export default function UserProfile({
                         ? unreadByArticulo.get(String(articuloId)) === true
                         : false;
                       const hasUnreadNotifications = hasUnread || Number(notifByArticulo[String(articuloId)]?.total || 0) > 0;
-                      const rowKey = `rescate-${r?.id || `${articuloId}-${r?.created_at}`}`;
-                      const panelId = `${profileRowPanelId}-${rowKey}`;
-                      const expanded = expandedProfileRow === rowKey;
                       const openRescate = () => setPreviewRescateId(`${user.id}:${articuloId}`);
+                      const canUseSafety = !isUserBlocked && isVenta && (r._chatId || isBuyer || hasChatBuyer);
+                      const canRemove = !pendingRating && !isReview && !isUserBlocked && !rejectedDonation
+                        && !(isVenta && isBuyer && isRescateSaleLocked(r));
+                      const removeLabel = isVenta && isBuyer && estado === 'reservado' ? 'Cancelar compra'
+                        : isEntregadoRescate || rejectedRescate ? 'Quitar del historial' : 'Retirar solicitud';
+                      const openRating = () => {
+                        setPreviewRescateId(null);
+                        openProfileRating(art.owner_id, articuloId, "ganador");
+                      };
+                      const openMessages = () => verMensajesRescate(r);
+                      const chatBusy = cargandoChatRescate === articuloId;
+                      const purchaseSafety = (compact = false) => <SaleSafetyButton articleId={articuloId} chatId={r._chatId || null} title={titulo}
+                        disabled={!canUseSafety} onOpenChat={canOpenMsgsRescate && !isDeletingMine && !chatBusy ? openMessages : undefined}
+                        className={compact ? 'profile-row-secondary' : 'inline-flex items-center justify-center bg-forest-green/10 text-forest-green p-3 rounded-2xl hover:bg-forest-green hover:text-white transition disabled:opacity-50'}
+                        onUpdated={result => { if (result.article) { onArticuloReservado?.(result.article); setRescatesReload(value => value + 1); } }} />;
 
-                      const renderActions = (detail = false) => (
-                          <fieldset onClick={event => event.stopPropagation()} disabled={isUserBlocked} data-profile-actions
-                            aria-label="Acciones de la compra o solicitud" className={detail ? "rescate-detail-actions" : "profile-rescue-actions"}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (isUserBlocked) return alert(blockedUserMsg());
-                                if (isReview) return alert(revisionBlockMsg(titulo));
-                                verMensajesRescate(r);
-                              }}
-                              disabled={isUserBlocked || cargandoChatRescate === articuloId || isDeletingMine || !canOpenMsgsRescate}
-                              className="relative bg-forest-green/10 text-forest-green p-3 rounded-2xl hover:bg-forest-green hover:text-white transition disabled:opacity-50"
-                              aria-label="Ver mensajes"
-                              title={isEntregadoRescate ? "Ver historial del chat" : canOpenMsgsRescate ? "Abrir chat" : "Chat disponible al confirmar la reserva"}
-                            >
-                              {canOpenMsgsRescate && hasUnread ? (
-                                <span aria-hidden="true" className="profile-unread-dot absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-600 ring-2 ring-white" />
-                              ) : null}
-                              {cargandoChatRescate === articuloId ? (
-                                <Loader2 className="animate-spin" size={16} />
-                              ) : (
-                                <MessageCircle size={16} />
-                              )}
-                              {detail && <span>{isEntregadoRescate ? "Historial del chat" : "Abrir chat"}</span>}
-                            </button>
-
-                            <SaleSafetyButton articleId={articuloId} chatId={r._chatId || null} title={titulo} iconOnly={!detail}
-                              disabled={isUserBlocked || !isVenta || !(r._chatId || isBuyer || hasChatBuyer)}
-                              onOpenChat={canOpenMsgsRescate && !isDeletingMine && cargandoChatRescate !== articuloId ? () => verMensajesRescate(r) : undefined}
-                              className="inline-flex items-center justify-center bg-forest-green/10 text-forest-green p-3 rounded-2xl hover:bg-forest-green hover:text-white transition disabled:opacity-50"
-                              onUpdated={result => { if (result.article) { onArticuloReservado?.(result.article); setRescatesReload(value => value + 1); } }} />
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (isUserBlocked) return alert(blockedUserMsg());
-                                if (isReview) return alert(revisionBlockMsg(titulo));
-                                eliminarRescate(r);
-                              }}
-                              disabled={pendingRating || isDeletingMine || isReview || isUserBlocked || rejectedDonation || (isVenta && isBuyer && isRescateSaleLocked(r))}
-                              className="bg-red-100 text-red-700 p-3 rounded-2xl hover:bg-red-600 hover:text-white transition disabled:opacity-50"
-                              aria-label={isVenta && isBuyer && estado === "reservado" ? "Cancelar compra" : "Eliminar de Mis Compras"}
-                              title={pendingRating ? "Califica la transacción antes de eliminar" : isVenta && isBuyer && isRescateSaleLocked(r) ? "Compra aprobada: se conserva hasta siete días después de la entrega" : isVenta && isBuyer && estado === "reservado" ? "Cancelar compra" : "Eliminar de Mis Compras"}
-                            >
-                              {isDeletingMine ? (
-                                <Loader2 className="animate-spin" size={16} />
-                              ) : (
-                                <Trash2 size={16} />
-                              )}
-                              {detail && <span>{isVenta && isBuyer && estado === "reservado" ? "Cancelar compra" : isEntregadoRescate || rejectedRescate ? "Quitar del historial" : "Retirar solicitud"}</span>}
-                            </button>
-                            {canRate && <ProfileRatingAction
-                              rated={yaCalifique.has(String(articuloId))}
-                              onClick={() => {
-                                if (detail) setPreviewRescateId(null);
-                                setCalificarModal({ reviewedId: art.owner_id, articuloId, rol: "ganador" });
-                                setCalificarEstrellas(0);
-                              }}
-                            />}
-                          </fieldset>
+                      const renderDetailActions = () => (
+                        <fieldset disabled={isUserBlocked} data-profile-actions aria-label="Acciones de la compra o solicitud" className="rescate-detail-actions">
+                          <button type="button" onClick={openMessages} disabled={chatBusy || isDeletingMine || !canOpenMsgsRescate}
+                            className="profile-row-message">
+                            {chatBusy ? <Loader2 className="animate-spin" size={16} aria-hidden="true" /> : <MessageCircle size={16} aria-hidden="true" />}
+                            {isEntregadoRescate ? 'Historial del chat' : 'Abrir chat'}
+                          </button>
+                          {purchaseSafety()}
+                          <button type="button" disabled={!canRemove || isDeletingMine} className="profile-secondary-danger"
+                            onClick={() => eliminarRescate(r)}>{removeLabel}</button>
+                          {canRate && <ProfileRatingAction rated={!pendingRating} onClick={openRating} />}
+                        </fieldset>
                       );
                       return (
                         <Fragment key={r?.id || `${articuloId}-${r?.created_at}`}>
-                        <div
-                          key={r?.id || `${r?.articulo_id}-${r?.created_at}`}
-                          data-profile-article-id={articuloId}
-                          data-profile-row={rowKey}
-                          data-profile-expanded={expanded}
-                          data-pending-request={pendingRequest ? "true" : undefined}
-                          data-unread-notification={hasUnreadNotifications ? "true" : undefined}
-                          tabIndex={-1}
-                          onClick={event => {
-                            if (compactProfileList()) {
-                              if (!event.target.closest('.profile-article-side')) toggleProfileRow(rowKey);
-                              return;
-                            }
-                            openRescate();
-                          }}
-                          className={`relative flex items-center gap-4 p-4 mb-3 rounded-3xl shadow-sm border transition focus:outline-2 focus:outline-forest-green focus:outline-offset-2 ${
-                            isEntregadoRescate
-                              ? "bg-gray-50 border-gray-200 [&>img]:opacity-50 [&>[data-profile-content]>:not([data-rating-notice])]:opacity-50"
-                              : rejectedRescate
-                              ? "bg-gray-100 border-gray-300 opacity-70"
-                              : fueReservadoYCancelado
-                              ? "bg-gray-50 border-gray-200 opacity-60"
-                              : hasUnread
-                                ? "bg-green-50 border-green-200 ring-1 ring-green-200"
-                                : "bg-white border-gray-100"
-                          } ${
-                            isReview || isUserBlocked ? "opacity-80 cursor-pointer" : "cursor-pointer hover:shadow-md"
-                          }`}
-                        >
-                          <img
-                            src={thumb}
-                            onError={(e) => {
-                              if (e.currentTarget.dataset.fallbackApplied) return;
-                              e.currentTarget.dataset.fallbackApplied = "1";
-                              e.currentTarget.src = FALLBACK_SVG;
-                            }}
-                            className="w-16 h-16 rounded-2xl object-cover"
-                            alt="miniatura"
-                          />
-
-                          <div data-profile-content className="flex-1 min-w-0">
-                            {pendingRequest && <p className="profile-request-priority">Solicitud pendiente</p>}
-                            {pendingRating && <p data-rating-notice className="profile-rating-notice">Calificación pendiente</p>}
-                            <div className="profile-publication-heading">
-                              <h4 className="font-bold text-gray-800 truncate">
-                                <button type="button" className="profile-row-desktop-title block w-full text-left truncate" aria-label={`Ver artículo: ${titulo}`} title={titulo}>{titulo}</button>
-                                <span className="profile-row-mobile-title">{titulo}</span>
-                              </h4>
-                              <span className="profile-publication-price" aria-label={isVenta && articlePrice > 0 ? `Precio: ${articleValue} COP` : articleValue}>{articleValue}</span>
+                          <article data-profile-article-id={articuloId} className="profile-compact-row" tabIndex={-1}
+                            data-pending-request={pendingRequest ? 'true' : undefined}
+                            data-unread-notification={hasUnreadNotifications ? 'true' : undefined}>
+                            <ProfileRowPhoto src={thumb} />
+                            <div className="profile-compact-content">
+                              <h4>{titulo}</h4>
+                              <div className="profile-row-summary">
+                                <strong className="profile-row-price">{articleValue}</strong>
+                                {!rejectedRescate && <span className="profile-state-chip" data-state={estado}>{statusUI.label}</span>}
+                                <span className="profile-type-chip">{tipoUI.label}</span>
+                                {!isVenta && String(ganadorId || "") === String(user?.id || "") && (estado === "reservado" || estado === "entregado") && (
+                                  <span className="profile-state-chip" data-state="disponible">{isEntregadoRescate ? '¡Recibiste esto!' : '¡Fuiste elegido!'}</span>
+                                )}
+                              </div>
+                              <div className="profile-row-metadata">
+                                {!canOpenMsgsRescate && hasUnread && <span className="profile-row-attention">Mensajes sin leer</span>}
+                                {pendingRequest && <span className="profile-row-attention">Solicitud pendiente</span>}
+                                {pendingRating && <span data-rating-notice>Calificación pendiente</span>}
+                                {rejectedSale && <span>No aprobada por el vendedor. Se retira 24 horas después de la cancelación.</span>}
+                                {rejectedDonation && <span>Solicitud rechazada por el donante. Podrás volver a postularte 24 horas después del rechazo.</span>}
+                                {fueReservadoYCancelado && <span>El vendedor canceló la reserva</span>}
+                                {r?.created_at && <span>{isVenta ? 'Compra / contacto' : 'Postulación'}: {formatDateTime(r.created_at)}</span>}
+                                <PublicationCountdown article={art} now={publicationNow} />
+                                {r?.justificacion && <span>Tu mensaje: {r.justificacion}</span>}
+                                {isVenta && r?._chatStatus === 'pending' && <span>El chat se habilita cuando el vendedor aprueba la compra.</span>}
+                              </div>
                             </div>
-
-                            <div className="profile-article-labels flex flex-wrap items-center gap-2 mt-1">
-                              {!rejectedRescate && <span className={`inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-1 rounded-xl ${statusUI.cls}`}>
-                                <statusUI.Icon size={12} />
-                                {statusUI.label}
-                              </span>}
-
-                              <span className={`inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-1 rounded-xl ${tipoUI.cls}`}>
-                                <tipoUI.Icon size={12} />
-                                {tipoUI.label}
-                              </span>
-
-
-                              {fueReservadoYCancelado && (
-                                <span className="inline-flex items-center gap-1 bg-gray-100 text-gray-500 ring-1 ring-gray-300 px-2 py-1 rounded-xl text-[10px] font-black uppercase">
-                                  El vendedor canceló la reserva
-                                </span>
-                              )}
-
-
-                              {rejectedSale && (
-                                <span className="text-xs font-semibold text-gray-600">
-                                  No aprobada por el vendedor
-                                </span>
-                              )}
-                              {rejectedDonation && <span className="text-xs font-semibold text-gray-600">Solicitud rechazada por el donante</span>}
-
-                              {!isVenta && String(ganadorId || "") === String(user?.id || "") && (estado === "reservado" || estado === "entregado") && (
-                                <span className="inline-flex items-center gap-1 bg-green-100 text-green-800 ring-1 ring-green-300 px-2 py-1 rounded-xl text-[10px] font-black uppercase animate-pulse">
-                                  <CheckCircle2 size={11} />
-                                  {estado === "entregado" ? "¡Recibiste esto!" : "¡Fuiste elegido!"}
-                                </span>
-                              )}
+                            <div className="profile-compact-actions" aria-label="Acciones de la compra o solicitud">
+                              {pendingRating && !isUserBlocked
+                                ? <ProfileRatingAction rated={false} onClick={openRating} />
+                                : <button type="button" className="profile-row-primary" onClick={openRescate}>Ver artículo</button>}
+                              {canOpenMsgsRescate && <button type="button" className="profile-row-message"
+                                aria-label={isEntregadoRescate ? 'Ver historial del chat' : 'Ver mensajes'}
+                                title={isEntregadoRescate ? 'Ver historial del chat' : 'Ver mensajes'}
+                                disabled={chatBusy || isDeletingMine} onClick={openMessages}>
+                                {chatBusy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <MessageCircle size={17} aria-hidden="true" />}
+                                {hasUnread && <span className="profile-row-unread" aria-label="Mensajes sin leer">•</span>}
+                              </button>}
+                              {(pendingRating || canUseSafety || canRemove) && <ProfileRowActions name={profileRowPanelId} title={titulo}>
+                                {pendingRating && <button type="button" onClick={openRescate}>Ver artículo</button>}
+                                {canUseSafety && purchaseSafety(true)}
+                                {canRemove && <button type="button" className="profile-secondary-danger" disabled={isDeletingMine}
+                                  onClick={() => eliminarRescate(r)}>{removeLabel}</button>}
+                              </ProfileRowActions>}
                             </div>
-
-                            {rejectedSale && <p className="mt-1 text-xs text-gray-500">Se retira de Mis Compras 24 horas después de la cancelación.</p>}
-                            {rejectedDonation && <p className="mt-1 text-xs text-gray-500">Desaparece en 24 horas desde el rechazo. Hasta entonces no puedes volver a postularte.</p>}
-                            {r?.justificacion ? (
-                              <p className="profile-transaction-copy profile-rescue-message" title={r.justificacion}>
-                                <span>Tu mensaje:</span>{" "}{r.justificacion}
-                              </p>
-                            ) : null}
-
-                          </div>
-
-                          <ProfileRowToggle title={titulo} expanded={expanded} panelId={panelId} pendingRequest={pendingRequest} onToggle={() => toggleProfileRow(rowKey)} />
-                          <div id={panelId} className="profile-article-side">
-                            <button type="button" className="profile-row-detail"
-                              onClick={event => { event.stopPropagation(); openRescate(); }}>Ver artículo</button>
-                            <span className="profile-article-date profile-rescue-date text-[10px] text-gray-400 font-medium">
-                              {isVenta ? "Compra / contacto" : "Postulado"}: {formatDateTime(r?.created_at) || "Sin fecha"}
-                            </span>
-                          {renderActions()}
-                            <div className="profile-article-metrics profile-rescue-metrics">
-                              <span className="profile-rescue-created text-gray-400 font-medium" title={isVenta ? 'Fecha de compra / contacto' : 'Fecha de postulación'}>
-                                {formatDateTime(r?.created_at) || 'Sin fecha'}
-                              </span>
-                              <PublicationCountdown article={art} now={publicationNow}/>
-                            </div>
-                          </div>
-                              {isVenta && r?._chatStatus === "pending" && (
-                                <p className="profile-transaction-copy" title="Para hablar con el vendedor, él debe aprobar la compra.">
-                                  Para hablar con el vendedor, él debe aprobar la compra.
-                                </p>
-                              )}
-
-                        </div>
+                          </article>
                         {previewRescateId === `${user.id}:${articuloId}` && <RescateArticleDetail
-                          row={r} user={user} actions={renderActions(true)} busy={isDeletingMine}
+                          row={r} user={user} actions={renderDetailActions()} busy={isDeletingMine}
                           onClose={() => setPreviewRescateId(null)} />}
                         </Fragment>
                       );
@@ -3540,11 +3281,11 @@ export default function UserProfile({
               )}
 
               {activeTab === "rescates" && <ProfilePagination {...rescateListing}
-                onChange={page => setRescatePage({ key: rescatePageKey, page })} />}
+                onChange={page => donationView ? setDonationPage({ key: donationPageKey, page }) : setRescatePage({ key: rescatePageKey, page })} />}
               {activeTab === "rescates" && <RescueLimits donacionLimit={donacionLimit} />}
 
-</div>
-          </div>
+            </div>
+          </section>
 
           {/* \u2b50 Modal calificación */}
       {calificarModal && (

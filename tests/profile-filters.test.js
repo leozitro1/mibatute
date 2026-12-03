@@ -117,3 +117,20 @@ test('pending purchases are pinned for seller and buyer until approved or cancel
   ];
   for(const sort of ['priority','newest','oldest'])assert.equal(filterProfileItems(rows,filters({sort}),{rescates:true})[0].id,'purchase');
 });
+
+
+test('the exhausted filter uses zero available and reserved units on current sales only', () => {
+  const now = Date.parse('2026-11-20');
+  const sale = { mode: 'venta', estado: 'disponible', inventory_available: 0, inventory_reserved: 0 };
+  const rows = [
+    { ...sale, id: 'agotada' },
+    { ...sale, id: 'reservas', inventory_reserved: 1 },
+    { ...sale, id: 'stock', inventory_available: 1 },
+    { ...sale, id: 'sin-inventario', inventory_available: null },
+    { ...sale, id: 'donacion', mode: 'donacion' },
+    { ...sale, id: 'entregada', estado: 'entregado' },
+    { ...sale, id: 'vencida', publication_expires_at: '2026-11-19' },
+  ];
+  assert.deepEqual(ids(filterProfileItems(rows, filters({ status: 'agotado' }), { now })), ['agotada']);
+  assert.deepEqual(ids(filterProfileItems(rows, filters({ status: 'vencido' }), { now })), ['vencida']);
+});

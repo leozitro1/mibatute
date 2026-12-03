@@ -10,19 +10,21 @@ import {LOCAL_WOMPI_SANDBOX} from '../config/availability.js';
 import {WOMPI_MERCHANT_NOTICE} from '../config/paymentMerchant.js';
 import {formatCOP} from '../config/creditPricing.js';
 import {CREDIT_BALANCE_CHANGED} from './creditBalance.js';
+import useCreditPackageCatalog from './useCreditPackageCatalog.js';
 
 const recoveryKey=(uid,reference)=>`mercaremate:wompi:${uid}:${reference}`;
 
-export default function WompiTopupDialog({onClose,onConfirmed,reference=null,transactionId=null,accountCredits=null}) {
+export default function WompiTopupDialog({onClose,onConfirmed,reference=null,transactionId=null,accountCredits=null,managed=false,initialOffer=null,onOrderChange}) {
  const enabled=LOCAL_WOMPI_SANDBOX;
- const [offers,setOffers]=useState(null),[selection,setSelection]=useState(null);
+ const {offers,error:catalogError,reload:reloadCatalog}=useCreditPackageCatalog(enabled&&!managed);
+ const [selection,setSelection]=useState(()=>initialOffer?{offer:initialOffer,requestId:crypto.randomUUID()}:null);
  const [recoveryId,setRecoveryId]=useState('');
- const [catalogError,setCatalogError]=useState(''),[revision,setRevision]=useState(0);
  const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [balance,setBalance]=useState(accountCredits?.balance ?? null),[balanceError,setBalanceError]=useState('');
- const confirmed=useRef(onConfirmed),mounted=useRef(false),confirmation=useRef(null);
+ const confirmed=useRef(onConfirmed),orderChanged=useRef(onOrderChange),mounted=useRef(false),confirmation=useRef(null);
  const verification=useRef({reference,transactionId});
  confirmed.current=onConfirmed;
+ orderChanged.current=onOrderChange;
  const request=useCallback(async(method='GET',body)=>{
   const {data:session}=await supabase.auth.getSession();
   if(!session?.session?.access_token)throw new Error('Inicia sesión para consultar o recargar créditos.');
@@ -46,6 +48,7 @@ export default function WompiTopupDialog({onClose,onConfirmed,reference=null,tra
  const refresh=useCallback(async()=>{
   setBusy(true);setError('');
   try{const result=await request();if(!mounted.current)return;setData(result);
+   if(result.order)orderChanged.current?.(result.order);
    if(Number.isFinite(result.balance))setBalance(result.balance);
    if(result.order?.state==='approved'&&confirmation.current!==result.order.reference){confirmation.current=result.order.reference;confirmed.current?.(result.balance);}
   }catch(err){if(mounted.current)setError(err.message);}finally{if(mounted.current)setBusy(false);}
@@ -74,16 +77,6 @@ export default function WompiTopupDialog({onClose,onConfirmed,reference=null,tra
   return()=>{active=false;window.removeEventListener(CREDIT_BALANCE_CHANGED,changed);};
  },[accountCredits]);
  useEffect(()=>{const close=event=>{if(event.key==='Escape')onClose();};document.addEventListener('keydown',close);return()=>document.removeEventListener('keydown',close);},[onClose]);
- useEffect(()=>{
-  if(!enabled)return;
-  let alive=true;
-  supabase.rpc('wompi_credit_packages').then(({data:packages,error:failure})=>{
-   if(!alive)return;
-   if(failure)setCatalogError('No se pudieron cargar los paquetes.');
-   else {setOffers(packages);setCatalogError('');}
-  });
-  return()=>{alive=false;};
- },[enabled,revision]);
  const prepare=async()=>{
   if(!selection||busy)return;
   const {offer,requestId}=selection;
@@ -93,12 +86,14 @@ export default function WompiTopupDialog({onClose,onConfirmed,reference=null,tra
    if(!mounted.current)return;
    verification.current={reference:result.order.reference,transactionId:null};
    setData(result);setSelection(null);
+   if(result.order)orderChanged.current?.(result.order);
   }catch(err){if(mounted.current)setError(err.message);}
   finally{if(mounted.current)setBusy(false);}
  };
  const chooseAgain=()=>{
+  if(managed){onClose();return;}
   verification.current={reference:null,transactionId:null};
-  setRecoveryId('');setSelection(null);setData(null);setError('');setRevision(value=>value+1);
+  setRecoveryId('');setSelection(null);setData(null);setError('');reloadCatalog();
  };
  const inspect=order=>{
   setRecoveryId('');
@@ -181,11 +176,14 @@ export default function WompiTopupDialog({onClose,onConfirmed,reference=null,tra
        <button type="submit" disabled={busy} className="min-h-11 font-semibold text-forest-green">Consultar transacción</button>
       </form>
      </details>}
-    </div>:catalogError?<p role="alert">{catalogError} <button type="button" onClick={()=>setRevision(value=>value+1)}>Reintentar</button></p>
+    </div>:managed&&reference?<div className="my-4 text-sm">
+     {busy||!error?<p role="status">Consultando el estado de la recarga…</p>
+       :<button type="button" className="min-h-11 font-semibold text-forest-green" onClick={refresh}>Volver a verificar</button>}
+    </div>:catalogError?<p role="alert">{catalogError} <button type="button" onClick={reloadCatalog}>Reintentar</button></p>
      :offers?<CreditPackageCards offers={offers} disabled={busy} onSelect={offer=>{setError('');setSelection({offer,requestId:crypto.randomUUID()});}}/>
      :<p role="status">Consultando paquetes…</p>}
    </>}
-   <WompiTopupHistory environment={enabled?'test':'prod'} updatedAt={order} onInspect={enabled&&!busy?inspect:null}/>
+   {!managed&&<WompiTopupHistory environment={enabled?'test':'prod'} updatedAt={order} onInspect={enabled&&!busy?inspect:null}/>}
    {(!enabled||order)&&<ContactButton className="text-sm font-semibold text-forest-green underline" subject="Consulta sobre recargas">Ayuda con recargas</ContactButton>}
   </section>
  </div>;
