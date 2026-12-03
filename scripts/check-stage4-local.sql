@@ -2,7 +2,7 @@
 begin;
 do $$
 declare seller uuid;buyer uuid;other_buyer uuid; dispute uuid; first_article uuid:=gen_random_uuid(); article uuid:=gen_random_uuid();
- chat uuid;second_chat uuid;r uuid;pickup uuid;master uuid;staff_session uuid:=gen_random_uuid();draft jsonb;result jsonb;owner_balance integer;initial_expiry timestamptz;
+ chat uuid;second_chat uuid;r uuid;pickup uuid;master uuid;staff_session uuid:=gen_random_uuid();draft jsonb;result jsonb;owner_balance integer;
 begin
  select id into strict seller from auth.users where email='aspirante1@example.com' and raw_app_meta_data->>'local_fixture'='mibatute-applicants';
  select id into strict buyer from auth.users where email='cliente2@example.com' and raw_app_meta_data->>'local_fixture'='mibatute';
@@ -25,7 +25,6 @@ begin
  if (result->'article'->>'inventory_available')::int is distinct from 2 then raise exception 'Falló publicación de dos unidades: %',result;end if;
  result:=public.sale_inventory_manage(article,'add',3);
  if (result->'article'->>'inventory_available')::int<>5 then raise exception 'Falló aumento de inventario';end if;
- select publication_expires_at into initial_expiry from public.articulos where id=article;
  select saldo into owner_balance from public.cupos where usuario_id=seller;
  perform set_config('request.jwt.claim.sub',buyer::text,true);
  result:=public.contact_sale_seller(article,2);chat:=(result->>'id')::uuid;
@@ -98,11 +97,11 @@ begin
   raise exception 'Calificación ajena permitida';
  exception when insufficient_privilege then null;end;
  perform set_config('request.jwt.claim.sub',seller::text,true);
- result:=public.sale_inventory_manage(article,'renew',5,true);
+ result:=public.renew_sale_article(article,5,1,true,1);
  if (result->'article'->>'inventory_cycle')::int is distinct from 2
   or (result->'article'->>'inventory_available')::int is distinct from 5
   or (select count(*) from public.sale_inventory_cycles where article_id=article)<>2
-  or (select publication_expires_at from public.articulos where id=article) is distinct from initial_expiry then
+  or (select publication_expires_at from public.articulos where id=article) is distinct from now()+interval '1440 hours' then
   raise exception 'Renovación incorrecta: %',result;
  end if;
  if owner_balance-(select saldo from public.cupos where usuario_id=seller) not between 0 and 1 then raise exception 'Cobro duplicado';end if;
@@ -112,31 +111,31 @@ begin
   if result->'article' is null then raise exception 'No pudo ocupar un cupo gratuito: %',result;end if;
  end loop;
  update public.cupos set saldo=0 where usuario_id=seller;
- if public.sale_inventory_manage(article,'renew',3)->>'code' is distinct from 'PUBLICATION_CREDIT_REQUIRED'
-   or public.sale_inventory_manage(article,'renew',3,true)->>'code' is distinct from 'INSUFFICIENT_CREDITS'
+ if public.renew_sale_article(article,3,2,false)->>'code' is distinct from 'CONFIRM_RENEWAL'
+   or public.renew_sale_article(article,3,2,true,1)->>'code' is distinct from 'INSUFFICIENT_CREDITS'
    or (select inventory_cycle from public.articulos where id=article)<>2 then
    raise exception 'Renovación sin cupo no bloqueada';
  end if;
  update public.cupos set saldo=1 where usuario_id=seller;
- result:=public.sale_inventory_manage(article,'renew',5,true);
+ result:=public.renew_sale_article(article,5,2,true,1);
  if (result->'article'->>'inventory_cycle')::int is distinct from 3
     or (select saldo from public.cupos where usuario_id=seller)<>0
     or (select credit_cost from public.sale_inventory_cycles where article_id=article and cycle=3)<>1 then
   raise exception 'No consumió exactamente un cupo adicional';
  end if;
- begin
-  perform public.sale_inventory_manage(article,'renew',5,true);
-  raise exception 'Repetición de renovación aceptada';
- exception when others then if sqlerrm not like 'Solo se renueva un ciclo agotado%' then raise;end if;end;
+ assert (public.renew_sale_article(article,5,2,true,1)->>'alreadyRenewed')::boolean;
+ assert (select saldo from public.cupos where usuario_id=seller)=0,'La repetición cobró otro crédito';
  update public.articulos set status='pausado',estado='pausado' where id=article;
  update public.articulos set status='disponible',estado='disponible' where id=article;
  if (select inventory_added from public.articulos where id=article)<>5 then raise exception 'Pausar reinició el contador';end if;
  perform set_config('request.jwt.claim.sub','',true);
- insert into public.publication_republications values(article,seller,now()-interval '31 days',now()-interval '1 day');
+ update public.publication_republications set republished_at=now()-interval '61 days',expires_at=now()-interval '1 day' where article_id=article;
  update public.articulos set publication_expires_at=now()-interval '1 day' where id=article;
  perform set_config('request.jwt.claim.sub',seller::text,true);
- result:=public.owner_republish_article(article);
- if (result->'article'->>'inventory_cycle')::int<>3 or (result->'article'->>'inventory_added')::int<>5 then
+ update public.cupos set saldo=1 where usuario_id=seller;
+ result:=public.renew_sale_article(article,5,3,true,1);
+ if (result->'article'->>'inventory_cycle')::int<>4 or (result->'article'->>'inventory_added')::int<>5
+  or (result->>'carried')::int<>5 or (result->>'cost')::int<>1 then
   raise exception 'La renovación temporal reinició el inventario';
  end if;
  perform public.sale_inventory_reservation(chat,'reserve',2);
@@ -175,7 +174,7 @@ begin
   or not exists(select 1 from public.staff_audit where actor_id=master and action='settings.sale_inventory' and changes->>'current'='3') then
   raise exception 'El límite administrativo no conservó el ciclo anterior o no dejó auditoría';
  end if;
- if jsonb_array_length(public.sale_inventory_history(article)->'cycles')<>3 then raise exception 'Historial incompleto para Super Admin';end if;
+ if jsonb_array_length(public.sale_inventory_history(article)->'cycles')<>4 then raise exception 'Historial incompleto para Super Admin';end if;
  perform set_config('request.jwt.claims','{}',true);
  update public.cupos set saldo=10 where usuario_id=seller;
  perform set_config('request.jwt.claim.sub',seller::text,true);

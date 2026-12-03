@@ -1,11 +1,11 @@
+import { productCondition } from './components/productCondition.js';
 import { formatCOP } from './config/creditPricing.js';
 import {createFavoriteRefresh,FAVORITES_CHANGE_KEY} from './components/favoriteRefresh.js';
 import { ALL_CITIES } from './seo/publicSite.js';
 import { readPublicPage } from './seo/readPublicPage.js';
 import { CATALOG_ORDER, EMPTY_PRICE_RANGE, rememberSearch } from './components/catalogSearch.js';
-import { CatalogPriceEditor } from './components/CatalogPriceFields.jsx';
 import { assertArticleEditable } from './supabase/articleEditing.js';
-import { isCatalogReservationHidden } from './components/catalogVisibility.js';
+import { isCatalogReservationHidden, isPurchaseReserved } from './components/catalogVisibility.js';
 import { cleanCatalogFavorites, favoriteLifecycle, isFavoriteFinished, isFavoriteRestricted } from './components/catalogFavorites.js';
 // src/App.jsx
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useState, useCallback, useRef } from "react";
@@ -281,25 +281,6 @@ function isInReview(article) {
   );
 }
 
-// ✅ helper: sacar max interesados si existe en el artículo (opcional)
-function resolveInterestedMax(item) {
-  const candidates = [
-    item?.interested_max,
-    item?.interestedMax,
-    item?.max_interested,
-    item?.maxInterested,
-    item?.max_solicitudes,
-    item?.maxSolicitudes,
-    item?.cupos_max,
-    item?.cuposMax,
-  ];
-  for (const v of candidates) {
-    const n = Number(v);
-    if (Number.isFinite(n) && n > 0) return Math.floor(n);
-  }
-  return 10; // default
-}
-
 export default function MarketplaceApp() {
   const CATEGORY_TREE = useProductTaxonomy();
   const { ACTIVE_COLOMBIA_DATA: COLOMBIA_DATA } = useLocations();
@@ -471,6 +452,7 @@ export default function MarketplaceApp() {
   const [onlyVerified, setOnlyVerified] = useState(false);
   const [minCondition, setMinCondition] = useState(0);
   const [conditionDraft, setConditionDraft] = useState(0);
+  const draftCondition = conditionDraft > 0 ? productCondition(conditionDraft) : null;
   const [hiddenAdsOwnerId, setHiddenAdsOwnerId] = useState(null);
   const [sortOrder, setSortOrder] = useState("random");
   const [priceRange,setPriceRange] = useState(EMPTY_PRICE_RANGE);
@@ -1321,7 +1303,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       .filter(id=>id!==seed?.id);
     // ✅ Solo columnas necesarias para el listado — sin select("*")
     const columns = `article_view_totals(view_count),id,seo_slug,titulo,title,mode,tipo,estado,status,size_class,
-         city,locality,description,catalog_attributes,inventory_available,price,interested_count,usuario_id,owner_id,
+         city,locality,description,catalog_attributes,inventory_available,inventory_reserved,price,interested_count,usuario_id,owner_id,
          updated_at,created_at,publication_expires_at,image_url,imagen_url_principal,imagenes,is_featured,
          category,categoria,subcategory,subcategoria,articulo_imagenes(id,url,position)`;
     const uid = currentUser?.id || null;
@@ -1354,6 +1336,12 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     }
 
     // ✅ Normaliza artículos
+    const openPurchaseIds = new Set(pageData.openPurchaseIds || []);
+    if (sharedId && !seed && !pageData.ids.includes(sharedId) && !pageData.featuredIds.includes(sharedId)) {
+      const { data: hasOpenPurchase } = await supabase.rpc('has_open_purchase', { p_article: sharedId })
+        .abortSignal(controller.signal);
+      if (hasOpenPurchase) openPurchaseIds.add(sharedId);
+    }
     const normalized = raw.map((it) => {
       const imgsRel = Array.isArray(it.articulo_imagenes) ? it.articulo_imagenes : [];
       const imgsRelUrls = imgsRel.map((x) => x?.url).filter(Boolean);
@@ -1364,6 +1352,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
 
       return {
         ...it,
+        has_open_purchase: it.has_open_purchase ?? openPurchaseIds.has(it.id),
         isFeatured: !!(it?.isFeatured ?? it?.is_featured ?? it?.destacado ?? it?.featured ?? false),
         articulo_imagenes: imgsRel,
         imagenes_db: imgsDb,
@@ -1742,18 +1731,19 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     load({ refreshPersonal: true });
   };
 
-  const handleSaleContact = async (item, quantity) => {
+  const handleSaleContact = async (item, quantity, price) => {
     if (!getActiveUid()) {
       setSelectedProduct(null);
       setIsAuthOpen(true);
       return { success: true };
     }
-    const { data, error } = await supabase.rpc('contact_sale_seller', {
-      p_article: getArticuloId(item), p_quantity: quantity,
+    const { data, error } = await supabase.rpc('request_sale_purchase', {
+      p_article: getArticuloId(item), p_quantity: quantity, p_price: price,
     });
     if (error) return { success: false, error: error.message };
-    await openChatByArticleAndBuyer({ article: item, expectedChatId: data.id, fromInbox: true });
     setSelectedProduct(null);
+    setProfileNotificationTarget({ tab: 'buzon', inboxView: 'users', purchaseChatId: data.id });
+    setCurrentView('profile');
     return { success: true };
   };
 
@@ -1824,9 +1814,9 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     const uid = getActiveUid();
 
     const base = products.filter((item) => {
-      if (!homePage.ids.includes(item.id) || item.inventory_available === 0) return false;
+      if (!homePage.ids.includes(item.id) || (item.inventory_available === 0 && !(item.inventory_reserved > 0))) return false;
       if (articleOwnerMarketPaused(item, currentUser, publicationNow)) return false;
-      if (isPublicationExpired(item, publicationNow)) return false;
+      if (isPublicationExpired(item, publicationNow) && !isPurchaseReserved(item, publicationNow)) return false;
       if (isCatalogReservationHidden(item, publicationNow)) return false;
       const estadoActual = normEstado(item?.estado || item?.status || "");
       const tipo = normTipo(item?.mode || item?.tipo || "");
@@ -1843,7 +1833,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
 
       if (quickTipo === "destacado") {
         // ✅ Muestra SOLO los artículos marcados como destacados
-        if (!item?.isFeatured) return false;
+        if (!item?.isFeatured || isPurchaseReserved(item, publicationNow)) return false;
       } else if (quickTipo !== "todo") {
         // Donación o Venta
         if (tipo !== quickTipo) return false;
@@ -2040,7 +2030,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
               .filter(Boolean).join(', ');
             const life = favorite.lifecycle || {};
             const available = ['disponible', 'available'].includes(life.status);
-            const favoriteState = { 'no-disponible': 'No disponible', agotado: 'Agotado', pausado: 'Pausado', paused: 'Pausado',
+            const favoriteState = isPurchaseReserved(life, publicationNow) ? 'Reservado' : { 'no-disponible': 'No disponible', agotado: 'Agotado', pausado: 'Pausado', paused: 'Pausado',
               reservado: 'Reservado', reserved: 'Reservado', vendido: 'Vendido', sold: 'Vendido', entregado: 'Vendido', delivered: 'Vendido' }[life.status]
               || (isFavoriteFinished(life, publicationNow) ? 'Vencido' : inProfile && available ? 'Disponible' : '');
             const publicPrice = article?.price ?? article?.precio;
@@ -2338,6 +2328,11 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                   return;
                 }
 
+                if (item?.type === 'purchase_request') {
+                  setProfileNotificationTarget({ tab: 'buzon', inboxView: 'users', purchaseChatId: item.chat_id });
+                  setCurrentView('profile');
+                  return;
+                }
                 if (!['chat', 'postulacion', 'ganador', 'venta'].includes(item?.type)) {
                   const destination = activityDestination(item?.type);
                   if (destination === 'chat' && item?.articulo_id) {
@@ -2603,7 +2598,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
 
                       <FilterSection id="publication-filters" title="Tipo de publicación"
                         icon={<SlidersHorizontal size={18} className="shrink-0 text-forest-green" aria-hidden="true" />}
-                        summary={`${PUBLICATION_TYPES.find(type => type.key === quickTipo)?.label} / ${onlyVerified ? 'Solo cuentas verificadas' : 'Todas las cuentas'}`}>
+                        summary={PUBLICATION_TYPES.find(type => type.key === quickTipo)?.label}>
                         <div className="space-y-4">
                           <div role="radiogroup" aria-label="Tipo de publicación" className="grid grid-cols-2 gap-2">
                             {PUBLICATION_TYPES.map(type => (
@@ -2618,16 +2613,6 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                               </label>
                             ))}
                           </div>
-                          <label className="flex min-h-11 items-center justify-between gap-3 border-t border-gray-200 pt-3 cursor-pointer">
-                            <span className="text-sm font-semibold text-gray-700">Solo cuentas verificadas</span>
-                            <span className="relative inline-flex shrink-0">
-                              <input type="checkbox" role="switch" checked={onlyVerified}
-                                onChange={event => setOnlyVerified(event.target.checked)}
-                                className="peer sr-only" />
-                              <span aria-hidden="true" className="h-6 w-11 rounded-full bg-gray-300 transition peer-checked:bg-forest-green peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-forest-green" />
-                              <span aria-hidden="true" className="pointer-events-none absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5 motion-reduce:transition-none" />
-                            </span>
-                          </label>
                           <label className="flex items-center justify-between gap-3">
                             <span className="text-sm font-semibold text-gray-700">Orden</span>
                             <select aria-label="Orden de publicaciones" value={sortOrder} onChange={event => setSortOrder(event.target.value)}
@@ -2636,10 +2621,6 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                             </select>
                           </label>
                         </div>
-                      </FilterSection>
-                      <FilterSection id="price-filters" title="Precio unitario"
-                        summary={priceRange.minPrice || priceRange.maxPrice ? 'Rango aplicado' : 'Cualquier precio'}>
-                        <CatalogPriceEditor key={JSON.stringify(priceRange)} value={priceRange} onApply={setPriceRange} />
                       </FilterSection>
                       <FilterSection id="condition-filters" title="Estado del artículo"
                         icon={<BadgeCheck size={18} className="shrink-0 text-forest-green" aria-hidden="true" />}
@@ -2653,13 +2634,18 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                           <output htmlFor="condition-minimum" className="font-bold tabular-nums text-forest-green">{conditionDraft === 0 ? 'Todos' : `${conditionDraft}/10`}</output>
                         </div>
                         <input id="condition-minimum" type="range" min="0" max="10" step="1" value={conditionDraft}
-                          aria-valuetext={conditionDraft === 0 ? 'Todos los estados' : `Desde ${conditionDraft} de 10`}
+                          aria-valuetext={draftCondition ? `Desde ${conditionDraft} de 10, ${draftCondition.label}` : 'Todos los estados'}
+                          aria-describedby="condition-description"
                           onChange={event => setConditionDraft(Number(event.target.value))}
                           onPointerUp={event => setMinCondition(Number(event.currentTarget.value))}
                           onKeyUp={event => setMinCondition(Number(event.currentTarget.value))}
                           onBlur={event => setMinCondition(Number(event.currentTarget.value))}
                           className="mt-2 block h-11 w-full cursor-pointer accent-forest-green" />
-                        <div className="flex justify-between text-xs text-gray-500"><span>0 · Todos</span><span>10 · Casi nuevo</span></div>
+                        <div className="flex justify-between text-xs text-gray-500"><span>0 · Todos</span><span>10 · Nuevo</span></div>
+                        <p id="condition-description" className="mt-2 text-xs leading-5 text-gray-600">
+                          {draftCondition ? <><strong>{draftCondition.label}.</strong> {draftCondition.description}</>
+                            : 'Se muestran artículos de todos los estados.'}
+                        </p>
                       </FilterSection>
                       </div>
                       <div className="home-catalog-sponsors order-3 min-w-0 lg:mt-6">
@@ -2733,11 +2719,11 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                             const notif = artId ? notifByArticulo[String(artId)] : null;
 
                             const interestedCount = Number(item?.interested_count || 0) || 0;
-                            const interestedMax = resolveInterestedMax(item);
 
+                            const reservedPurchase = isPurchaseReserved(item, publicationNow);
                             return (
   <Fragment key={item.id}>
-  <div className={`home-listing ${item.isFeatured ? 'home-listing--featured' : ''} ${isUserBlocked ? "cursor-not-allowed" : "cursor-pointer"}`}>
+  <div className={`home-listing ${item.isFeatured && !reservedPurchase ? 'home-listing--featured' : ''} ${isUserBlocked ? "cursor-not-allowed" : "cursor-pointer"}`}>
     <ProductCard
       photoAccessory={catalogFavoriteButton(item)}
       title={item.title || item.titulo || "Sin título"}
@@ -2748,13 +2734,13 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       price={item.price || 0}
       inventoryAvailable={item.inventory_available}
       image={resolvedImage}
-      isFeatured={item.isFeatured || false}
+      isFeatured={item.isFeatured && !reservedPurchase}
+      showReservedDetails={reservedPurchase}
       ownerVerified={item.owner_public?.account_verified===true}
       ownerSellerRegistered={item.owner_public?.seller_registered===true}
-      status={item.estado || item.status || "disponible"}
+      status={reservedPurchase || (item.inventory_available === 0 && item.inventory_reserved > 0) ? "reservado" : item.estado || item.status || "disponible"}
       estadoProducto={typeof item?.estado_producto === "number" ? item.estado_producto : (item?.estado_producto ? Number(item.estado_producto) : null)}
       interestedCount={interestedCount}
-      interestedMax={interestedMax}
       notifTotal={notif?.total || 0}
       notifChats={notif?.unreadChats || 0}
       notifSolicitudes={notif?.newSolicitudes || 0}

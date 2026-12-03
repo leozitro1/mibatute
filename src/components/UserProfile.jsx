@@ -911,6 +911,24 @@ function ProfileRowPhoto({ src }) {
   }} />;
 }
 
+function ProfileAccordionToggle({ photo, title, price, typeLabel, statusLabel, status, expanded, panelId, onToggle }) {
+  return (
+    <button type="button" className="profile-publication-toggle" aria-expanded={expanded}
+      aria-controls={panelId} onClick={onToggle}>
+      <ProfileRowPhoto src={photo} />
+      <span className="profile-publication-toggle-copy">
+        <strong className="profile-publication-toggle-title">{title}</strong>
+        <span className="profile-publication-toggle-badges">
+          <span className="profile-type-chip">{typeLabel}</span>
+          <span className="profile-state-chip" data-state={status}>{statusLabel}</span>
+        </span>
+      </span>
+      <strong className="profile-publication-toggle-price">{price}</strong>
+      <ChevronDown size={16} aria-hidden="true" />
+    </button>
+  );
+}
+
 export default function UserProfile({
   mobileHeaderTarget,
   integratedChat,
@@ -951,6 +969,8 @@ export default function UserProfile({
   const activeTab = section === 'donaciones' ? 'publicaciones'
     : section === 'postulaciones' ? 'rescates' : section === 'soporte' ? 'buzon' : section;
   const profileRowPanelId = useId();
+  const [expandedProfileRow, setExpandedProfileRow] = useState(null);
+  const toggleProfileRow = key => setExpandedProfileRow(previous => previous === key ? null : key);
   const [selectedInboxTab, setInboxTab] = useState('users');
   const systemInboxActive = section === 'buzon' && selectedInboxTab === 'system';
   const supportInboxActive = section === 'soporte';
@@ -2798,7 +2818,7 @@ export default function UserProfile({
                   <div role="tabpanel" id={`${inboxTabId}-users-panel`} aria-labelledby={`${inboxTabId}-users-tab`}
                     hidden={section !== 'buzon' || selectedInboxTab !== 'users'} className="profile-inbox-panel member-message-grid">
                     <UserConversationInbox key={user.id} userId={user.id} isActive={section === 'buzon' && selectedInboxTab === 'users'}
-                      onOpenChat={onOpenChat} selectedChatId={selectedChatId} notifications={chatNotifications}
+                      onOpenChat={onOpenChat} selectedChatId={selectedChatId} notifications={chatNotifications} purchaseTarget={notificationTarget}
                       suspended={Date.parse(user.ban_until)>publicationNow}/>
                     <div className="member-chat-slot">
                       {section === 'buzon' && selectedInboxTab === 'users' && (integratedChat || (
@@ -3014,8 +3034,8 @@ export default function UserProfile({
                       const canShowManagement = canManage && !isEntregado && !isVencido;
                       const mainLabel = isVencido ? (isVenta ? 'Renovar' : 'Republicar')
                         : isReservado ? 'Gestionar reserva'
-                        : inventoryExhausted && art.inventory_added >= art.inventory_limit ? 'Renovar'
-                        : isVenta ? 'Gestionar inventario' : 'Gestionar';
+                        : inventoryExhausted && (art.purchase_cycle_closed || art.inventory_added >= art.inventory_limit) ? 'Renovar'
+                        : 'Gestionar';
                       const badgeStatus = isVencido ? 'vencido' : inventoryExhausted ? 'agotado'
                         : !isEntregado && !isReservado && accountMarketPaused(user, publicationNow) ? 'sancionado' : estado;
                       const unreadMessages = Number(notif?.unreadChats || 0);
@@ -3036,20 +3056,28 @@ export default function UserProfile({
                         className={safetyIsPrimary ? 'profile-row-primary' : 'profile-row-secondary'}
                         onUpdated={result => { if (result.article) onArticuloReservado?.(result.article); }} />;
                       const rate = () => openProfileRating(isVenta ? buyerId : ganadorId, currentId, "vendedor");
+                      const rowKey = `publication-${currentId || idx}`;
+                      const rowExpanded = expandedProfileRow === rowKey;
+                      const actionPanelId = `${profileRowPanelId}-publication-${rowKey}`;
+                      const statusLabel = { vencido: 'Vencida', agotado: 'Agotada', pausado: 'Pausada' }[badgeStatus] ?? statusUI.label;
 
                       return (
                         <article key={currentId || idx} data-profile-article-id={currentId}
                           data-profile-expired={isVencido ? 'true' : undefined}
                           data-pending-request={pendingRequest ? 'true' : undefined}
+                          data-pending-rating={pendingRating ? 'true' : undefined}
                           data-unread-notification={hasUnreadNotifications ? 'true' : undefined}
-                          tabIndex={-1} className="profile-compact-row">
+                          tabIndex={-1} className="profile-compact-row profile-publication-accordion" data-expanded={rowExpanded}>
+                          <ProfileAccordionToggle photo={getThumb(art)} title={titulo} price={articleValue}
+                            typeLabel={tipoUI.label} statusLabel={statusLabel} status={badgeStatus}
+                            expanded={rowExpanded} panelId={actionPanelId} onToggle={() => toggleProfileRow(rowKey)} />
                           <ProfileRowPhoto src={getThumb(art)} />
                           <div className="profile-compact-content">
                             <h4>{titulo}</h4>
                             <div className="profile-row-summary">
                               <strong className="profile-row-price">{articleValue}</strong>
                               <span className="profile-state-chip" data-state={badgeStatus}>
-                                {badgeStatus === 'vencido' ? 'Vencida' : badgeStatus === 'agotado' ? 'Agotada' : badgeStatus === 'pausado' ? 'Pausada' : statusUI.label}
+                                {statusLabel}
                               </span>
                               <span className="profile-type-chip">{tipoUI.label}</span>
                               {isFeatured && <span className="profile-feature-chip"><Star size={12} aria-hidden="true" /> Destacada</span>}
@@ -3071,7 +3099,7 @@ export default function UserProfile({
                               {notif?.total > 0 && <span className="profile-row-attention">{notif.total} {notif.total === 1 ? 'aviso' : 'avisos'}</span>}
                             </div>
                           </div>
-                          <div className="profile-compact-actions" aria-label="Acciones de la publicación">
+                          <div id={actionPanelId} className="profile-compact-actions" aria-label="Acciones de la publicación">
                             {isEntregado && pendingRating && !isUserBlocked && <ProfileRatingAction rated={false} onClick={rate} />}
                             {safetyIsPrimary ? safety : canManage && ((!isEntregado && isVencido) || canShowManagement) && (
                               isPausado && canPause
@@ -3083,7 +3111,7 @@ export default function UserProfile({
                             {(canEdit || canHighlight || canDelete || canUseSafety && !safetyIsPrimary
                               || canShowManagement && (isPausado || safetyIsPrimary) || canManage && canPause && !isPausado) && (
                               <ProfileRowActions name={profileRowPanelId} title={titulo}>
-                                {canShowManagement && (isPausado || safetyIsPrimary) && <button type="button" onClick={manage}>Gestionar publicación</button>}
+                                {canShowManagement && (isPausado || safetyIsPrimary) && <button type="button" onClick={manage}>Gestionar</button>}
                                 {!safetyIsPrimary && safety}
                                 {canEdit && <button type="button" onClick={() => abrirEditar(art)}>Editar</button>}
                                 {canHighlight && <button type="button" disabled={!!destacandoId} onClick={() => toggleDestacado(art)}>Destacar</button>}
@@ -3222,11 +3250,20 @@ export default function UserProfile({
                           {canRate && <ProfileRatingAction rated={!pendingRating} onClick={openRating} />}
                         </fieldset>
                       );
+                      const rowKey = `purchase-${r?.id || `${articuloId}-${r?.created_at}`}`;
+                      const rowExpanded = expandedProfileRow === rowKey;
+                      const panelId = `${profileRowPanelId}-${rowKey}`;
+                      const statusLabel = rejectedRescate ? 'No aprobada' : fueReservadoYCancelado ? 'Reserva cancelada'
+                        : pendingRequest ? 'Pendiente' : statusUI.label;
                       return (
-                        <Fragment key={r?.id || `${articuloId}-${r?.created_at}`}>
-                          <article data-profile-article-id={articuloId} className="profile-compact-row" tabIndex={-1}
+                        <Fragment key={rowKey}>
+                          <article data-profile-article-id={articuloId} className="profile-compact-row profile-publication-accordion" data-expanded={rowExpanded} tabIndex={-1}
                             data-pending-request={pendingRequest ? 'true' : undefined}
+                            data-pending-rating={pendingRating ? 'true' : undefined}
                             data-unread-notification={hasUnreadNotifications ? 'true' : undefined}>
+                            <ProfileAccordionToggle photo={thumb} title={titulo} price={articleValue}
+                              typeLabel={tipoUI.label} statusLabel={statusLabel} status={rejectedRescate || fueReservadoYCancelado ? 'cancelado' : estado}
+                              expanded={rowExpanded} panelId={panelId} onToggle={() => toggleProfileRow(rowKey)} />
                             <ProfileRowPhoto src={thumb} />
                             <div className="profile-compact-content">
                               <h4>{titulo}</h4>
@@ -3235,7 +3272,7 @@ export default function UserProfile({
                                 {!rejectedRescate && <span className="profile-state-chip" data-state={estado}>{statusUI.label}</span>}
                                 <span className="profile-type-chip">{tipoUI.label}</span>
                                 {!isVenta && String(ganadorId || "") === String(user?.id || "") && (estado === "reservado" || estado === "entregado") && (
-                                  <span className="profile-state-chip" data-state="disponible">{isEntregadoRescate ? '¡Recibiste esto!' : '¡Fuiste elegido!'}</span>
+                                  <span className="profile-state-chip profile-recipient-chip" data-state="disponible">{isEntregadoRescate ? '¡Recibiste esto!' : '¡Fuiste elegido!'}</span>
                                 )}
                               </div>
                               <div className="profile-row-metadata">
@@ -3251,7 +3288,7 @@ export default function UserProfile({
                                 {isVenta && r?._chatStatus === 'pending' && <span>El chat se habilita cuando el vendedor aprueba la compra.</span>}
                               </div>
                             </div>
-                            <div className="profile-compact-actions" aria-label="Acciones de la compra o solicitud">
+                            <div id={panelId} className="profile-compact-actions" aria-label="Acciones de la compra o solicitud">
                               {pendingRating && !isUserBlocked
                                 ? <ProfileRatingAction rated={false} onClick={openRating} />
                                 : <button type="button" className="profile-row-primary" onClick={openRescate}>Ver artículo</button>}

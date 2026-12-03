@@ -1,3 +1,4 @@
+import { isPurchaseReserved } from './catalogVisibility.js';
 import { isPublicationUnavailable } from './articleLifetime.js';
 
 const finished = new Set(['vencido','expired','vendido','sold','entregado','delivered','finalizado','finalized','completed']);
@@ -18,9 +19,11 @@ const statusOf = article => String(article?.estado || article?.status || '').tri
 
 export function favoriteLifecycle(article) {
   const lifecycle = {};
-  const status = article?.inventory_available === 0 && article.inventory_reserved === 0
-    && ['disponible','available'].includes(statusOf(article)) ? 'agotado' : statusOf(article);
+  const current = statusOf(article);
+  const status = isPurchaseReserved(article) ? 'reservado' : article?.inventory_available === 0 && ['disponible','available'].includes(current)
+    ? (article.inventory_reserved > 0 ? 'reservado' : article.inventory_reserved === 0 ? 'agotado' : current) : current;
   if (status) lifecycle.status = status;
+  if (typeof article?.has_open_purchase === 'boolean') lifecycle.has_open_purchase = article.has_open_purchase;
   for (const key of ['created_at','publication_expires_at','updated_at']) {
     if (article?.[key] === null) lifecycle[key] = null;
     else if (typeof article?.[key] === 'string' && Number.isFinite(Date.parse(article[key]))) lifecycle[key] = article[key];
@@ -30,6 +33,7 @@ export function favoriteLifecycle(article) {
 
 export function isFavoriteFinished(article, now = Date.now()) {
   const status = statusOf(article);
+  if (isPurchaseReserved(article, now)) return false;
   return finished.has(status) || isPublicationUnavailable({...article,estado:status,status},now);
 }
 

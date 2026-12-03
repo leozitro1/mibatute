@@ -1,7 +1,7 @@
 // src/components/SellerManagement.jsx
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../supabase/supabaseClient";
-import { obtenerPostulaciones } from '../supabase/solicitudesService';
+import { MAX_POSTULACIONES_POR_ARTICULO, obtenerPostulaciones } from '../supabase/solicitudesService';
 
 export default function SellerManagement({ item, onSelectWinner, onMarkDelivered }) {
   const articuloId = item?.id || null;
@@ -107,7 +107,7 @@ export default function SellerManagement({ item, onSelectWinner, onMarkDelivered
       {/* ✅ DISPONIBLE */}
       {estado === "disponible" && (
         <div className="space-y-4">
-          <p className="text-xs text-gray-500 italic">Interesados ({total}/10):</p>
+          <p className="text-xs text-gray-500 italic">Interesados ({total}/{MAX_POSTULACIONES_POR_ARTICULO}):</p>
 
           {errorPost ? (
             <p className="text-sm text-red-600 font-bold text-center py-4">{errorPost}</p>

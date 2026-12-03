@@ -1,6 +1,10 @@
 .featured-ticker-track { min-width: 0; }
 .featured-ticker-track h3 { line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; }
 .featured-ticker-star { color: var(--premium-ink); fill: var(--brand-gold); }
+@media (display-mode: browser) and (min-width: 768px) {
+  .featured-ticker-track { scrollbar-width: none; }
+  .featured-ticker-track::-webkit-scrollbar { display: none; }
+}
 @media (pointer: fine) {
   .featured-ticker-track,
   .featured-ticker-card:not(:disabled) { cursor: grab; user-select: none; }

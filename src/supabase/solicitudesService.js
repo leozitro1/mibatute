@@ -137,7 +137,7 @@ function _buildViolationMessage(v) {
   return "🚫 Tu mensaje contiene contenido no permitido.";
 }
 
-export const MAX_POSTULACIONES_POR_ARTICULO = 10;
+export const MAX_POSTULACIONES_POR_ARTICULO = 5;
 
 export const obtenerPostulaciones = async (articuloId) => {
   try {
@@ -288,7 +288,7 @@ export const contarPostulacionesPorArticulos = async (articuloIds = []) => {
 };
 
 /**
- * ✅ crear postulación con límite máximo (10)
+ * ✅ crear postulación con límite máximo por artículo
  * - Evita duplicado (si ya existe, no inserta)
  * - Si está lleno: error code MAX_POSTULACIONES_REACHED
  */

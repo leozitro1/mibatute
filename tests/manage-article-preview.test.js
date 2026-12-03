@@ -39,9 +39,9 @@ test('publication management shows the public detail and keeps sale/donation con
   assert.ok(!delivered.includes('donation-action-cancel'));
   const {default:ProductDetail}=await server.ssrLoadModule('/src/components/ProductDetail.jsx');
   const publicDetail=renderToStaticMarkup(createElement(ProductDetail,{isOpen:true,item:{...article,inventory_available:3},user:{id:'buyer'},onContactSeller:()=>{},onClose:()=>{}}));
-  assert.ok(publicDetail.includes('Contactar vendedor'));
+  assert.match(publicDetail, />Comprar<\/button>/);
   assert.ok(publicDetail.includes('3 unidades disponibles'));
-  assert.ok(publicDetail.includes('Cantidad de interés'));
+  assert.ok(publicDetail.includes('Cantidad'));
   assert.ok(!publicDetail.includes('data-management-body'));
   assert.ok(!publicDetail.includes('Marcar entregado'));
   const {default:RescateArticleDetail}=await server.ssrLoadModule('/src/components/RescateArticleDetail.jsx');

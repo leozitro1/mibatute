@@ -3,13 +3,14 @@
 begin;
 set local client_min_messages=warning;
 alter table public.articulos disable trigger user;
+insert into public.market_cities(name,active) values('Mercaremate pruebas de búsqueda',true),('Mercaremate rendimiento',true);
 create temporary table search_fixture_owner as
  select id from public.usuarios where not public.account_publications_paused(id)
  and not seller_transition.offer_paused('venta',id)
  order by public.account_is_verified(id) desc,id limit 1;
-insert into public.articulos(id,owner_id,title,category,subcategory,mode,price,city,locality,estado_producto,status,estado,
+insert into public.articulos(id,owner_id,title,seo_slug,category,subcategory,mode,price,city,locality,estado_producto,status,estado,
  description,catalog_attributes,is_featured,inventory_cycle,inventory_limit,inventory_added,inventory_available,inventory_reserved,inventory_sold,inventory_withdrawn)
-select ('50000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,o.id,title,category,subcategory,mode,price,
+select ('50000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,o.id,title,public.seo_slug(title),category,subcategory,mode,price,
  'Mercaremate pruebas de búsqueda',locality,condition,state,state,description,attrs::jsonb,featured,
  case when mode='venta' then 1 end,case when mode='venta' then 5 end,case when mode='venta' then 1 end,
  case when mode='venta' then available end,case when mode='venta' then 0 end,case when mode='venta' then 1-available end,case when mode='venta' then 0 end
@@ -125,12 +126,13 @@ do $$
 declare previous int:=0; n int; term text; started timestamptz; query jsonb;
 begin
  for n in select unnest(array[1000,10000]) loop
-  insert into public.articulos(owner_id,title,category,subcategory,mode,price,city,locality,estado_producto,status,estado,
+  insert into public.articulos(owner_id,title,seo_slug,category,subcategory,mode,price,city,locality,estado_producto,status,estado,
    inventory_cycle,inventory_limit,inventory_added,inventory_available,inventory_reserved,inventory_sold,inventory_withdrawn)
-  select o.id,case when i%20=0 then 'Taladro Bosch serie ' else 'Caja organizadora serie ' end||i,
+  select o.id,fixture.title,public.seo_slug(fixture.title),
    'Herramientas','Herramientas eléctricas','venta',10000+i*10,'Mercaremate rendimiento','Centro',8,'disponible','disponible',
    1,5,1,1,0,0,0
-  from generate_series(previous+1,n) i cross join search_fixture_owner o;
+  from generate_series(previous+1,n) i cross join search_fixture_owner o
+  cross join lateral (select (case when i%20=0 then 'Taladro Bosch serie ' else 'Caja organizadora serie ' end)||i as title) fixture;
   previous:=n;
   analyze public.articulos;
   foreach term in array array['','Taladro Bosch','Taladro Boshc'] loop

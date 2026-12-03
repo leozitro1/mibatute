@@ -1,3 +1,4 @@
+import { MAX_POSTULACIONES_POR_ARTICULO } from '../supabase/solicitudesService.js';
 import { formatSalePrice } from '../config/salePrice.js';
 import './ProductCardSummary.css';
 // src/components/ProductCard.jsx
@@ -83,10 +84,11 @@ export default function ProductCard({
   ownerSellerRegistered = false,
   photoAccessory,
   status = "disponible",
+  showReservedDetails = false,
 
   // ✅ nuevos (para mostrar interesados)
   interestedCount = 0,
-  interestedMax = 10,
+  interestedMax = MAX_POSTULACIONES_POR_ARTICULO,
   interestedRemaining,
 
   // ✅ NUEVO: interacción (lista abre detalle/chat)
@@ -106,7 +108,8 @@ export default function ProductCard({
   const isReserved = statusNorm === "reservado";
   const isDelivered = statusNorm === "entregado";
   const isReviewing = statusNorm === "en_revision";
-  const isLocked = isReserved || isDelivered || isReviewing;
+  const canViewReserved = isReserved && showReservedDetails;
+  const isLocked = (isReserved && !canViewReserved) || isDelivered || isReviewing;
 
   // ✅ bloqueo total del card (por sanción “bloqueado”)
   const isDisabled = isLocked || !!isUserBlocked;
@@ -125,7 +128,7 @@ export default function ProductCard({
 
   // ✅ interesados (solo donación/regalo) — robusto
   const count = toCountRobust(interestedCount);
-  const max = Math.max(1, toCountRobust(interestedMax) || 10);
+  const max = Math.max(1, toCountRobust(interestedMax) || MAX_POSTULACIONES_POR_ARTICULO);
 
   const remaining =
     typeof interestedRemaining === "number"
@@ -223,7 +226,7 @@ export default function ProductCard({
 
 
         {/* ✅ overlay por reservado/entregado */}
-        {isLocked && (
+        {(isLocked || canViewReserved) && (
           <div className={`absolute inset-0 bg-white/65 backdrop-blur-[2px] flex items-center justify-center z-10${isReserved && !isReviewing ? ' product-card-reserved-overlay' : ''}`}>
             <span className={isReserved && !isReviewing ? 'article-reserved-badge product-card-reserved-badge' : 'bg-gray-900 text-white px-4 py-2 rounded-full font-black text-xs uppercase shadow-lg flex items-center gap-2'}>
               {isReviewing || isReserved ? <Clock size={14} aria-hidden="true" /> : <Lock size={14} aria-hidden="true" />}
@@ -269,7 +272,7 @@ export default function ProductCard({
 
         <div className="product-card-actions flex items-center justify-between gap-2">
           <span className="listing-price">{formattedPrice}
-            {modeNorm === 'venta' && inventoryAvailable > 1 && <small className="block text-xs font-normal">por unidad · {inventoryAvailable} disponibles</small>}
+            {modeNorm === 'venta' && !isReserved && inventoryAvailable > 1 && <small className="block text-xs font-normal">por unidad · {inventoryAvailable} disponibles</small>}
           </span>
 
           <button
@@ -287,11 +290,11 @@ export default function ProductCard({
                 : isDelivered
                 ? "Este artículo ya fue entregado"
                 : isReserved
-                ? "Este artículo está reservado"
+                ? (canViewReserved ? "Ver ficha" : "Este artículo está reservado")
                 : "Lo quiero"
             }
           >
-            {isUserBlocked ? "Bloqueado" : isReviewing ? "En revisión" : isDelivered ? "Finalizado" : isReserved ? "En proceso" : "Lo quiero"}
+            {isUserBlocked ? "Bloqueado" : isReviewing ? "En revisión" : isDelivered ? "Finalizado" : isReserved ? (canViewReserved ? "Ver ficha" : "En proceso") : "Lo quiero"}
           </button>
         </div>
 

@@ -18,7 +18,7 @@ export default function SaleInventory({ article, onChange, onAcquireCredits }) {
   const [creditRequired, setCreditRequired] = useState(false);
   const [history, setHistory] = useState(null);
   const row = preferLatestArticle(article,current);
-  const remaining = row.inventory_limit - row.inventory_added;
+  const remaining = row.purchase_cycle_closed ? 0 : row.inventory_limit - row.inventory_added;
   const exhausted = row.inventory_available === 0 && row.inventory_reserved === 0;
   const deadline = publicationExpiresAt(row);
   const daysLeft = Math.max(0, Math.ceil((deadline - Date.now()) / DAY_MS));
@@ -95,7 +95,7 @@ export default function SaleInventory({ article, onChange, onAcquireCredits }) {
     </p>
     {quota && <p className="mt-1 text-sm">{quota.freeRemaining} publicaciones gratuitas de bienvenida · {quota.balance} créditos</p>}
     <p className="mt-1 text-sm">{row.inventory_added} de {row.inventory_limit} incorporadas · puedes agregar {remaining}</p>
-    {remaining === 0 && <p className="mt-1 text-sm">Has utilizado las {row.inventory_limit} unidades permitidas para esta publicación.</p>}
+    {remaining === 0 && !row.purchase_cycle_closed && <p className="mt-1 text-sm">Has utilizado las {row.inventory_limit} unidades permitidas para esta publicación.</p>}
     {renewable && <p className="mt-1 text-sm">Renueva la publicación para iniciar otro ciclo. {row.inventory_available > 0 && 'Las unidades disponibles se incluyen en el nuevo total.'}</p>}
     <div className="mt-3 flex flex-wrap items-end gap-2">
       <label className="text-sm">Cantidad

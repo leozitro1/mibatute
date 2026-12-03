@@ -1,3 +1,4 @@
+import PurchaseConfirmation from './PurchaseConfirmation.jsx';
 import {createSellerReputationReader} from './sellerReputation.js';
 import { articleImage } from '../seo/articleImage.js';
 import useProductTaxonomy from '../data/useProductTaxonomy.js';
@@ -26,6 +27,7 @@ import {recordArticleView} from './articleViews.js';
 import PublicationViews from './PublicationViews.jsx';
 import PublicationCountdown from './PublicationCountdown.jsx';
 import ProfileAvatar from './ProfileAvatar.jsx';
+import { isPurchaseReserved } from './catalogVisibility.js';
 import { isPublicationUnavailable } from './articleLifetime.js';
 
 import { detectarContenidoNoPermitido, buildViolationMessage } from "../utils/contentFilter";
@@ -135,6 +137,7 @@ export default function ProductDetail({
   const [message, setMessage] = useState("");
   const [msgContactError, setMsgContactError] = useState(null); // ✅ validación contacto en vivo
   const [interest, setInterest] = useState(1);
+  const [purchaseConfirmation, setPurchaseConfirmation] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeImg, setActiveImg] = useState(0);
   const [compactGallery, setCompactGallery] = useState(false);
@@ -209,7 +212,8 @@ export default function ProductDetail({
   const canViewProfilePhoto = !!photoViewer?.id && !photoViewer.is_anonymous;
 
   const tipoNorm = isSaleArticle(item) ? "venta" : "donacion";
-  const estadoNorm = normalizeEstado(item?.estado ?? item?.status ?? "disponible");
+  const reservedPurchase = isPurchaseReserved(item, publicationNow);
+  const estadoNorm = reservedPurchase ? "reservado" : normalizeEstado(item?.estado ?? item?.status ?? "disponible");
   const isReviewing = estadoNorm === "en_revision";
 
   const priceRaw = item?.price ?? item?.precio ?? item?.valor ?? 0;
@@ -225,7 +229,7 @@ export default function ProductDetail({
   const locationText =
     item?.location || (localidad && ciudad ? `${localidad}, ${ciudad}` : localidad || ciudad || "Ubicación");
 
-  const isExpired = isPublicationUnavailable(item, publicationNow);
+  const isExpired = !reservedPurchase && isPublicationUnavailable(item, publicationNow);
   const isAvailable = estadoNorm === "disponible" && !isExpired;
   const isPausado = String(item?.estado || item?.status || "").toLowerCase() === "pausado" || !!item?.pausado;
   const isGift = tipoNorm !== "venta";
@@ -559,8 +563,9 @@ export default function ProductDetail({
     submitLock.current = true;
     setIsSubmitting(true);
     try {
-      const result = await onContactSeller(item, interestQuantity);
-      if (!result?.success) alert(result?.error || 'No se pudo abrir la conversación.');
+      const result = await onContactSeller(item, purchaseConfirmation.quantity, purchaseConfirmation.price);
+      if (!result?.success) alert(result?.error || 'No se pudo confirmar tu solicitud.');
+      else setPurchaseConfirmation(null);
     } finally {
       submitLock.current = false;
       setIsSubmitting(false);
@@ -775,7 +780,7 @@ export default function ProductDetail({
             <span className={`product-detail-mode px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${tipoBadgeStyles}`}>
               {tipoNorm === "donacion" ? "Donación" : "Venta"}
             </span>
-            {(item.isFeatured || item.is_featured) && <span className="product-detail-featured">Destacado</span>}
+            {!reservedPurchase && (item.isFeatured || item.is_featured) && <span className="product-detail-featured">Destacado</span>}
             </div>
 
           </div>
@@ -1101,27 +1106,33 @@ export default function ProductDetail({
             </div>
           )}
 
+          {purchaseConfirmation && <PurchaseConfirmation title="Confirmar compra" product={titulo}
+            quantity={purchaseConfirmation.quantity} price={purchaseConfirmation.price} busy={isSubmitting}
+            onClose={() => setPurchaseConfirmation(null)} onConfirm={contactSeller} confirmLabel="Confirmar solicitud">
+            <p>El vendedor tiene 36 horas para responder. La compra requiere su aprobación y puedes cancelar antes de que acepte.</p>
+            <p>Mercaremate no realiza ningún cobro ni intermedia el pago. Si el vendedor acepta, acuerdan directamente el pago y la entrega.</p>
+          </PurchaseConfirmation>}
           {!requestPreview && !staffPreview && !isGift && onContactSeller && isAvailable && !isOwner && !isUnderReview && !isPausado && (
             <div className="mt-auto space-y-3 pt-6 border-t">
               <p className="text-sm font-semibold">{availableUnits === 0 ? (item?.inventory_reserved > 0 ? 'Sin unidades disponibles por ahora' : 'Agotado') : `${availableUnits} ${availableUnits === 1 ? 'unidad disponible' : 'unidades disponibles'}`}</p>
               {availableUnits > 1 && <label className="flex flex-wrap items-center gap-3 text-sm">
-                Cantidad de interés
+                Cantidad
                 <select className="rounded-lg border p-2" value={interestQuantity} onChange={event => setInterest(Number(event.target.value))}>
                   {Array.from({length: availableUnits}, (_, index) => <option key={index + 1}>{index + 1}</option>)}
                 </select>
-                <span>Total orientativo: {formatSalePrice(Number(priceRaw) * interestQuantity)}</span>
+                <span>Total: {formatSalePrice(Number(priceRaw) * interestQuantity)}</span>
               </label>}
               <button
-                onClick={contactSeller}
+                onClick={() => setPurchaseConfirmation({ quantity: interestQuantity, price: Number(priceRaw) })}
                 disabled={isSubmitting || availableUnits === 0}
                 className="w-full bg-forest-green text-white py-4 rounded-2xl font-black text-lg hover:shadow-xl hover:-translate-y-1 transition-all disabled:opacity-50"
                 type="button"
               >
-                {isSubmitting ? "Abriendo chat…" : "Contactar vendedor"}
+                {isSubmitting ? "Enviando…" : "Comprar"}
               </button>
 
               <p className="text-[10px] text-center text-gray-400 font-bold uppercase tracking-widest">
-                El precio es por unidad. Contactar es gratis. Acuerda el pago y la entrega con el vendedor.
+                El precio es por unidad. Acuerda el pago y la entrega con el vendedor.
               </p>
             </div>
           )}
