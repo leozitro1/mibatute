@@ -1,4 +1,17 @@
 {
+  "redirects": [
+    {
+      "source": "/:path((?!(?:auth|reset-password|gestion|api|assets|fonts)(?:/|$)|(?:app-version\\.json|advertising-preview\\.html|manifest\\.webmanifest)$).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "^(?:www\\.)?mibatute\\.com$"
+        }
+      ],
+      "destination": "https://mercaremate.com/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/",
