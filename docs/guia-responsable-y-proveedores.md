@@ -9,7 +9,7 @@ El responsable confirmó la ciudad de notificación y la recepción de correos e
 1. Define quién opera el servicio, decide las finalidades de los datos y responde por sus servicios. Si eres tú personalmente, se informa tu nombre completo y NIT del RUT. Si es una sociedad, se informa la razón social y NIT de esa sociedad. Una marca no sustituye al titular.
 2. Consulta el RUT y, si corresponde, el certificado de existencia y representación. Transcribe nombre y NIT con dígito de verificación. No publiques el RUT completo: no es necesario para este bloque.
 3. Designa una dirección física válida donde el titular pueda recibir notificaciones judiciales. No uses una dirección ficticia. Si necesitas un domicilio de notificaciones diferente al residencial, determina primero cuál puedes utilizar válidamente.
-4. Confirma teléfono y recepción del buzón info@mibatute.com. La propuesta usa ese mismo buzón para atención general y protección de datos, identificado con ambas funciones. No se creó otro correo ni se alteró SMTP.
+4. Confirma el teléfono. El buzón vigente para atención general y protección de datos es info@mercaremate.com.
 5. Actualiza la configuración del responsable con los datos confirmados. El bloque común se usa en las páginas legales y el pie enlaza a la identificación. Conserva una copia de cada versión con los datos que correspondían a esa fecha.
 
 ## Qué es un DPA y cómo comprobarlo

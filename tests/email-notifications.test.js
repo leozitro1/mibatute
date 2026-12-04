@@ -86,11 +86,14 @@ function fakeClient(items){
 const sample={id:id(100),to:'recipient@example.com',title:'Aviso',detail:'Solo información del destinatario.'};
 test('sender uses a stable idempotency key and a fixed safe destination',async()=>{
  const client=fakeClient([sample]);let payload,headers;
- const result=await deliverNotifications({client,apiKey:'test-only',from:'MiBatute <noreply@example.com>',max:1,fetcher:async(url,options)=>{
+ const result=await deliverNotifications({client,apiKey:'test-only',from:'Mercaremate <notificaciones@mercaremate.com>',max:1,fetcher:async(url,options)=>{
   assert.equal(url,'https://api.resend.com/emails');payload=JSON.parse(options.body);headers=options.headers;
   return new Response(JSON.stringify({id:'provider-id'}),{status:200});
  }});
- assert.equal(result.sent,1);assert.deepEqual(payload.to,[sample.to]);assert.equal(headers['Idempotency-Key'],`mibatute-event/${sample.id}`);
+ assert.equal(result.sent,1);
+ assert.equal(payload.from,'Mercaremate <notificaciones@mercaremate.com>');
+ assert.equal(payload.reply_to,'info@mercaremate.com');
+ assert.deepEqual(payload.to,[sample.to]);assert.equal(headers['Idempotency-Key'],`mibatute-event/${sample.id}`);
  assert.match(payload.text,/https:\/\/mercaremate.com/);assert.equal(client.finished[0].p_state,'sent');
 });
 test('quota failure and network ambiguity stop the batch without retries or leaking provider errors',async()=>{

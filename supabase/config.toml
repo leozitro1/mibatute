@@ -288,20 +288,28 @@ otp_expiry = 3600
 
 # Uncomment to customize email template
 [auth.email.template.confirmation]
-subject = "Confirma tu cuenta de Mercaremate"
+subject = "Confirma tu cuenta en Mercaremate"
 content_path = "./supabase/email-templates/confirm-signup.html"
 
 [auth.email.template.recovery]
-subject = "Recupera tu acceso a Mercaremate"
+subject = "Restablece tu contraseña de Mercaremate"
 content_path = "./supabase/email-templates/reset-password.html"
 
+[auth.email.template.email_change]
+subject = "Confirma tu nuevo correo de Mercaremate"
+content_path = "./supabase/email-templates/change-email.html"
+
+[auth.email.template.invite]
+subject = "Te invitaron a Mercaremate"
+content_path = "./supabase/email-templates/invite-user.html"
+
 [auth.email.template.magic_link]
-subject = "Tu acceso a Mercaremate"
+subject = "Tu enlace de acceso a Mercaremate"
 content_path = "./supabase/email-templates/magic-link.html"
 
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+[auth.email.template.reauthentication]
+subject = "{{ .Token }} es tu código de Mercaremate"
+content_path = "./supabase/email-templates/reauthentication.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]

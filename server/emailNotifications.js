@@ -1,3 +1,4 @@
+import {CONTACT_EMAIL} from '../src/config/availability.js';
 import {renderActivityEmail} from '../src/email/templates.js';
 
 export async function deliverNotifications({client,apiKey,from,fetcher=fetch,max=10}) {
@@ -10,7 +11,7 @@ export async function deliverNotifications({client,apiKey,from,fetcher=fetch,max
     try {
       const response=await fetcher('https://api.resend.com/emails',{
         method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json','Idempotency-Key':`mibatute-event/${item.id}`},
-        body:JSON.stringify({from,to:[item.to],...renderActivityEmail(item)}),
+        body:JSON.stringify({from,to:[item.to],reply_to:CONTACT_EMAIL,...renderActivityEmail(item)}),
         signal:AbortSignal.timeout(15000),
       });
       const body=await response.json().catch(()=>({}));

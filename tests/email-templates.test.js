@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {EMAIL_PREVIEWS,renderActivityEmail} from '../src/email/templates.js';
 
 test('every transactional email has matching HTML and plain text, context-specific safety and a canonical destination',()=>{
@@ -11,13 +12,16 @@ test('every transactional email has matching HTML and plain text, context-specif
   assert.match(text,/Tu seguridad primero/);assert.match(html,/Tu seguridad primero/);
   assert.match(html,/<html lang="es">/);assert.match(html,/max-width:600px/);
   const urls=[...html.matchAll(/href="([^"]+)"/g)].map(match=>match[1]);
-  assert.deepEqual(urls,['https://mercaremate.com/']);
-  assert.doesNotMatch(html,/<script|<img|<iframe|<form|<link|@import|url\(/i);
+  assert.deepEqual(urls,['https://mercaremate.com/','mailto:info@mercaremate.com']);
+  assert.deepEqual([...html.matchAll(/<img[^>]+src="([^"]+)"/gi)].map(match=>match[1]),
+   ['https://mercaremate.com/mercaremate-192.png']);
+  assert.match(text,/info@mercaremate\.com/);
+  assert.doesNotMatch(html,/<script|<iframe|<form|<link|@import|url\(/i);
  }
 });
 test('untrusted article text is escaped, never interpreted as markup, attributes or email header content',()=>{
  const {html,subject}=renderActivityEmail({kind:'published',title:'<img src=x onerror=alert(1)>\r\nBcc: victim',detail:'<a href="https://evil.example">&private</a>'});
- assert.doesNotMatch(html,/<img|onerror="|<a href="https:\/\/evil/);assert.match(html,/&lt;a href=&quot;https:\/\/evil/);
+ assert.doesNotMatch(html,/<img src=x|onerror="|<a href="https:\/\/evil/);assert.match(html,/&lt;a href=&quot;https:\/\/evil/);
  assert.doesNotMatch(subject,/[\r\n]/);
  assert.ok(html.length<30000);
 });
@@ -52,3 +56,24 @@ test('only paid top-up emails identify MITRIAPP without treating it as the legal
  assert.match(email.text,/revisión manual/);assert.match(email.text,/notificaciones/);assert.match(email.html,/insignia/);
  assert.doesNotMatch(email.text+email.html,/123456789|2005-01-01/);
  });
+
+test('Auth email HTML keeps the original dynamic actions and supported security variables',async()=>{
+ const variables={
+  'confirm-signup':['ConfirmationURL'], 'reset-password':['ConfirmationURL'],
+  'invite-user':['ConfirmationURL'], 'change-email':['NewEmail','ConfirmationURL'],
+  'magic-link':['ConfirmationURL','Token'], 'reauthentication':['Token'],
+  'password-changed':[], 'email-changed':['OldEmail','Email'],
+  'phone-changed':['OldPhone','Phone'],
+  'identity-linked':['Provider','Email'], 'identity-unlinked':['Provider','Email'],
+  'factor-enrolled':['FactorType'], 'factor-unenrolled':['FactorType'],
+ };
+ for(const [template,expected] of Object.entries(variables)){
+  const html=await readFile(new URL(`../supabase/email-templates/${template}.html`,import.meta.url),'utf8');
+  assert.deepEqual([...new Set([...html.matchAll(/{{\s*\.(\w+)\s*}}/g)].map(match=>match[1]))],expected,template);
+  assert.equal(html.includes('href="{{ .ConfirmationURL }}"'),expected.includes('ConfirmationURL'),template);
+  assert.match(html,/<html lang="es">/);
+  assert.match(html,/src="https:\/\/mercaremate\.com\/mercaremate-192\.png"/);
+  assert.match(html,/mailto:info@mercaremate\.com/);
+  assert.doesNotMatch(html,/www\.mibatute\.com|<script|<iframe|<form/i);
+ }
+});

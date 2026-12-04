@@ -91,7 +91,7 @@ test('operator identity endpoint only offers the contact channel, without disclo
     assert.equal(response.code, 410);
     assert.equal(response.headers['Cache-Control'], 'private, no-store');
     assert.deepEqual(Object.keys(response.body).sort(), ['email', 'message']);
-    assert.equal(response.body.email, 'info@mibatute.com');
+    assert.equal(response.body.email, 'info@mercaremate.com');
   }
   assert.equal(verify.mock.callCount(), 0);
 });

@@ -1,7 +1,7 @@
 import { CONTACT_EMAIL } from '../config/availability.js';
 
 // Legacy platform aliases are recognized without shipping old personal addresses as literals.
-const legacy = new Set(['52b143c3', 'd258c215', '4f2d8258']);
+const legacy = new Set(['52b143c3', 'd258c215', '4f2d8258', '4eb517a7']);
 function fingerprint(text) {
   let hash = 2166136261;
   for (const character of text.toLowerCase()) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
