@@ -19,7 +19,7 @@ import useMobileTextSize from './useMobileTextSize.js';
 import { attachAppHeaderScroll } from './appHeaderScroll.js';
 
 const BRAND_SLOGANS = [
-  'Compra libre. Vende sin comisiones.',
+  'Publica gratis. Vende sin comisiones.',
   'Publica, vende y quédate con el 100%.',
   'Tu producto, tu precio, tu ganancia.',
   'Vender no debería costarte una comisión.',

@@ -140,6 +140,9 @@ begin
  insert into public.publication_republications(article_id,owner_id,republished_at,expires_at)
  values(expiring_article,seller,expired_at-interval '60 days',expired_at);
  update public.articulos set publication_expires_at=expired_at where id=expiring_article;
+ assert (select free_used from public.sale_slot_counts(seller))=
+  (select free_used+1 from public.sale_slot_counts(seller,expiring_article)),
+  'La negociación abierta no conservó el cupo gratuito tras el vencimiento';
  filters:=jsonb_build_object('city','Bogotá','search','Control de Xbox para negociación abierta');
  assert public.market_catalog_visible(expiring_article);
  assert public.seo_article(expiring_article)->>'availability'='reservada';
@@ -165,6 +168,9 @@ begin
  perform public.cancel_sale_inventory_reservation(c1,'La negociación de prueba no se concretó.');
  assert public.seo_article(expiring_article)->>'availability'='reservada';
  perform public.sale_inventory_reservation(c2,'deliver');
+ assert (select free_used from public.sale_slot_counts(seller))=
+  (select free_used from public.sale_slot_counts(seller,expiring_article)),
+  'El cierre de la última negociación no liberó el cupo vencido';
  assert (select fulfilled_at is not null from public.sale_reservations where id=reservation_id);
  perform set_config('request.jwt.claim.sub',buyer2::text,true);
  insert into public.reputacion(reviewer_id,reviewed_id,articulo_id,sale_reservation_id,estrellas)

@@ -7,10 +7,10 @@ import './HowItWorks.css';
 import ReuseImpact from './ReuseImpact.jsx';
 
 const questions = [
-  ['¿Qué sucede al eliminar un anuncio?', 'Los créditos y las publicaciones de bienvenida que ya usaste no se devuelven. Eliminar una donación sin entrega no genera una bonificación.'],
+  ['¿Qué sucede al eliminar un anuncio?', 'Un anuncio gratuito libera su cupo cuando finaliza definitivamente. Los créditos ya utilizados no se devuelven. Eliminar una donación sin entrega no genera una bonificación.'],
   ['¿Quién fija el precio de un artículo?', 'Tú decides el precio de venta de tu artículo. En Mercaremate, el comprador y el vendedor acuerdan directamente el pago. Las donaciones se ofrecen gratis.'],
   ['¿Mercaremate cobra una comisión si vendo?', 'No. Mercaremate no descuenta un porcentaje del precio de tu artículo. El crédito se usa para una función concreta, como una publicación adicional o un destacado; no es una comisión por concretar una venta.'],
-  ['¿Cuándo se otorgan las publicaciones gratuitas?', 'Se asignan una sola vez al registrarte. Puedes usarlas para publicar o renovar ventas.'],
+  ['¿Cómo funcionan los cupos gratuitos?', 'Puedes reutilizar un cupo cuando finaliza definitivamente el ciclo. Las publicaciones pausadas y las reservadas con negociaciones abiertas conservan su cupo.'],
   ['¿Las 24 horas se reinician a medianoche?', 'No. Se cuentan las postulaciones gratuitas de las últimas 24 horas. Si usas una hoy a las 10:00 a. m., ese espacio vuelve a estar disponible mañana a las 10:00 a. m. La pantalla te indicará cuándo puedes volver a postularte gratis.'],
   ['¿Un crédito me asegura recibir una donación?', 'No. Una postulación adicional permite solicitar otro artículo disponible. Quien dona decide a quién entregarlo: pagar un crédito no te da prioridad ni garantiza que te elijan. El artículo donado sigue siendo gratis.'],
   ['¿Por qué limitar las solicitudes?', 'Los límites ayudan a reducir las solicitudes impulsivas y el acaparamiento. Además de las 2 postulaciones gratuitas en 24 horas, hay un máximo de 3 solicitudes pendientes a la vez, incluidas las que requieren créditos.'],
@@ -25,14 +25,15 @@ export default function HowItWorks({ onBack, reuseImpact }) {
     return () => { active = false; };
   }, []);
   const price = formatCOP(config?.unit_price_cop ?? CREDIT_UNIT_PRICE_COP) + ' COP';
-  const welcome = config?.welcome_allowance ?? 3;
+  const freeSlots = config?.welcome_allowance ?? 3;
+  const welcomeCredits = config?.welcome_credit_amount ?? 2;
   const days = config?.publication_days ?? 60;
   const donations = config?.donation_limit ?? 2;
   const costs = [
     ['Publicar una donación', 'Gratis', `Hasta ${donations} activas. Gana ${creditLabel(config?.donation_reward ?? 1)} al confirmar la entrega.`],
-    ['Publicaciones de bienvenida', 'Gratis', `${welcome} para cada cuenta nueva, asignadas una sola vez.`],
+    ['Cupos gratuitos permanentes', 'Gratis', `${freeSlots} publicaciones de venta simultáneas por cuenta.`],
     ['Publicar otra venta', creditLabel(config?.publication_cost ?? 1), `Cada ciclo dura ${days} días.`],
-    ['Renovar una publicación', creditLabel(config?.renewal_cost ?? 1), 'Se usa primero el beneficio de bienvenida disponible.'],
+    ['Renovar una publicación', `Gratis o ${creditLabel(config?.renewal_cost ?? 1)}`, 'La renovación es gratis con un cupo disponible si el ciclo era gratuito. Los ciclos pagados conservan su costo.'],
     ['Destacar una publicación', creditLabel(config?.feature_cost ?? 1), 'El destacado dura hasta el vencimiento del anuncio.'],
     ['Buscar, solicitar una compra y contactar al vendedor', 'Gratis', 'El pago y la entrega se acuerdan entre las partes.'],
     ['Postularte a 2 donaciones en 24 horas', 'Gratis', 'Son 2 postulaciones por persona.'],
@@ -47,7 +48,7 @@ export default function HowItWorks({ onBack, reuseImpact }) {
 
     <section className="how-summary" aria-label="Lo esencial">
       <div><Gift size={21} aria-hidden="true"/><span>Publicar donaciones</span><strong>Gratis</strong></div>
-      <div><Tag size={21} aria-hidden="true"/><span>Publicaciones de bienvenida</span><strong>{welcome} gratis</strong></div>
+      <div><Tag size={21} aria-hidden="true"/><span>Cupos de venta permanentes</span><strong>{freeSlots} gratis</strong></div>
       <div><Coins size={21} aria-hidden="true"/><span>Valor de 1 crédito</span><strong>{price}</strong></div>
     </section>
 
@@ -69,13 +70,13 @@ export default function HowItWorks({ onBack, reuseImpact }) {
     <div className="how-modes">
       <section className="how-card" aria-labelledby="how-sell">
         <div className="how-section-title"><Tag size={21} aria-hidden="true"/><h2 id="how-sell">Quiero vender</h2></div>
-        <p>Cada cuenta nueva recibe {welcome} publicaciones de bienvenida. Cada ciclo dura {days} días. Vende sin comisiones.</p>
+        <p>Mantén hasta {freeSlots} ventas publicadas gratis a la vez. Al confirmar tu cuenta nueva recibes {creditLabel(welcomeCredits)} de bienvenida. Cada ciclo dura {days} días. Vende sin comisiones.</p>
         <ol>
           <li><strong>Crea tu publicación.</strong> Agrega fotos reales, precio, ubicación y una descripción honesta del estado del artículo.</li>
           <li><strong>Revisa a las personas interesadas.</strong> Consulta sus perfiles y acuerda los detalles por el chat de Mercaremate.</li>
           <li><strong>Coordina la entrega.</strong> Confirma el acuerdo con la otra persona y marca la operación como finalizada cuando corresponda.</li>
         </ol>
-        <p className="how-callout">Cuando agotes el beneficio, publicar otra venta cuesta <strong>{creditLabel(config?.publication_cost ?? 1)}</strong>.</p>
+        <p className="how-callout">Cuando estén ocupados tus cupos, publicar otra venta cuesta <strong>{creditLabel(config?.publication_cost ?? 1)}</strong>.</p>
       </section>
       <section className="how-card" aria-labelledby="how-donate">
         <div className="how-section-title"><Gift size={21} aria-hidden="true"/><h2 id="how-donate">Quiero donar</h2></div>

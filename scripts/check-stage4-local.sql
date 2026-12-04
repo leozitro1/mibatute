@@ -111,20 +111,21 @@ begin
   if result->'article' is null then raise exception 'No pudo ocupar un cupo gratuito: %',result;end if;
  end loop;
  update public.cupos set saldo=0 where usuario_id=seller;
- if public.renew_sale_article(article,3,2,false)->>'code' is distinct from 'CONFIRM_RENEWAL'
-   or public.renew_sale_article(article,3,2,true,1)->>'code' is distinct from 'INSUFFICIENT_CREDITS'
+ if public.renew_sale_article(article,3,2,false)->>'code' is distinct from 'FREE_SLOT_UNAVAILABLE'
+   or public.renew_sale_article(article,3,2,true,1)->>'code' is distinct from 'FREE_SLOT_UNAVAILABLE'
    or (select inventory_cycle from public.articulos where id=article)<>2 then
-   raise exception 'Renovación sin cupo no bloqueada';
+   raise exception 'Renovación gratuita sin cupo no bloqueada';
  end if;
- update public.cupos set saldo=1 where usuario_id=seller;
- result:=public.renew_sale_article(article,5,2,true,1);
+ delete from public.articulos where id=(select id from public.articulos where owner_id=seller and id<>article and mode='venta'
+   order by created_at desc,id desc limit 1);
+ result:=public.renew_sale_article(article,5,2,true,0);
  if (result->'article'->>'inventory_cycle')::int is distinct from 3
     or (select saldo from public.cupos where usuario_id=seller)<>0
-    or (select credit_cost from public.sale_inventory_cycles where article_id=article and cycle=3)<>1 then
-  raise exception 'No consumió exactamente un cupo adicional';
+    or (select credit_cost from public.sale_inventory_cycles where article_id=article and cycle=3)<>0 then
+  raise exception 'No reutilizó el cupo libre';
  end if;
- assert (public.renew_sale_article(article,5,2,true,1)->>'alreadyRenewed')::boolean;
- assert (select saldo from public.cupos where usuario_id=seller)=0,'La repetición cobró otro crédito';
+ assert (public.renew_sale_article(article,5,2,true,0)->>'alreadyRenewed')::boolean;
+ assert (select saldo from public.cupos where usuario_id=seller)=0,'La repetición cobró crédito';
  update public.articulos set status='pausado',estado='pausado' where id=article;
  update public.articulos set status='disponible',estado='disponible' where id=article;
  if (select inventory_added from public.articulos where id=article)<>5 then raise exception 'Pausar reinició el contador';end if;
@@ -135,7 +136,7 @@ begin
  update public.cupos set saldo=1 where usuario_id=seller;
  result:=public.renew_sale_article(article,5,3,true,1);
  if (result->'article'->>'inventory_cycle')::int<>4 or (result->'article'->>'inventory_added')::int<>5
-  or (result->>'carried')::int<>5 or (result->>'cost')::int<>1 then
+  or (result->>'carried')::int<>5 or (result->>'cost')::int<>0 then
   raise exception 'La renovación temporal reinició el inventario';
  end if;
  perform public.sale_inventory_reservation(chat,'reserve',2);

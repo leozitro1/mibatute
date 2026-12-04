@@ -43,17 +43,13 @@ begin
   update public.articulos set description='Control original, caja incluida.',price=51000+cycle where id=article;
   update public.articulos set status='pausado',estado='pausado' where id=article;
   update public.articulos set status='disponible',estado='disponible' where id=article;
-  if (public.sale_publication_status()->>'freeRemaining')::int<>3-cycle
+  if (public.sale_publication_status()->>'freeRemaining')::int<>3
     or not exists(select 1 from public.articulos where id=article and inventory_added=5 and inventory_available=0 and inventory_sold=5)
-  then raise exception 'El ciclo % recuperó un cupo o reinició inventario',cycle;end if;
+  then raise exception 'El ciclo % no liberó el cupo o reinició inventario',cycle;end if;
  end loop;
- if public.renew_sale_article(article,5,3,false)->>'code' is distinct from 'CONFIRM_RENEWAL'
-    or public.renew_sale_article(article,5,3,true,1)->>'code' is distinct from 'INSUFFICIENT_CREDITS'
- then raise exception 'El cuarto ciclo no exigió crédito';end if;
- update public.cupos set saldo=1 where usuario_id=seller;
- result:=public.renew_sale_article(article,5,3,true,1);
- if (result->'article'->>'inventory_cycle')::int is distinct from 4 or (select saldo from public.cupos where usuario_id=seller)<>0
- then raise exception 'El cuarto ciclo no consumió exactamente un crédito';end if;
+ assert (public.renew_sale_article(article,5,3,false)->>'cost')::int=0,'Cotización gratuita incorrecta';
+ result:=public.renew_sale_article(article,5,3,true,0);
+ assert (result->'article'->>'inventory_cycle')::int=4 and (select saldo from public.cupos where usuario_id=seller)=0,'No renovó gratis';
  result:=public.publish_article_with_credit(draft||'{"mode":"donacion","price":0}',donor_article,false);
  if not exists(select 1 from public.articulos where id=donor_article and inventory_cycle is null)
     or (public.sale_publication_status()->>'freeLimit')::int<>3
@@ -64,7 +60,7 @@ begin
   raise exception 'El borrado conserva un bloqueo temporal obsoleto';
  end if;
  delete from public.articulos where id=article;
- if (public.sale_publication_status()->>'freeRemaining')::int<>0
+ if (public.sale_publication_status()->>'freeRemaining')::int<>3
     or (public.sale_publication_status()->>'freeLimit')::int<>3
     or (select count(*) from public.sale_inventory_cycles where article_id=article)<>4 then
   raise exception 'El borrado recuperó cupos o perdió el historial: %', public.sale_publication_status();
@@ -75,8 +71,8 @@ begin
  update public.articulos set status='reservado',estado='reservado',ganador_id=buyer where id=donor_article;
  update public.articulos set status='entregado',estado='entregado',delivered_at=now() where id=donor_article;
  assert (select saldo from public.cupos where usuario_id=seller)=1,'Bonificación incorrecta por donación completada';
- assert (public.sale_publication_status()->>'freeRemaining')::int=0,'La donación recuperó un cupo gratuito';
- raise notice 'Verificados tres ciclos gratuitos, cuarto con crédito, ediciones, agotamiento, borrado y donación.';
+ assert (public.sale_publication_status()->>'freeRemaining')::int=3,'La donación cambió los cupos de venta';
+ raise notice 'Verificados cuatro ciclos gratuitos sucesivos, ediciones, agotamiento, borrado y donación.';
 end;
 $$;
 rollback;

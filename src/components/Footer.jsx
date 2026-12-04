@@ -16,7 +16,7 @@ export default function Footer({ onHowItWorks, hideBrand = false }) {
           {!hideBrand && <Link to="/" className="inline-flex w-fit items-center" aria-label="Mercaremate, ir al inicio">
             <span>
               <img src="/mercaremate-logo-verde.svg" alt="" width="112" height="37" className="footer-brand" />
-              <span className="block text-xs text-gray-500">Compra libre. Vende sin comisiones.</span>
+              <span className="block text-xs text-gray-500">Publica gratis. Vende sin comisiones.</span>
             </span>
           </Link>}
           <nav aria-label="Enlaces del pie de página" className="site-footer-nav w-full">

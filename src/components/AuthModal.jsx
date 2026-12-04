@@ -411,6 +411,8 @@ export default function AuthModal({ isOpen, onClose, onLogin }) {
             </button>
           </div>
 
+          {isRegister && <p className="mb-4 text-center text-sm text-gray-600">Publica gratis y vende sin comisiones. Los créditos de bienvenida se abonan al confirmar el correo de tu cuenta nueva.</p>}
+
           {/* ===================== FORGOT PASSWORD ===================== */}
           {mode === "forgot" ? (
             <form className="space-y-4" onSubmit={handleForgotPassword}>

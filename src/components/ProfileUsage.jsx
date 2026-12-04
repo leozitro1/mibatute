@@ -8,6 +8,7 @@ import './ProfileUsage.css';
 
 const movementLabels = {
   reversion_recarga_wompi: 'Reversión de recarga', recarga_wompi: 'Recarga', recarga: 'Recarga', bonificacion_donacion: 'Bonificación por donación',
+  creditos_bienvenida: 'Créditos de bienvenida',
   renovacion_venta: 'Renovación de venta', publicacion_venta: 'Publicación de venta', destacado: 'Destacado',
 };
 
@@ -101,8 +102,9 @@ export default function ProfileUsage({ client, userId, refreshKey, active, showM
       : !status ? <p role="status">Consultando tus créditos…</p> : <>
         <div className="profile-usage-columns">
           <div>
-            <UsageBar label="Bienvenida" used={sales.freeLimit - sales.freeRemaining} limit={sales.freeLimit} icon={<Package size={15} strokeWidth={1.7} />} />
+            <UsageBar label="Cupos gratuitos" used={sales.freeUsed ?? sales.freeLimit - sales.freeRemaining} limit={sales.freeLimit} icon={<Package size={15} strokeWidth={1.7} />} />
             <small>{sales.freeRemaining} {sales.freeRemaining === 1 ? 'publicación gratuita restante' : 'publicaciones gratuitas restantes'}</small>
+            <small>{sales.paidPublications ?? 0} publicaciones con créditos · {sales.balance} créditos de saldo</small>
           </div>
           {Number.isInteger(sales.donationActive) && <div>
             <UsageBar label="Donaciones" used={sales.donationOccupied ?? sales.donationActive} limit={sales.donationLimit} icon={<Gift size={15} strokeWidth={1.7} />} />
@@ -117,8 +119,8 @@ export default function ProfileUsage({ client, userId, refreshKey, active, showM
         </div>
         <details className="profile-usage-help">
           <summary>Cómo funcionan tus créditos</summary>
-          <p>Publica por {creditLabel(sales.publication_cost)} después de usar tus publicaciones de bienvenida. Renueva por {creditLabel(sales.renewal_cost)} durante {sales.publication_days} días o destaca hasta el vencimiento por {creditLabel(sales.feature_cost)}.</p>
-          <p>Las publicaciones gratuitas de bienvenida se asignan una sola vez. Eliminar, pausar, vender o dejar vencer no las devuelve.</p>
+          <p>Las publicaciones adicionales cuestan {creditLabel(sales.publication_cost)}. Renovar una publicación pagada cuesta {creditLabel(sales.renewal_cost)}. Cada ciclo dura {sales.publication_days} días y destacar cuesta {creditLabel(sales.feature_cost)}.</p>
+          <p>Las publicaciones pausadas y las reservadas con una negociación abierta conservan su cupo. Cuando termina un ciclo gratuito, puedes reutilizar ese cupo para publicar o renovar.</p>
           <p>Publicar una donación es gratis. Puedes tener hasta {sales.donationLimit} donaciones activas. Al confirmar la entrega recibes {creditLabel(sales.donation_reward)}.</p>
           <p><strong>Postulaciones:</strong> tienes {donations.freeLimit} gratuitas en las últimas 24 horas. Cada cupo se recupera 24 horas después de utilizarlo. Cancelar o recibir un rechazo no recupera el cupo gratuito.</p>
           <p>{donations.pending} de {donations.maxPending} solicitudes pendientes.

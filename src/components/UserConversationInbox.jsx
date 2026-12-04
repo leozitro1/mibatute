@@ -166,7 +166,7 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,select
     {decision.action==='accept' ? <>
       <p>Comprador: {decision.row.other_name}{decision.row.buyer_rating!=null ? ` · Reputación: ${Number(decision.row.buyer_rating).toFixed(1)}/5` : ''}</p>
       <p>Las unidades se descuentan definitivamente de este ciclo. Si la negociación fracasa, no volverán a estar disponibles dentro del mismo ciclo. Aceptar no cuesta créditos y abre el chat para acordar el pago y la entrega.</p>
-      {decision.row.interested_units===decision.row.inventory_available && <p className="font-bold">Al comprometer las últimas unidades se cierra el ciclo. Deberás renovar para ofrecer el producto de nuevo.</p>}
+      {decision.row.interested_units===decision.row.inventory_available && <p className="font-bold">Al comprometer las últimas unidades se cierra el ciclo. Para volver a ofrecer el producto, renueva el ciclo. Si esta publicación es gratuita, necesitarás un cupo disponible. Si es pagada, renovar usa créditos.</p>}
     </> : <p>Se notificará a la otra persona y no se descontarán unidades ni créditos.</p>}
   </PurchaseConfirmation>}
  </section>;

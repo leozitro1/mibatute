@@ -87,11 +87,14 @@ begin
  insert into public.seller_registrations(user_id,legal_name,document_type,document_number,notification_address,phone,consent_version)
  values(account,'Vendedor de prueba','CC','PRUEBA-2026','Dirección de prueba','3001234567','seller-2026-11-10.1')
  on conflict(user_id) do nothing;
- update public.sale_welcome_entitlements set used=greatest(used,allowance) where owner_id=account;
+
  draft:=jsonb_build_object('mode','venta','title','Control de Xbox etapa seis','description','Control físico en buen estado.',
   'city','Bogotá','locality','Chapinero','price',50000,'location_reference','Cerca al parque principal',
   'imagenes',jsonb_build_array('https://example.com/stage6b.jpg'),'estado_producto',8,
   'category','Videojuegos y consolas','subcategory','Controles y periféricos de consolas','inventory_added',5);
+ for slot in 1..3 loop
+  assert (public.publish_article_with_credit(draft,gen_random_uuid(),false)->>'cost')::int=0;
+ end loop;
  result:=public.publish_article_with_credit(draft,listing,true);
  assert (result->>'cost')::int=1,'No se pudo publicar con crédito';
  perform public.confirm_article_feature(listing,1,date_trunc('milliseconds',(result->'article'->>'publication_expires_at')::timestamptz));

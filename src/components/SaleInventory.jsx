@@ -48,8 +48,8 @@ export default function SaleInventory({ article, onChange, onAcquireCredits }) {
             setMessage(`Necesitas ${creditLabel(offer.cost)} para renovar.`);
             return;
           }
-          const charge = offer.cost ? creditLabel(offer.cost) : 'una publicación gratuita de bienvenida';
-          if (!window.confirm(`¿Renovar hasta el ${commercialDate(offer.expiresAt)} usando ${charge}? El nuevo ciclo tendrá ${selectedQuantity} unidades, incluidas ${offer.carried} trasladadas.`)) return;
+          const charge = offer.cost ? `por ${creditLabel(offer.cost)}` : 'gratis con un cupo disponible';
+          if (!window.confirm(`¿Renovar hasta el ${commercialDate(offer.expiresAt)} ${charge}? El nuevo ciclo tendrá ${selectedQuantity} unidades, incluidas ${offer.carried} trasladadas.`)) return;
           result = await supabase.rpc('renew_sale_article', {...params,p_confirm:true,p_max_cost:offer.cost});
         } else result = {data:offer};
       } else {
@@ -60,6 +60,10 @@ export default function SaleInventory({ article, onChange, onAcquireCredits }) {
       if (result.error) throw result.error;
       if (result.data?.code === 'CONFIRM_RENEWAL') {
         setMessage('Cambió el costo de la renovación. Revisa y vuelve a confirmar.');
+        return;
+      }
+      if (result.data?.code === 'FREE_SLOT_UNAVAILABLE') {
+        setMessage('Para renovar gratis, libera primero un cupo de venta.');
         return;
       }
       if (result.data?.code === 'INSUFFICIENT_CREDITS') {
@@ -93,7 +97,7 @@ export default function SaleInventory({ article, onChange, onAcquireCredits }) {
     <p className="mt-1 text-sm">
       {row.inventory_available} disponibles · {row.inventory_reserved} reservadas · {row.inventory_sold} vendidas · {row.inventory_withdrawn} retiradas
     </p>
-    {quota && <p className="mt-1 text-sm">{quota.freeRemaining} publicaciones gratuitas de bienvenida · {quota.balance} créditos</p>}
+    {quota && <p className="mt-1 text-sm">{quota.freeRemaining} cupos gratuitos disponibles · {quota.balance} créditos</p>}
     <p className="mt-1 text-sm">{row.inventory_added} de {row.inventory_limit} incorporadas · puedes agregar {remaining}</p>
     {remaining === 0 && !row.purchase_cycle_closed && <p className="mt-1 text-sm">Has utilizado las {row.inventory_limit} unidades permitidas para esta publicación.</p>}
     {renewable && <p className="mt-1 text-sm">Renueva la publicación para iniciar otro ciclo. {row.inventory_available > 0 && 'Las unidades disponibles se incluyen en el nuevo total.'}</p>}

@@ -3,7 +3,8 @@ import { staffRpc } from './staffClient';
 
 const fields = [
   ['unit_price_cop','Precio individual (COP)',1,10000000],
-  ['welcome_allowance','Publicaciones gratuitas iniciales',0,100],
+  ['welcome_allowance','Cupos gratuitos permanentes',0,100],
+  ['welcome_credit_amount','Créditos de bienvenida para cuentas nuevas',0,100],
   ['publication_days','Vigencia de venta (días)',1,365],
   ['publication_cost','Costo de publicación (créditos)',1,100],
   ['renewal_cost','Costo de renovación (créditos)',1,100],

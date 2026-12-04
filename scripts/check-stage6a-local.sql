@@ -24,7 +24,7 @@ begin
   'category','Videojuegos y consolas','subcategory','Controles y periféricos de consolas','inventory_added',5);
  donation:=draft||'{"mode":"donacion","price":0}';
  perform set_config('request.jwt.claim.sub',seller::text,true);
- assert (public.sale_publication_status()->>'freeRemaining')::int=3,'Cuenta nueva sin tres beneficios';
+ assert (public.sale_publication_status()->>'freeRemaining')::int=3,'Cuenta nueva sin tres cupos';
  assert (public.publish_article_with_credit(draft,first,false)->>'cost')::int=0,'Primera venta no gratuita';
  assert (public.publish_article_with_credit(draft,second,false)->>'cost')::int=0,'Segunda venta no gratuita';
  assert (public.publish_article_with_credit(draft,third,false)->>'cost')::int=0,'Tercera venta no gratuita';
@@ -37,9 +37,12 @@ begin
  assert (select publication_expires_at from public.articulos where id=first)=deadline,'Reactivar cambió la vigencia';
  delete from public.articulos where id=second;
  perform public.sale_inventory_manage(first,'external_sale',5);
- assert (public.sale_publication_status()->>'freeRemaining')::int=0,'Borrado o venta devolvió cuota';
+ assert (public.sale_publication_status()->>'freeRemaining')::int=2,'Borrado o venta no liberó cupos';
  assert public.renew_sale_article(first,5,1,false)->>'code'='CONFIRM_RENEWAL','Renovación sin confirmación';
- assert public.renew_sale_article(first,5,1,true,1)->>'code'='INSUFFICIENT_CREDITS','Renovación sin saldo';
+ assert (public.renew_sale_article(first,5,1,false)->>'cost')::int=0,'Renovación gratuita cotizó un cargo';
+ assert (public.publish_article_with_credit(draft,gen_random_uuid(),false)->>'cost')::int=0;
+ assert (public.publish_article_with_credit(draft,gen_random_uuid(),false)->>'cost')::int=0;
+ assert public.renew_sale_article(first,5,1,true,0)->>'code'='FREE_SLOT_UNAVAILABLE','Renovación gratuita sin cupo';
 
  assert (public.publish_article_with_credit(donation,gift,false)->>'success')::boolean,'Donación inicial fallida';
  assert (public.publish_article_with_credit(donation,extra,false)->>'success')::boolean,'Segunda donación fallida';
@@ -76,9 +79,10 @@ begin
  assert (result->'article'->>'is_featured')::boolean and (result->>'balance')::int=2,'No se destacó con un crédito';
  result:=public.confirm_article_feature(paid,1,date_trunc('milliseconds',deadline));
  assert (result->>'balance')::int=2,'Se duplicó el consumo de destacado';
- result:=public.renew_sale_article(first,5,1,true,1);
+ perform public.sale_inventory_manage(paid,'external_sale',5);
+ result:=public.renew_sale_article(paid,5,1,true,1);
  assert (result->>'cost')::int=1 and (result->'article'->>'inventory_available')::int=5,'Renovación pagada incorrecta';
- assert (public.renew_sale_article(first,5,1,true,1)->>'alreadyRenewed')::boolean,'Renovación duplicada';
+ assert (public.renew_sale_article(paid,5,1,true,1)->>'alreadyRenewed')::boolean,'Renovación duplicada';
  assert (select saldo from public.cupos where usuario_id=seller)=1,'La renovación se debitó más de una vez';
 
  perform public.sale_inventory_reservation(chat,'reserve',2);
@@ -93,12 +97,13 @@ begin
  perform public.cancel_sale_inventory_reservation(chat,'Se cancela el encuentro de prueba.');
  assert (select inventory_available from public.articulos where id=third)=5,'No devolvió las unidades';
  insert into public.publication_republications(article_id,owner_id,republished_at,expires_at)
- values(paid,seller,now()-interval '61 days',now()-interval '1 day');
+ values(paid,seller,now()-interval '61 days',now()-interval '1 day')
+ on conflict(article_id) do update set republished_at=excluded.republished_at,expires_at=excluded.expires_at;
  update public.articulos set publication_expires_at=now()-interval '1 day' where id=paid;
- result:=public.renew_sale_article(paid,5,1,true,1);
+ result:=public.renew_sale_article(paid,5,2,true,1);
  assert (result->>'carried')::int=5 and not (result->'article'->>'is_featured')::boolean
   and (result->'article'->>'publication_expires_at')::timestamptz=now()+interval '1440 hours','Renovación vencida perdió inventario o destacado incorrecto';
- assert (select count(*) from public.sale_inventory_cycles where article_id=paid)=2,'No conservó ambos ciclos';
+ assert (select count(*) from public.sale_inventory_cycles where article_id=paid)=3,'No conservó los ciclos';
 
  -- Confirm an expired sale is hidden and cannot be contacted or highlighted.
  assert not (public.home_article_page(jsonb_build_object('sellerId',seller::text),1)->'featuredIds' ? third::text),'Un anuncio vencido sigue destacado';
@@ -133,7 +138,7 @@ begin
  assert (public.publish_article_with_credit(draft,extra,false)->>'cost')::int=0,'Falló publicación gratuita';
  perform public.sale_inventory_manage(extra,'external_sale',5);
  result:=public.renew_sale_article(extra,5,1,true,0);
- assert (result->>'cost')::int=0 and (public.sale_publication_status()->>'freeRemaining')::int=1,'La renovación no priorizó el beneficio gratuito';
+ assert (result->>'cost')::int=0 and (public.sale_publication_status()->>'freeRemaining')::int=2,'La renovación no reutilizó el cupo gratuito';
 
  select u.id into strict master from auth.users u join public.staff_accounts a on a.user_id=u.id
  where a.role='master' and a.active and u.raw_app_meta_data->>'local_fixture'='mibatute-master';
