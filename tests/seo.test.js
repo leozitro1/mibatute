@@ -12,7 +12,9 @@ test('public metadata uses the canonical domain; private and draft pages do not 
   assert.equal(metadataFor('/').index, false);
   assert.ok([...PRIVATE_PATHS, ...LEGAL_PATHS, '/desconocida'].every(path => !metadataFor(path).index));
   const head = renderHead(metadataFor('/'));
-  assert.match(head, /rel="canonical" href="https:\/\/www.mibatute.com\/"/);
+  assert.match(head, /rel="canonical" href="https:\/\/mercaremate.com\/"/);
+  assert.match(head, /property="og:url" content="https:\/\/mercaremate\.com\/"/);
+  assert.match(head, /"url":"https:\/\/mercaremate\.com"/);
   assert.match(head, /"inLanguage":"es-CO"/);
   assert.match(renderHead({ title: '<title>"', description: '<script>', path: '/', index: false }), /&lt;script&gt;/);
   assert.ok(!head.includes('aggregateRating'));
@@ -80,7 +82,7 @@ test('public HTTP rendering protects private pages and uses current inventory an
  assert.match(depleted.body,/"staticOnly":true/);
  assert.equal((await get('/producto/inexistente')).code,404);
  assert.match((await get('/ciudad/bogota')).body,/"@type":"ItemList"/);
- assert.match((await get('/sitemap.xml')).body,/sitemap-productos-1\.xml/);
+ assert.match((await get('/sitemap.xml')).body,/<loc>https:\/\/mercaremate\.com\/sitemap-productos-1\.xml<\/loc>/);
  assert.match((await get('/sitemap-productos-1.xml')).body,new RegExp(path));
  assert.doesNotMatch((await get('/robots.txt')).body,/Sitemap:/);
 });

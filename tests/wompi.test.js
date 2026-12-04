@@ -142,8 +142,8 @@ test('sandbox checkout requires a loopback database and return origin; productio
  assert.equal(wompiConfig({...local,WOMPI_ENVIRONMENT:'prod'}).checkoutEnabled,false);
  const url=new URL(checkoutUrl({reference:'MB-test',amount_in_cents:250000,currency:'COP',expires_at:'2030-01-01T00:00:00Z'},wompiConfig(local)));
  assert.equal(url.searchParams.has('redirect-url'),false);
- const productionUrl=new URL(checkoutUrl({reference:'MB-test',amount_in_cents:250000,currency:'COP',expires_at:'2026-11-01T00:00:00Z'},{...wompiConfig(local),localSandbox:false,returnOrigin:'https://www.mibatute.com'}));
- assert.equal(new URL(productionUrl.searchParams.get('redirect-url')).origin,'https://www.mibatute.com');
+ const productionUrl=new URL(checkoutUrl({reference:'MB-test',amount_in_cents:250000,currency:'COP',expires_at:'2026-11-01T00:00:00Z'},wompiConfig(configEnv)));
+ assert.equal(new URL(productionUrl.searchParams.get('redirect-url')).origin,'https://mercaremate.com');
 });
 
 test('updated packages quote exact totals and preserve older pending order amounts',async()=>{

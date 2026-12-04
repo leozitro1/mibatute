@@ -288,15 +288,15 @@ otp_expiry = 3600
 
 # Uncomment to customize email template
 [auth.email.template.confirmation]
-subject = "Confirma tu cuenta de MiBatute"
+subject = "Confirma tu cuenta de Mercaremate"
 content_path = "./supabase/email-templates/confirm-signup.html"
 
 [auth.email.template.recovery]
-subject = "Recupera tu acceso a MiBatute"
+subject = "Recupera tu acceso a Mercaremate"
 content_path = "./supabase/email-templates/reset-password.html"
 
 [auth.email.template.magic_link]
-subject = "Tu acceso a MiBatute"
+subject = "Tu acceso a Mercaremate"
 content_path = "./supabase/email-templates/magic-link.html"
 
 # [auth.email.template.invite]

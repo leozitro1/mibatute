@@ -11,7 +11,7 @@ test('every transactional email has matching HTML and plain text, context-specif
   assert.match(text,/Tu seguridad primero/);assert.match(html,/Tu seguridad primero/);
   assert.match(html,/<html lang="es">/);assert.match(html,/max-width:600px/);
   const urls=[...html.matchAll(/href="([^"]+)"/g)].map(match=>match[1]);
-  assert.deepEqual(urls,['https://www.mibatute.com/']);
+  assert.deepEqual(urls,['https://mercaremate.com/']);
   assert.doesNotMatch(html,/<script|<img|<iframe|<form|<link|@import|url\(/i);
  }
 });

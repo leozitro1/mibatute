@@ -1,7 +1,8 @@
 import {WOMPI_MERCHANT_NOTICE} from '../config/paymentMerchant.js';
 import {CREDIT_UNIT_PRICE_COP,formatCOP} from '../config/creditPricing.js';
+import { SITE_URL } from '../seo/publicSite.js';
 
-const SITE = 'https://www.mibatute.com/';
+const SITE = new URL('/', SITE_URL).href;
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const content = {
  account_verified: {

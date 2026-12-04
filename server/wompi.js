@@ -1,5 +1,6 @@
 import process from 'node:process';
 import {Buffer} from 'node:buffer';
+import {OFFICIAL_SITE_ORIGIN} from '../src/seo/publicSite.js';
 import {PAID_TOPUPS_ENABLED} from '../src/config/availability.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
@@ -17,7 +18,7 @@ export function wompiConfig(env = process.env) {
     && env.WOMPI_INTEGRITY_SECRET?.startsWith(`${prefix}_integrity_`)
     && env.WOMPI_EVENTS_SECRET?.startsWith(`${prefix}_events_`)
     && !!env.SUPABASE_SERVICE_ROLE_KEY;
-  let localSandbox=false,returnOrigin='https://www.mibatute.com';
+  let localSandbox=false,returnOrigin=OFFICIAL_SITE_ORIGIN;
   try {
     const backend=new URL(url),origin=new URL(env.WOMPI_RETURN_ORIGIN||'http://127.0.0.1:5174');
     const loopback=host=>['127.0.0.1','localhost','[::1]'].includes(host);
@@ -37,7 +38,7 @@ export function checkoutUrl(order, config) {
   for (const [key,value] of Object.entries({ 'public-key': config.publicKey, currency: order.currency,
     'amount-in-cents': order.amount_in_cents, reference: order.reference,
     'expiration-time': order.expires_at, 'signature:integrity': signature })) url.searchParams.set(key,String(value));
-  const redirect=new URL('/',config.returnOrigin||'https://www.mibatute.com');redirect.searchParams.set('wompi_return','1');redirect.searchParams.set('reference',order.reference);
+  const redirect=new URL('/',config.returnOrigin||OFFICIAL_SITE_ORIGIN);redirect.searchParams.set('wompi_return','1');redirect.searchParams.set('reference',order.reference);
   if(!config.localSandbox)url.searchParams.set('redirect-url',redirect.href);
   return url.href;
 }

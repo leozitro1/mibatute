@@ -91,7 +91,7 @@ test('sender uses a stable idempotency key and a fixed safe destination',async()
   return new Response(JSON.stringify({id:'provider-id'}),{status:200});
  }});
  assert.equal(result.sent,1);assert.deepEqual(payload.to,[sample.to]);assert.equal(headers['Idempotency-Key'],`mibatute-event/${sample.id}`);
- assert.match(payload.text,/https:\/\/www.mibatute.com/);assert.equal(client.finished[0].p_state,'sent');
+ assert.match(payload.text,/https:\/\/mercaremate.com/);assert.equal(client.finished[0].p_state,'sent');
 });
 test('quota failure and network ambiguity stop the batch without retries or leaking provider errors',async()=>{
  for(const mode of ['quota','network']){

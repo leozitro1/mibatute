@@ -8,8 +8,9 @@ export function sharedArticleId(href) {
 
 export function articleShareUrl(id, href, slug) {
   if (!ARTICLE_ID.test(String(id || ''))) return null;
-  const origin = new URL(href).origin;
-  if (slug && /^[a-z0-9-]+$/.test(slug)) return new URL(productPath(id,slug),/^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(href).hostname) ? origin : SITE_URL).href;
+  const current = new URL(href);
+  const origin = ['localhost','127.0.0.1','[::1]'].includes(current.hostname) ? current.origin : SITE_URL;
+  if (slug && /^[a-z0-9-]+$/.test(slug)) return new URL(productPath(id,slug),origin).href;
   const url = new URL('/', origin);
   url.searchParams.set('articulo', id);
   return url.href;

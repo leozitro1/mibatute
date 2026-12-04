@@ -4,11 +4,13 @@ import { articleShareUrl, sharedArticleId, shareArticle } from '../src/component
 
 const id = 'f21a24a9-63f0-4c21-9f31-b8ca7f5f7031';
 const href = 'https://www.mibatute.com/gestion/direccion?reference=private&wompi_return=1&design=propuesta#private';
-const url = `https://www.mibatute.com/?articulo=${id}`;
+const url = `https://mercaremate.com/?articulo=${id}`;
 
 test('sharing creates an article link without private parameters or admin paths', () => {
   assert.equal(articleShareUrl(id, href), url);
   assert.equal(sharedArticleId(url), id);
+  assert.equal(sharedArticleId(`https://www.mibatute.com/?articulo=${id}`), id);
+  assert.equal(articleShareUrl(id, href, 'mesa'), `https://mercaremate.com/producto/mesa-${id}`);
   assert.equal(sharedArticleId('https://www.mibatute.com/?articulo=invalid'), null);
   assert.equal(articleShareUrl('invalid', href), null);
   assert.equal(articleShareUrl(id, 'http://127.0.0.1:5174/'), `http://127.0.0.1:5174/?articulo=${id}`);
