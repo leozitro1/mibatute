@@ -535,3 +535,16 @@ test('publication review uses configured prices and forwards the confirmed maxim
  }};
  await commitPublication(client,{article:{mode:'venta'},requestId:'request',feature:true,maxCost:quote.total});
 });
+
+test('a free multi-unit quote includes one inventory unlock and separates the highlight charge', async () => {
+ const status={requiresCredit:false,balance:2,free_inventory_units:1,units_limit:5,inventory_unlock_cost:1};
+ const single=publicationQuote(status,'venta',false,1);
+ assert.equal(single.total,0);
+ const unlock=publicationQuote(status,'venta',true,5);
+ assert.equal(unlock.unlockCost,1);
+ assert.equal(unlock.featureCost,1);
+ assert.equal(unlock.total,2);
+ assert.equal(unlock.sufficient,true);
+ assert.equal(publicationQuote({...status,requiresCredit:true},'venta',true,5).unlockCost,0);
+ assert.equal(publicationQuote(status,'donacion',true,5).unlockCost,0);
+});

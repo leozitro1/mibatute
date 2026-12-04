@@ -1,4 +1,7 @@
 begin;
+-- These legacy multi-unit cases exercise other rules with the former fixture allowance.
+-- The production default and the new billing rules are tested in check-sale-inventory-unlock-local.sql.
+update public.market_commercial_settings set free_inventory_units=5;
 do $$
 declare seller uuid:=gen_random_uuid(); buyer uuid:=gen_random_uuid(); buyer2 uuid:=gen_random_uuid();
  article uuid:=gen_random_uuid(); draft jsonb; c1 uuid; c2 uuid; req uuid; other_req uuid; second_article uuid:=gen_random_uuid(); expiring_article uuid;

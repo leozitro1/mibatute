@@ -1,4 +1,7 @@
 begin;
+-- These legacy multi-unit cases exercise other rules with the former fixture allowance.
+-- The production default and the new billing rules are tested in check-sale-inventory-unlock-local.sql.
+update public.market_commercial_settings set free_inventory_units=5;
 set local client_min_messages=warning;
 do $$
 declare seller uuid; buyer uuid; outsider uuid; item uuid:=gen_random_uuid(); chat uuid;

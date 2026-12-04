@@ -11,6 +11,7 @@ const questions = [
   ['¿Quién fija el precio de un artículo?', 'Tú decides el precio de venta de tu artículo. En Mercaremate, el comprador y el vendedor acuerdan directamente el pago. Las donaciones se ofrecen gratis.'],
   ['¿Mercaremate cobra una comisión si vendo?', 'No. Mercaremate no descuenta un porcentaje del precio de tu artículo. El crédito se usa para una función concreta, como una publicación adicional o un destacado; no es una comisión por concretar una venta.'],
   ['¿Cómo funcionan los cupos gratuitos?', 'Puedes reutilizar un cupo cuando finaliza definitivamente el ciclo. Las publicaciones pausadas y las reservadas con negociaciones abiertas conservan su cupo.'],
+  ['¿Cuándo debo desbloquear el inventario?', 'Cada ciclo gratuito incluye una unidad. Puedes usar un crédito para vender hasta cinco unidades del mismo producto en ese ciclo. Los ciclos pagados incluyen el inventario desbloqueado.'],
   ['¿Las 24 horas se reinician a medianoche?', 'No. Se cuentan las postulaciones gratuitas de las últimas 24 horas. Si usas una hoy a las 10:00 a. m., ese espacio vuelve a estar disponible mañana a las 10:00 a. m. La pantalla te indicará cuándo puedes volver a postularte gratis.'],
   ['¿Un crédito me asegura recibir una donación?', 'No. Una postulación adicional permite solicitar otro artículo disponible. Quien dona decide a quién entregarlo: pagar un crédito no te da prioridad ni garantiza que te elijan. El artículo donado sigue siendo gratis.'],
   ['¿Por qué limitar las solicitudes?', 'Los límites ayudan a reducir las solicitudes impulsivas y el acaparamiento. Además de las 2 postulaciones gratuitas en 24 horas, hay un máximo de 3 solicitudes pendientes a la vez, incluidas las que requieren créditos.'],
@@ -32,7 +33,8 @@ export default function HowItWorks({ onBack, reuseImpact }) {
   const costs = [
     ['Publicar una donación', 'Gratis', `Hasta ${donations} activas. Gana ${creditLabel(config?.donation_reward ?? 1)} al confirmar la entrega.`],
     ['Cupos gratuitos permanentes', 'Gratis', `${freeSlots} publicaciones de venta simultáneas por cuenta.`],
-    ['Publicar otra venta', creditLabel(config?.publication_cost ?? 1), `Cada ciclo dura ${days} días.`],
+    ['Publicar otra venta', creditLabel(config?.publication_cost ?? 1), `Incluye inventario desbloqueado. Cada ciclo dura ${days} días.`],
+    ['Desbloquear inventario de un ciclo gratuito', creditLabel(config?.inventory_unlock_cost ?? 1), `Incluye hasta ${config?.units_limit ?? 5} unidades en el ciclo actual.`],
     ['Renovar una publicación', `Gratis o ${creditLabel(config?.renewal_cost ?? 1)}`, 'La renovación es gratis con un cupo disponible si el ciclo era gratuito. Los ciclos pagados conservan su costo.'],
     ['Destacar una publicación', creditLabel(config?.feature_cost ?? 1), 'El destacado dura hasta el vencimiento del anuncio.'],
     ['Buscar, solicitar una compra y contactar al vendedor', 'Gratis', 'El pago y la entrega se acuerdan entre las partes.'],
@@ -70,7 +72,7 @@ export default function HowItWorks({ onBack, reuseImpact }) {
     <div className="how-modes">
       <section className="how-card" aria-labelledby="how-sell">
         <div className="how-section-title"><Tag size={21} aria-hidden="true"/><h2 id="how-sell">Quiero vender</h2></div>
-        <p>Mantén hasta {freeSlots} ventas publicadas gratis a la vez. Al confirmar tu cuenta nueva recibes {creditLabel(welcomeCredits)} de bienvenida. Cada ciclo dura {days} días. Vende sin comisiones.</p>
+        <p>Mantén hasta {freeSlots} publicaciones gratuitas permanentes con {config?.free_inventory_units ?? 1} unidad por producto. Al confirmar tu cuenta nueva recibes {creditLabel(welcomeCredits)} de bienvenida. Usa tus créditos para publicar más productos, desbloquear inventario o destacar tus anuncios. Cada ciclo dura {days} días. Vende sin comisiones.</p>
         <ol>
           <li><strong>Crea tu publicación.</strong> Agrega fotos reales, precio, ubicación y una descripción honesta del estado del artículo.</li>
           <li><strong>Revisa a las personas interesadas.</strong> Consulta sus perfiles y acuerda los detalles por el chat de Mercaremate.</li>

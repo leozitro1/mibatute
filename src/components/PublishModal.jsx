@@ -12,6 +12,7 @@ import useLocations from "../data/useLocations.js";
 import { productCondition } from "./productCondition.js";
 import { articleSize } from "../data/articleSizes.js";
 import ArticleFields from "./ArticleFields";
+import InventoryUnlockConfirmation from "./InventoryUnlockConfirmation.jsx";
 import PhotoOrderControls from "./PhotoOrderControls.jsx";
 import { movePhoto } from "./photoOrder.js";
 import { PUBLICATION_STEPS, publicationStepError } from "./publicationSteps.js";
@@ -154,14 +155,25 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
   const [limitError, setLimitError] = useState('');
   const [usePublicationCredit, setUsePublicationCredit] = useState(false);
   const [featureOnPublish,setFeatureOnPublish] = useState(false);
-  const quote = publicationQuote(publicationLimit,selectedMode,featureOnPublish);
+  const [unlockQuantity,setUnlockQuantity] = useState(null);
+  const [authorizedUnlockCost,setAuthorizedUnlockCost] = useState(null);
+  const quote = publicationQuote(publicationLimit,selectedMode,featureOnPublish,formData.inventoryQuantity);
+  const selectInventoryQuantity = quantity => {
+    const next = publicationQuote(publicationLimit,selectedMode,featureOnPublish,quantity);
+    if (next.unlockCost && next.unlockCost !== authorizedUnlockCost) {
+      setUnlockQuantity(quantity);
+      return;
+    }
+    if (!next.unlockCost) setAuthorizedUnlockCost(null);
+    setFormData(previous => ({...previous,inventoryQuantity:quantity}));
+  };
   const publicationRequest = useRef(null);
   const publicationSubmitLock = useRef(false);
   useEffect(() => {
     if (!isOpen || !user?.id) return;
     let active = true;
     publicationRequest.current = crypto.randomUUID();
-    Promise.resolve().then(() => { if (active) { setPublicationLimit(null); setLimitError(''); setUsePublicationCredit(false); setFeatureOnPublish(false); } });
+    Promise.resolve().then(() => { if (active) { setPublicationLimit(null); setLimitError(''); setUsePublicationCredit(false); setFeatureOnPublish(false); setAuthorizedUnlockCost(null); setUnlockQuantity(null); } });
     publicationStatus(supabase).then(status => { if (active) setPublicationLimit(status); })
       .catch(error => { if (active) setLimitError(error.message); });
     return () => { active = false; };
@@ -447,6 +459,10 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
       return alert('No tienes créditos suficientes. Puedes recargar desde tu perfil.');
     }
 
+    if (quote.unlockCost && quote.unlockCost !== authorizedUnlockCost) {
+      setUnlockQuantity(formData.inventoryQuantity);
+      return;
+    }
     if(!quote.sufficient){setStepError('Revisa tu saldo o quita el destacado antes de publicar.');return;}
 
     // ✅ Validar que la descripción no tenga datos de contacto
@@ -481,6 +497,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
         estado_producto: formData.conditionScore,
         catalog_attributes: formData.catalogAttributes || {},
         inventory_added: Math.min(formData.inventoryQuantity || 1, inventoryLimit),
+        max_inventory_unlock_cost: quote.unlockCost ? authorizedUnlockCost : null,
         size_class: formData.sizeClass || null,
         is_featured: false,
       };
@@ -513,8 +530,8 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
 
       if (!res?.success) {
         if(res?.code===SELLER_REGISTRATION_REQUIRED){setSellerFormOpen(true);return;}
-        if (['PUBLICATION_CREDIT_REQUIRED','INSUFFICIENT_CREDITS','QUOTE_CHANGED'].includes(res?.code)) {
-          setPublicationLimit(res); setUsePublicationCredit(false); setFeatureOnPublish(false);
+        if (['PUBLICATION_CREDIT_REQUIRED','INSUFFICIENT_CREDITS','QUOTE_CHANGED','INVENTORY_UNLOCK_REQUIRED'].includes(res?.code)) {
+          setPublicationLimit(res); setUsePublicationCredit(false); setFeatureOnPublish(false); setAuthorizedUnlockCost(null);
         }
         alert("Error: " + (res?.error || "No se pudo publicar"));
         return;
@@ -610,9 +627,10 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
             {step === 2 && selectedMode === 'venta' && <label className="block text-sm">
               Unidades idénticas · precio por unidad
               <select className="mt-1 block w-full rounded-xl border p-3" value={Math.min(formData.inventoryQuantity || 1, inventoryLimit)}
-                onChange={event => setFormData(previous => ({...previous,inventoryQuantity:Number(event.target.value)}))}>
+                disabled={!publicationLimit || !!limitError} onChange={event => selectInventoryQuantity(Number(event.target.value))}>
                 {Array.from({length:inventoryLimit},(_, index) => <option key={index+1}>{index+1}</option>)}
               </select>
+              <small className="mt-1 block">{quote.publicationCost ? 'Inventario desbloqueado incluido en la publicación pagada.' : `Tu publicación gratuita incluye ${quote.included} unidad(es) por ciclo.`}</small>
             </label>}
             {step===4&&<>
             <section className="publish-review" aria-label="Resumen de tu publicación">
@@ -637,7 +655,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
               </>}
             </div>
             <aside className="publish-highlight-note"><Sparkles size={20} aria-hidden="true"/><div><strong>Dale más visibilidad a tu publicación</strong><p>Destaca por <b>{creditLabel(publicationLimit?.feature_cost ?? 1)}</b> hasta {publicationLimit?.featureUntil ? commercialDate(selectedMode === 'donacion' ? Date.now() + 60 * 86400000 : publicationLimit.featureUntil) : 'el vencimiento del anuncio'}.</p><button type="button" className="publish-feature-toggle" aria-pressed={featureOnPublish} disabled={!featureOnPublish&&(!quote.canAddFeature||!!limitError)} onClick={()=>{setFeatureOnPublish(value=>!value);setStepError('');}}>{featureOnPublish?<><Check size={16} aria-hidden="true"/>Destacado seleccionado · Quitar</>:<>Destacar por {creditLabel(publicationLimit?.feature_cost ?? 1)}</>}</button>{!quote.canAddFeature&&!featureOnPublish&&publicationLimit&&<p>No tienes saldo suficiente para añadir el destacado. Puedes continuar sin seleccionarlo.</p>}</div></aside>
-            <div className="publish-cost-summary" aria-live="polite"><span>Publicación: <b>{quote.publicationCost?creditLabel(quote.publicationCost):'Gratis'}</b></span><span>Destacado: <b>{featureOnPublish?creditLabel(quote.featureCost):'No seleccionado'}</b></span><strong>Total al confirmar: {quote.total} {quote.total===1?'crédito':'créditos'}</strong><span>Saldo disponible: {quote.balance} {quote.balance===1?'crédito':'créditos'}</span>{featureOnPublish&&!quote.sufficient&&<p role="alert">Tu saldo no alcanza para ambas opciones. Quita el destacado o revisa tus créditos.</p>}</div>
+            <div className="publish-cost-summary" aria-live="polite"><span>Publicación: <b>{quote.publicationCost?creditLabel(quote.publicationCost):'Gratis'}</b></span><span>Inventario: <b>{quote.unlockCost ? creditLabel(quote.unlockCost) : quote.publicationCost ? 'Incluido' : 'Gratuito'}</b></span><span>Destacado: <b>{featureOnPublish?creditLabel(quote.featureCost):'No seleccionado'}</b></span><strong>Total al confirmar: {quote.total} {quote.total===1?'crédito':'créditos'}</strong><span>Saldo disponible: {quote.balance} {quote.balance===1?'crédito':'créditos'}</span>{featureOnPublish&&!quote.sufficient&&<p role="alert">Tu saldo no alcanza para ambas opciones. Quita el destacado o revisa tus créditos.</p>}</div>
             <p className="publish-review-hint">Vende sin comisiones. Al eliminar un anuncio gratuito disponible se libera su cupo. Los créditos utilizados se conservan en el historial.</p>
             <p className="publish-review-hint">El costo indicado se descuenta al confirmar la publicación. Coordina la entrega y el pago por el chat, compartiendo solo lo necesario.</p>
             </>}
@@ -646,6 +664,13 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
               <button type="submit" className="publish-wizard-next bg-forest-green" disabled={isSubmitting||isCropping||cropOpen||(step===4&&((selectedMode==='donacion'&&publicationLimit?.donationRemaining===0)||!publicationLimit||!!limitError||!quote.sufficient||(selectedMode==='venta'&&publicationLimit.requiresCredit&&(!usePublicationCredit||publicationLimit.balance<quote.publicationCost))))}>{step===4?(isSubmitting?'Publicando…':featureOnPublish?`Publicar y destacar · ${quote.total} ${quote.total===1?'crédito':'créditos'}`:quote.publicationCost?`Publicar con ${creditLabel(quote.publicationCost)}`:'Publicar gratis'):<>Continuar<ArrowRight size={16} aria-hidden="true"/></>}</button>
             </div>
           </form>}
+          {unlockQuantity != null && <InventoryUnlockConfirmation included={quote.included}
+            offer={{cost:publicationLimit?.inventory_unlock_cost ?? 1,balance:quote.balance,unitsLimit:inventoryLimit}}
+            onClose={()=>setUnlockQuantity(null)} onConfirm={()=>{
+              setAuthorizedUnlockCost(publicationLimit?.inventory_unlock_cost ?? 1);
+              setFormData(previous=>({...previous,inventoryQuantity:unlockQuantity}));
+              setUnlockQuantity(null);
+            }}/>}
         </div>
       </div>
 

@@ -1,5 +1,8 @@
 -- Run only against the local Supabase fixture database. Every write is rolled back.
 begin;
+-- These legacy multi-unit cases exercise other rules with the former fixture allowance.
+-- The production default and the new billing rules are tested in check-sale-inventory-unlock-local.sql.
+update public.market_commercial_settings set free_inventory_units=5;
 do $$
 declare seller uuid;buyer uuid;other_buyer uuid; dispute uuid; first_article uuid:=gen_random_uuid(); article uuid:=gen_random_uuid();
  chat uuid;second_chat uuid;r uuid;pickup uuid;master uuid;staff_session uuid:=gen_random_uuid();draft jsonb;result jsonb;owner_balance integer;

@@ -9,7 +9,9 @@ const fields = [
   ['publication_cost','Costo de publicación (créditos)',1,100],
   ['renewal_cost','Costo de renovación (créditos)',1,100],
   ['feature_cost','Costo de destacado (créditos)',1,100],
-  ['units_limit','Unidades por ciclo',1,100],
+  ['units_limit','Unidades por ciclo',1,5],
+  ['free_inventory_units','Unidades incluidas en un ciclo gratuito',1,5],
+  ['inventory_unlock_cost','Desbloqueo de inventario (créditos)',1,100],
   ['donation_limit','Donaciones activas',1,100],
   ['donation_reward','Bonificación por entrega (créditos)',1,100],
 ];

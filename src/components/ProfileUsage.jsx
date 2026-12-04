@@ -9,6 +9,7 @@ import './ProfileUsage.css';
 const movementLabels = {
   reversion_recarga_wompi: 'Reversión de recarga', recarga_wompi: 'Recarga', recarga: 'Recarga', bonificacion_donacion: 'Bonificación por donación',
   creditos_bienvenida: 'Créditos de bienvenida',
+  desbloqueo_inventario: 'Desbloqueo de inventario',
   renovacion_venta: 'Renovación de venta', publicacion_venta: 'Publicación de venta', destacado: 'Destacado',
 };
 
@@ -120,6 +121,7 @@ export default function ProfileUsage({ client, userId, refreshKey, active, showM
         <details className="profile-usage-help">
           <summary>Cómo funcionan tus créditos</summary>
           <p>Las publicaciones adicionales cuestan {creditLabel(sales.publication_cost)}. Renovar una publicación pagada cuesta {creditLabel(sales.renewal_cost)}. Cada ciclo dura {sales.publication_days} días y destacar cuesta {creditLabel(sales.feature_cost)}.</p>
+          <p>Cada ciclo gratuito incluye {sales.free_inventory_units ?? 1} unidad. Por {creditLabel(sales.inventory_unlock_cost ?? 1)} puedes desbloquear hasta {sales.units_limit ?? 5} unidades del mismo producto durante ese ciclo. Los ciclos pagados incluyen el inventario desbloqueado.</p>
           <p>Las publicaciones pausadas y las reservadas con una negociación abierta conservan su cupo. Cuando termina un ciclo gratuito, puedes reutilizar ese cupo para publicar o renovar.</p>
           <p>Publicar una donación es gratis. Puedes tener hasta {sales.donationLimit} donaciones activas. Al confirmar la entrega recibes {creditLabel(sales.donation_reward)}.</p>
           <p><strong>Postulaciones:</strong> tienes {donations.freeLimit} gratuitas en las últimas 24 horas. Cada cupo se recupera 24 horas después de utilizarlo. Cancelar o recibir un rechazo no recupera el cupo gratuito.</p>

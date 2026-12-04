@@ -17,14 +17,16 @@ export async function commitPublication(client, { article, requestId, useCredit 
   return data;
 }
 
-export function publicationQuote(status,mode,feature=false) {
+export function publicationQuote(status,mode,feature=false, quantity=1) {
   const publicationCost=mode==='venta'&&status?.requiresCredit?(status.publication_cost ?? 1):0;
+  const included = Math.min(status?.free_inventory_units ?? 1, status?.units_limit ?? 5);
+  const unlockCost = mode==='venta' && !publicationCost && quantity>included ? (status?.inventory_unlock_cost ?? 1) : 0;
   const featureUnitCost=status?.feature_cost ?? 1;
   const featureCost=feature?featureUnitCost:0;
   const balance=Number.isInteger(status?.balance)?Math.max(0,status.balance):0;
-  return {publicationCost,featureCost,total:publicationCost+featureCost,balance,
-    canAddFeature:!!status&&balance>=publicationCost+featureUnitCost,
-    sufficient:!!status&&balance>=publicationCost+featureCost};
+  return {publicationCost,unlockCost,featureCost,total:publicationCost+unlockCost+featureCost,balance,included,
+    canAddFeature:!!status&&balance>=publicationCost+unlockCost+featureUnitCost,
+    sufficient:!!status&&balance>=publicationCost+unlockCost+featureCost};
 }
 
 export const creditLabel = amount => `${amount} crédito${amount === 1 ? '' : 's'}`;

@@ -1,5 +1,6 @@
 import { taxonomyError } from '../data/productTaxonomy.js';
 // src/components/EditArticleModal.jsx
+import SaleInventory from "./SaleInventory.jsx";
 import { useEffect, useMemo, useState } from "react";
 import {
   updateArticle,
@@ -36,6 +37,7 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
 
   // imágenes (gestión)
   const [fullArticle, setFullArticle] = useState(null);
+  const [inventoryEditId,setInventoryEditId] = useState(null);
   const [imgBusyId, setImgBusyId] = useState(null);
   const [addingBusy, setAddingBusy] = useState(false);
   const [refreshBusy, setRefreshBusy] = useState(false);
@@ -310,9 +312,16 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
           </div>
 
           {orderChanged&&<p className="text-sm text-forest-green" role="status">Tienes un nuevo orden de fotos pendiente de guardar.</p>}
-          {(fullArticle || article)?.inventory_limit != null && <p className="rounded-xl bg-gray-50 p-3 text-sm text-gray-700">
-            Puedes corregir el precio, la descripción y las fotos del mismo producto. Usa «Gestionar inventario» en tu perfil para agregar, retirar o registrar ventas.
-          </p>}
+          {(fullArticle || article)?.inventory_limit != null && <section className="rounded-xl bg-gray-50 p-3 text-sm text-gray-700">
+            <p>{(fullArticle || article).inventory_unlocked === false ? 'Inventario gratuito' : 'Inventario desbloqueado'}</p>
+            <button type="button" className="font-semibold text-forest-green"
+              aria-expanded={inventoryEditId === article.id}
+              onClick={()=>setInventoryEditId(value=>value === article.id ? null : article.id)}>
+              Gestionar inventario de este anuncio
+            </button>
+            {inventoryEditId === article.id && <SaleInventory key={article.id} article={fullArticle || article}
+              onChange={updated=>{setFullArticle(previous=>({...previous,...updated}));onUpdateSuccess?.(updated);}}/>}
+          </section>}
           <ArticleFields formData={formData} setFormData={setFormData} categories={categories} preserveLocation lockIdentity={(fullArticle || article)?.inventory_limit != null}
             disabled={refreshBusy || loading || addingBusy || !!imgBusyId} lockMode />
           {/* Guardar */}

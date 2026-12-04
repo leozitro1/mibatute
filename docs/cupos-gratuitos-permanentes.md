@@ -1,6 +1,6 @@
 # Cupos gratuitos permanentes y créditos de bienvenida
 
-Cada cuenta puede ocupar tres cupos gratuitos de venta a la vez. La pausa y una negociación con unidades reservadas mantienen ocupado el cupo. Al finalizar definitivamente el ciclo, retirarse el anuncio o vencer sin reservas abiertas, el cupo vuelve a quedar disponible. Una venta sin inventario inmediato sigue ocupando cupo si todavía admite añadir unidades en ese ciclo. La renovación gratuita requiere un cupo disponible. Un ciclo pagado conserva su costo de renovación aunque haya cupos libres.
+Cada cuenta puede ocupar tres cupos gratuitos de venta a la vez. Cada ciclo gratuito incluye una unidad. Desbloquear hasta cinco unidades cuesta un crédito durante ese ciclo y es opcional. Los ciclos pagados incluyen el inventario desbloqueado. Un ciclo gratuito renovado vuelve a incluir una unidad, salvo que se autorice otro desbloqueo. La pausa y una negociación con unidades reservadas mantienen ocupado el cupo. Al finalizar definitivamente el ciclo, retirarse el anuncio o vencer sin reservas abiertas, el cupo vuelve a quedar disponible. Una venta sin inventario inmediato sigue ocupando cupo si todavía admite añadir unidades en ese ciclo. La renovación gratuita requiere un cupo disponible. Un ciclo pagado conserva su costo de renovación aunque haya cupos libres.
 
 Los dos créditos iniciales se registran como **Créditos de bienvenida** en el historial. El servidor guarda el importe vigente al crear una cuenta nueva y lo abona al confirmar su correo, una sola vez. La confirmación vuelve a utilizar las validaciones de Supabase Auth y los bloqueos de registro existentes. Los créditos de bienvenida no vencen, no son transferibles ni canjeables. Las cuentas previas conservan sus saldos y no reciben el abono.
 
@@ -10,9 +10,15 @@ El costo registrado en el ciclo vigente determina si fue gratuito o pagado. Se c
 
 La migración añade un campo a la configuración comercial y otro al registro de bienvenida existente. No crea tablas ni recalcula saldos, inventario o conversaciones. El cupo se calcula usando las publicaciones del propietario y su ciclo. Publicar y renovar conservan el bloqueo transaccional por propietario. El abono usa un bloqueo de fila de la cuenta y escribe saldo e historial en la misma transacción.
 
+## Desbloqueo de inventario
+
+Al publicar, el costo de inventario aparece separado del destacado. Al gestionar un anuncio, el vendedor confirma antes de desbloquear y agregar unidades. Un reintento del desbloqueo para el mismo ciclo no suma unidades ni cobra de nuevo. El desbloqueo conserva fechas y compromisos de unidades. Un ciclo agotado requiere una renovación. Si quedan unidades de un ciclo que vence, se incluyen en la cantidad de renovación. Mantener varias en un ciclo gratuito exige otro desbloqueo.
+
+La migración `2026-12-15-sale-inventory-unlock.sql` conserva el límite y el inventario de los avisos históricos. Declara ese inventario desbloqueado por el resto de su ciclo sin cargos ni movimientos retroactivos. Reutiliza la configuración, movimientos de créditos, ciclos y bloqueo transaccional del vendedor.
+
 ## Actualización autorizada de producción
 
-1. Confirmar mediante lectura que producción tiene la base comercial 6A–6B y las tres migraciones de 8F. Registrar la versión desplegada y disponer de un respaldo verificado.
-2. Aplicar únicamente `2026-12-14-permanent-sale-slots.sql` y verificar el estado comercial con una cuenta de prueba controlada. Verificar primero que Auth exige confirmar correo. Desde la aplicación de la migración, las cuentas nuevas quedan bajo el nuevo modelo.
-3. Publicar desde `main` la interfaz del nuevo modelo en el proyecto Vercel actual. Excluir los cambios locales de Wompi y mantener `VITE_PUBLIC_INDEX_ENABLED=false`. Coordinar la aplicación y el despliegue en una ventana corta, ya que el cliente anterior usa el mismo RPC pero muestra los textos del modelo anterior.
-4. Confirmar la asignación de tres cupos, el movimiento de bienvenida tras confirmar correo y la conservación de cuentas antiguas. Verificar renovaciones, compras gratuitas, donaciones y que el checkout sigue desactivado. Si falla la interfaz, se puede restaurar el despliegue anterior conservando el esquema y los saldos. Revertir la lógica comercial requiere una migración de avance que preserve los movimientos ya emitidos.
+1. Verificar mediante lectura que producción tiene aplicada `2026-12-14-permanent-sale-slots.sql`. Registrar el despliegue anterior y disponer de un respaldo verificado.
+2. Aplicar únicamente `2026-12-15-sale-inventory-unlock.sql` tras la autorización. Verificar la configuración de una unidad gratuita, un crédito por desbloqueo y cinco unidades por ciclo. Comprobar con una cuenta controlada la cotización y el cobro único.
+3. Publicar desde `main` los archivos de la versión aprobada en el proyecto Vercel actual. Excluir los cambios locales de Wompi y mantener `VITE_PUBLIC_INDEX_ENABLED=false`. El cliente anterior no puede autorizar el desbloqueo, así que conviene coordinar ambos pasos en la misma ventana.
+4. Verificar una publicación gratuita, una pagada, una renovación y un desbloqueo. Comprobar el historial, la vigencia y que el checkout permanece desactivado. Ante un incidente, una reversión del frontend conserva todos los movimientos emitidos. Cualquier corrección de base debe hacerse mediante otra migración, sin revertir saldos en bloque.
