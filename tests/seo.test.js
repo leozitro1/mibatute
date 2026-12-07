@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import {makePublicSeo} from '../server/publicSeo.js';
+import {resolvePublicSeoUrl} from '../api/public-seo.js';
 import { buildSeo, renderHead } from '../scripts/build-seo.mjs';
 import { metadataFor, SITE_URL, PRIVATE_PATHS, LEGAL_PATHS } from '../src/seo/metadata.js';
 
@@ -125,4 +126,18 @@ test('the production SEO flag indexes the catalog independently of legal review'
     legal:false,reviewed:false,routes:[true,false,false,false,false,false,false],
     publicFields:['address','domicile','email','name','phone'],matches:true,
   });
+});
+
+
+test('Vercel rewrite captures never count as public URL filters', async () => {
+  const path='/categoria/computadores-y-accesorios';
+  const config=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
+  const rule=config.rewrites.find(route=>route.source.includes('seoPath(categoria'));
+  assert.equal(rule.source,'/:seoPath(categoria(?:/.*)?)');
+  assert.equal(rule.destination,'/api/public-seo?seoPath=/:seoPath');
+  assert.equal(resolvePublicSeoUrl(`/api/public-seo?seoPath=categoria/computadores-y-accesorios&seoPath=${path}`),path);
+  assert.equal(resolvePublicSeoUrl(`/api/public-seo?seoPath=${path}&seoPath=categoria/computadores-y-accesorios&filtro=uno&filtro=dos`),path+'?filtro=uno&filtro=dos');
+  assert.equal(resolvePublicSeoUrl(path+'?seoPath=/otra&filtro=uno'),path+'?filtro=uno');
+  assert.equal(resolvePublicSeoUrl('/api/public-seo?seoPath=foo'),null);
+  assert.equal(resolvePublicSeoUrl('/api/public-seo?seoPath=sitemap-productos-1.xml'),'/sitemap-productos-1.xml');
 });

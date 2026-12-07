@@ -18,16 +18,16 @@
       "destination": "/api/public-seo?seoPath=/"
     },
     {
-      "source": "/producto/:path*",
-      "destination": "/api/public-seo?seoPath=/producto/:path*"
+      "source": "/:seoPath(producto(?:/.*)?)",
+      "destination": "/api/public-seo?seoPath=/:seoPath"
     },
     {
-      "source": "/categoria/:path*",
-      "destination": "/api/public-seo?seoPath=/categoria/:path*"
+      "source": "/:seoPath(categoria(?:/.*)?)",
+      "destination": "/api/public-seo?seoPath=/:seoPath"
     },
     {
-      "source": "/ciudad/:path*",
-      "destination": "/api/public-seo?seoPath=/ciudad/:path*"
+      "source": "/:seoPath(ciudad(?:/.*)?)",
+      "destination": "/api/public-seo?seoPath=/:seoPath"
     },
     {
       "source": "/sitemap.xml",
@@ -38,8 +38,8 @@
       "destination": "/api/public-seo?seoPath=/sitemap-catalogo.xml"
     },
     {
-      "source": "/sitemap-productos-:page.xml",
-      "destination": "/api/public-seo?seoPath=/sitemap-productos-:page.xml"
+      "source": "/:seoPath(sitemap-productos-[0-9]+\\.xml)",
+      "destination": "/api/public-seo?seoPath=/:seoPath"
     },
     {
       "source": "/robots.txt",
