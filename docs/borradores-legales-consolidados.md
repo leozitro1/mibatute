@@ -1,6 +1,6 @@
 # Mercaremate · borradores legales consolidados
 
-**Estado:** versión para revisión jurídica. Datos del operador confirmados por el propietario. La vigencia comienza en la fecha de publicación definitiva. La divulgación de la ficha y el lanzamiento requieren autorización. **Canal oficial:** info@mercaremate.com.
+**Estado:** versión para revisión jurídica. Datos del operador confirmados por el propietario. La vigencia comienza en la fecha de publicación definitiva. La ficha de contacto autorizada se prepara para publicación. La aprobación profesional definitiva sigue pendiente. **Canal oficial:** info@mercaremate.com.
 
 ## Términos y condiciones
 
@@ -8,7 +8,7 @@ Reglas de uso de Mercaremate. Estas condiciones distinguen los acuerdos entre us
 
 ### Responsable y ámbito
 
-Mercaremate está orientado a Colombia. En esta versión de revisión puedes solicitar la identificación del operador y responsable del tratamiento a través del bloque Responsable de Mercaremate o del correo oficial info@mercaremate.com. Solo pueden registrarse y operar personas de 18 años o más. El registro exige una declaración expresa de mayoría de edad; esta declaración no constituye comprobación documental ni biométrica. Los indicios de minoría de edad pueden reportarse al canal de atención para revisión prioritaria.
+Mercaremate está orientado a Colombia. Consulta el nombre y los datos de contacto del operador y responsable del tratamiento en el bloque Responsable de Mercaremate. Para solicitudes puedes escribir al correo oficial info@mercaremate.com. Solo pueden registrarse y operar personas de 18 años o más. El registro exige una declaración expresa de mayoría de edad; esta declaración no constituye comprobación documental ni biométrica. Los indicios de minoría de edad pueden reportarse al canal de atención para revisión prioritaria.
 
 ### Qué ofrece Mercaremate
 
@@ -72,7 +72,7 @@ Explicamos qué información utiliza Mercaremate, sus finalidades, destinatarios
 
 ### Responsable y contacto
 
-Puedes solicitar la identificación del responsable del tratamiento y ejercer tus derechos escribiendo a info@mercaremate.com.
+Consulta los datos de identificación y contacto publicados en el bloque Responsable de Mercaremate. Puedes ejercer tus derechos escribiendo a info@mercaremate.com.
 
 ### Datos y finalidades
 
@@ -242,14 +242,14 @@ Usa **Solicitudes de datos** desde tu cuenta o escribe a **info@mercaremate.com*
 
 ## Ficha pública del operador · valores confirmados y autorización pendiente
 
-La fuente de los valores registrados es la ficha privada `LEGAL_OPERATOR` en `server/legalOperator.js`. El propietario confirmó que sus valores están vigentes. La tabla define qué trasladar a la ficha pública una vez autorizada. La ficha rellenada ya existe como copia privada para revisión. Los datos personales permanecen en su fuente actual dentro del proyecto.
+La fuente de los valores registrados es la ficha privada `LEGAL_OPERATOR` en `server/legalOperator.js`. El propietario confirmó que sus valores están vigentes. La ficha pública de contacto utiliza el nombre, domicilio, dirección de contacto, teléfono y correo autorizados. El NIT y la indicación de domicilio para notificación judicial quedan pendientes de la validación del alcance aplicable. La ficha de contacto no equivale a la aprobación de todos los datos comerciales del operador.
 
 | Campo de la ficha | Valor o fuente para publicar |
 |---|---|
-| Operador y responsable del tratamiento | Nombre legal y tipo de operador confirmados en `name` y `entityType`. **Autorizar publicación del nombre legal.** |
+| Operador y responsable del tratamiento | Nombre legal y tipo de operador confirmados en `name` y `entityType`. Autorizado para la ficha pública. |
 | Domicilio | Bogotá, Colombia, según la ficha confirmada. |
-| Dirección física de contacto | Reutilizar `address`, ya confirmado. **Autorizar publicación de la dirección.** |
-| Teléfono de atención | Reutilizar `phone`, ya confirmado. **Autorizar publicación del teléfono.** |
+| Dirección física de contacto | Reutilizar `address`, ya confirmado. Autorizada como dirección de contacto. |
+| Teléfono de atención | Reutilizar `phone`, ya confirmado. Autorizado para atención. |
 | Correo oficial de atención y datos | **info@mercaremate.com**. |
 | Área que atiende derechos | Equipo de atención de Mercaremate. Confirmar responsable y suplente. |
 | NIT y dirección de notificación judicial | Reutilizar `nit` con su dígito confirmado. Precisar si `address` es también la dirección de notificación judicial. **Autorizar publicación del NIT y de la dirección aplicable** si corresponde por el rol de proveedor electrónico. |
@@ -303,7 +303,7 @@ Escribe a info@mercaremate.com e indica referencia, fecha, monto y lo ocurrido. 
 
 | Control | Evidencia reutilizada y cierre pendiente |
 |---|---|
-| Identidad del operador | El propietario confirmó los valores vigentes. Queda autorizar los campos públicos y confirmar su alcance legal. La ficha sigue bajo solicitud. |
+| Identidad del operador | El propietario confirmó los valores vigentes. La ficha de contacto se prepara con los campos autorizados. Queda confirmar el alcance de la identificación comercial y la dirección para notificación judicial. |
 | Conservación | Se documentó la limpieza de chats y se verificó la supresión administrativa con datos sintéticos. Falta validar plazos, excepciones y ejecución real en los sistemas y copias. |
 | Proveedores | Existe un inventario técnico. Falta conciliar contratos aplicables, destinos, subencargados y condiciones de eliminación. |
 | Rol frente al consumidor | Los textos diferencian acuerdos entre usuarios y servicios propios. Falta validar profesionalmente el alcance del portal, la publicidad y la atención al consumidor. |
@@ -313,12 +313,12 @@ Escribe a info@mercaremate.com e indica referencia, fecha, monto y lo ocurrido. 
 
 ## Confirmaciones para cerrar el documento
 
-- **Propietario:** autoriza la publicación del nombre, dirección y teléfono, y del NIT y la dirección judicial si corresponde. Confirma si la dirección registrada también recibe notificaciones judiciales, quién atiende y suple las solicitudes, qué contratos de proveedores están disponibles y quién llevará el seguimiento de reclamaciones. La vigencia ya quedó fijada en la fecha de publicación definitiva.
+- **Propietario:** La publicación del nombre y los datos de contacto ya está autorizada. Confirma si la dirección registrada también recibe notificaciones judiciales, quién atiende y suple las solicitudes, qué contratos de proveedores están disponibles y quién llevará el seguimiento de reclamaciones. La vigencia ya quedó fijada en la fecha de publicación definitiva.
 - **Revisión profesional:** confirma alcance de los artículos 50 y 53 para este modelo, divulgación y tratamiento de la identidad del operador y de los oferentes, plazos y respaldos, contratos y destinos, atención y supresión, alcance de devoluciones para el lanzamiento y requisitos antes de vender créditos. Registra la aprobación por control y la versión aprobada.
 
 ## Publicación y activación de SEO
 
-1. Tras la aprobación documentada, incorpora la ficha confirmada en las superficies públicas ya existentes y ajusta los textos que aún indican identidad bajo solicitud. Asigna una nueva versión y fija la fecha de vigencia en el día de publicación definitiva. Verifica que la ficha pública y la instantánea versionada coincidan.
-2. Cierra los controles que siguen pendientes en `LEGAL_REVIEW` con evidencia, aprueba la versión y retira el modo de identidad bajo solicitud tanto en la configuración legal como en la ficha del servidor. Conserva el historial de consentimientos. Usa `scripts/prepare-legal-release.mjs` para generar y revisar el SQL de publicación versionada. Concilia en solo lectura el estado de Supabase antes de autorizar su aplicación.
-3. Cuando también se autorice indexar, en Vercel → Settings → Environment Variables → Production configura `VITE_PUBLIC_INDEX_ENABLED=true` y conserva `VITE_PUBLIC_SITE_URL=https://mercaremate.com`. Coordina la publicación versionada con un único despliegue desde `main`. Mantén Wompi desactivado y excluye sus cambios locales.
-4. Verifica que solo el catálogo elegible permita indexación, que Gestión, autenticación y rutas privadas mantengan `noindex`, que `robots.txt` anuncie el sitemap y que los canonicals usen Mercaremate. Envía `sitemap.xml` en la propiedad ya verificada de Search Console e inspecciona la portada y una ficha. Si la activación falla, restablece el bloqueo SEO con el despliegue anterior compatible o con la variable en `false` y un nuevo despliegue. Conserva el historial legal registrado.
+1. Publica la versión de los documentos para el lanzamiento sin recargas junto con la ficha de contacto autorizada. Mientras la revisión siga abierta, conserva el aviso de beta y los registros y mecanismos de consentimiento existentes.
+2. En Vercel → Settings → Environment Variables → Production, conserva `VITE_PUBLIC_SITE_URL=https://mercaremate.com` y configura `VITE_PUBLIC_INDEX_ENABLED=true` cuando se autorice el despliegue de indexación. Despliega esta versión desde `main`. Mantén Wompi desactivado y excluye sus cambios locales. El catálogo público elegible se habilita aunque `LEGAL_READY=false`.
+3. Verifica los canonicals, el 308 de MiBatute y la referencia al sitemap en `robots.txt`. Comprueba `noindex` en borradores legales, solicitudes de datos, Gestión y autenticación. Envía `sitemap.xml` en la propiedad verificada de Search Console. Si debe restablecerse el bloqueo SEO, cambia la variable a `false` y despliega de nuevo.
+4. Cuando exista la aprobación legal documentada, cierra los controles con evidencia, completa la identificación comercial aplicable y asigna a los documentos una nueva versión y su fecha efectiva. Conserva el historial. El paso de `LEGAL_READY` y la publicación versionada mediante `scripts/prepare-legal-release.mjs` siguen su control propio.

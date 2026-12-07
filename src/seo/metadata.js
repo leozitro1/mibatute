@@ -12,7 +12,7 @@ export function metadataFor(pathname) {
   if (pathname === '/') return { title: HOME_TITLE, description: HOME_DESCRIPTION, path: '/', index: PUBLIC_INDEX_ENABLED };
   if (LEGAL_PATHS.includes(pathname)) {
     const page = policies[pathname] || { title: 'Solicitudes de datos personales', intro: 'Solicita acceso, corrección o supresión de tus datos personales en Mercaremate.' };
-    return { title: `${page.title} | Mercaremate`, description: page.intro, path: pathname, index: LEGAL_READY && PUBLIC_INDEX_ENABLED };
+    return { title: `${page.title} | Mercaremate`, description: page.intro, path: pathname, index: pathname !== '/datos-personales' && LEGAL_READY && PUBLIC_INDEX_ENABLED };
   }
   return { title: 'Acceso privado | Mercaremate', description: 'Área de acceso de Mercaremate.', path: pathname, index: false };
 }

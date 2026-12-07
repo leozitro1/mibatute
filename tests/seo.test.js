@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import process from 'node:process';
+
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
@@ -38,7 +41,7 @@ test('the build emits initial route metadata and keeps private pages and legal d
     assert.ok(home.includes('site-structured-data'));
     await assert.rejects(readFile(new URL('sitemap.xml',root)),{code:'ENOENT'});
     assert.ok(config.rewrites.some(rule=>rule.source==='/sitemap.xml'&&rule.destination.startsWith('/api/public-seo')));
-    for (const source of ['/gestion/:path*', '/auth/callback', '/reset-password']) {
+    for (const source of ['/gestion/:path*', '/auth/callback', '/reset-password', '/datos-personales']) {
       assert.ok(config.headers.some(rule => rule.source === source && rule.headers.some(header => header.key === 'X-Robots-Tag' && header.value.includes('noindex'))));
     }
     assert.ok(!config.headers.filter(rule => rule.source === '/(.*)').some(rule => rule.headers.some(header => header.key === 'X-Robots-Tag' && header.value.includes('noindex'))));
@@ -57,10 +60,10 @@ test('public HTTP rendering protects private pages and uses current inventory an
   seo_landing:{path:'/ciudad/bogota',label:'Bogotá',city:'Bogotá',has_content:true,items:[item]},
  }[name]})};
  const handler=makePublicSeo({client,template,indexEnabled:false});
- async function get(url){
+ async function get(url, render=handler){
   const headers={};let body;
   const res={setHeader:(k,v)=>{headers[k]=v;},end:html=>{body=html;}};
-  await handler({method:'GET',url},res);
+  await render({method:'GET',url},res);
   return {code:res.statusCode,headers,body};
  }
  const initial=await get(path);
@@ -85,4 +88,41 @@ test('public HTTP rendering protects private pages and uses current inventory an
  assert.match((await get('/sitemap.xml')).body,/<loc>https:\/\/mercaremate\.com\/sitemap-productos-1\.xml<\/loc>/);
  assert.match((await get('/sitemap-productos-1.xml')).body,new RegExp(path));
  assert.doesNotMatch((await get('/robots.txt')).body,/Sitemap:/);
+
+ const enabled=makePublicSeo({client,template,indexEnabled:true});
+ item.availability='disponible';
+ for (const url of ['/',path,'/ciudad/bogota']) {
+  const page=await get(url,enabled);
+  assert.equal(page.code,200);
+  assert.match(page.body,/content="index, follow, max-image-preview:large"/);
+  assert.equal(page.headers['X-Robots-Tag'],undefined);
+ }
+ assert.match((await get('/robots.txt',enabled)).body,/Sitemap: https:\/\/mercaremate\.com\/sitemap\.xml/);
+ for (const url of [path+'?origen=prueba','/producto/inexistente','/gestion/operaciones']) {
+  const page=await get(url,enabled);
+  assert.equal(page.code,url.includes('?')?200:404);
+  assert.match(page.headers['X-Robots-Tag'],/noindex/);
+ }
+ item.availability='reservada';
+ assert.match((await get(path,enabled)).headers['X-Robots-Tag'],/noindex/);
+});
+
+test('the production SEO flag indexes the catalog independently of legal review', () => {
+  const result=JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',`
+    import {LEGAL_READY,LEGAL_REVIEW} from './src/legal/config.js';
+    import {metadataFor} from './src/seo/metadata.js';
+    import {PUBLIC_OPERATOR} from './src/legal/publicOperator.js';
+    import {LEGAL_OPERATOR} from './server/legalOperator.js';
+    console.log(JSON.stringify({
+      legal:LEGAL_READY, reviewed:LEGAL_REVIEW.professionalReview,
+      routes:['/','/privacidad','/datos-personales','/gestion/direccion','/auth/callback','/reset-password','/mensajes']
+        .map(path=>metadataFor(path).index),
+      publicFields:Object.keys(PUBLIC_OPERATOR).sort(),
+      matches:['name','address','phone','email'].every(key=>PUBLIC_OPERATOR[key]===LEGAL_OPERATOR[key]),
+    }));
+  `],{cwd:new URL('..',import.meta.url),env:{...process.env,VITE_PUBLIC_INDEX_ENABLED:'true'},encoding:'utf8'}));
+  assert.deepEqual(result,{
+    legal:false,reviewed:false,routes:[true,false,false,false,false,false,false],
+    publicFields:['address','domicile','email','name','phone'],matches:true,
+  });
 });

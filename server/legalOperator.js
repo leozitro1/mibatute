@@ -1,13 +1,13 @@
-import { CONTACT_EMAIL } from '../src/config/availability.js';
+import { PUBLIC_OPERATOR } from '../src/legal/publicOperator.js';
 
 export const LEGAL_OPERATOR = {
-  name: 'Edgar Leonardo Ortiz Diaz',
+  name: PUBLIC_OPERATOR.name,
+  address: PUBLIC_OPERATOR.address,
+  phone: PUBLIC_OPERATOR.phone,
+  email: PUBLIC_OPERATOR.email,
   entityType: 'natural',
   nit: '79571562-4',
-  address: 'Transversal 96B 20D 70, Bogotá, Colombia',
-  phone: '6015727978',
-  email: CONTACT_EMAIL,
-  dataEmail: CONTACT_EMAIL,
+  dataEmail: PUBLIC_OPERATOR.email,
   emailVerified: true,
   identityOnRequest: true,
 };

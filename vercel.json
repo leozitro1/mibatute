@@ -161,6 +161,15 @@
       ]
     },
     {
+      "source": "/datos-personales",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
       "source": "/reset-password",
       "headers": [
         {
