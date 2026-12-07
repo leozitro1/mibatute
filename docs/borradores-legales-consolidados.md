@@ -1,6 +1,6 @@
 # Mercaremate · borradores legales consolidados
 
-**Estado:** pendientes de confirmación del operador y revisión jurídica profesional. **Canal oficial:** info@mercaremate.com.
+**Estado:** versión para revisión jurídica. Datos del operador confirmados por el propietario. La vigencia comienza en la fecha de publicación definitiva. La divulgación de la ficha y el lanzamiento requieren autorización. **Canal oficial:** info@mercaremate.com.
 
 ## Términos y condiciones
 
@@ -64,7 +64,7 @@ Podemos pausar o retirar contenido y restringir cuentas para aplicar las normas 
 
 ### Derechos, cambios y controversias
 
-Ninguna cláusula excluye obligaciones legales de Mercaremate ni impide acudir a las autoridades competentes. Los cambios tendrán versión y fecha reales; los cambios sustanciales de condiciones o tratamiento se comunicarán antes de aplicarlos y requerirán una nueva aceptación o autorización expresa, según corresponda. El silencio, las casillas premarcadas y el uso continuado no sustituyen esa elección. Si no aceptas, podrás solicitar cierre, tratamiento del saldo y supresión de datos sin perder tus derechos.
+Ninguna cláusula excluye obligaciones legales de Mercaremate ni impide acudir a las autoridades competentes. Los términos entran en vigor con su publicación definitiva. Los cambios tendrán versión y fecha reales; los cambios sustanciales de condiciones o tratamiento se comunicarán antes de aplicarlos y requerirán una nueva aceptación o autorización expresa, según corresponda. El silencio, las casillas premarcadas y el uso continuado no sustituyen esa elección. Si no aceptas, podrás solicitar cierre, tratamiento del saldo y supresión de datos sin perder tus derechos.
 
 ## Privacidad y tratamiento de datos
 
@@ -132,7 +132,7 @@ El servicio está limitado a mayores de 18 años. La declaración del registro e
 
 ### Vigencia y cambios
 
-La versión y fecha identifican el borrador revisado. La fecha de entrada en vigor y la vigencia de las bases de datos se confirmarán en la política definitiva. Los cambios sustanciales requieren información previa y nueva autorización expresa cuando corresponda; no se presume aceptación por continuar usando la cuenta. El aviso de estado del documento indica si la versión está habilitada como definitiva.
+La política entra en vigor con su publicación definitiva. Los datos se conservan durante el tiempo necesario para las finalidades informadas y las obligaciones aplicables, según los criterios de conservación de esta política. Los cambios sustanciales requieren información previa y nueva autorización expresa cuando corresponda; no se presume aceptación por continuar usando la cuenta. El aviso de estado del documento indica si la versión está habilitada como definitiva.
 
 ### Matriz de conservación
 
@@ -169,33 +169,18 @@ Las cuentas nuevas reciben dos créditos al confirmar su correo, una vez por cue
 
 Se permiten hasta dos donaciones activas a la vez. Una donación completada otorga un crédito de bonificación al donante.
 
-### Paquetes de créditos
+### Lanzamiento sin recargas
 
-Las recargas están desactivadas. Los seis paquetes previstos, en pesos colombianos, son: 1 crédito por $2.500, 5 por $11.500, 10 por $22.000, 20 por $42.000, 50 por $100.000 y 100 por $187.500. Los créditos comprados no vencen.
+Mercaremate inicia sin recargas y con Wompi desactivado. Hasta la publicación de estas condiciones, Mercaremate nunca ha recibido dinero real por compras de créditos. En el lanzamiento se usan los créditos de bienvenida, las bonificaciones y los demás créditos ya disponibles en la cuenta. Cualquier habilitación futura de recargas se comunicará con sus condiciones antes de ofrecer cobros.
 
-### Nombre del comercio en Wompi
+### Reclamaciones sobre créditos y publicaciones
 
-Al pagar mediante Wompi, el comercio puede aparecer como MITRIAPP. Este pago corresponde a tu recarga de créditos de Mercaremate. El checkout de recargas no recauda el precio de los artículos entre usuarios.
+Si detectas un movimiento incorrecto, una dificultad para publicar, renovar, desbloquear inventario o destacar, o un supuesto cobro, escribe a info@mercaremate.com o usa el buzón de soporte. Indica la referencia de la publicación o movimiento, la fecha, lo ocurrido y lo que solicitas. El equipo registra el caso y revisa su origen y el historial, cuando corresponda. Si ves un cargo que no reconoces, contacta también al emisor del medio de pago. Evita enviar contraseñas, códigos o datos completos de tarjetas.
 
-### Información antes de pagar
+### Vigencia
 
-Las recargas aún no están disponibles. El precio unitario vigente y el total se mostrarán antes de confirmar una recarga individual cuando se habilite el servicio. El checkout debe mostrar el total final y cualquier cargo aplicable antes de confirmar. No hay suscripción automática en este flujo. Los créditos permiten acceder a funciones opcionales indicadas antes de su consumo; no garantizan una venta, donación o resultado. Los créditos comprados no vencen por el transcurso del tiempo. Las solicitudes de devolución se revisan individualmente conforme a la ley; no hay una devolución automática a los 180 días. El cierre de cuenta debe incluir la revisión del saldo pendiente y de los derechos que correspondan.
+Estas condiciones entran en vigor con su publicación definitiva.
 
-### Confirmación y errores
-
-Un estado pendiente no es un pago aprobado. Los créditos se abonan tras confirmar la aprobación de Wompi y se registran en el historial. Ante un cobro duplicado, falta de abono o error, conserva referencia y fecha; solicita revisión sin compartir número completo de tarjeta, claves ni códigos de seguridad. No vuelvas a pagar para intentar corregir el mismo cobro.
-
-### Retracto, reversión y reclamaciones
-
-No se aplica una regla general de «sin devoluciones». Se revisan el retracto y sus excepciones, la reversión del pago y la garantía según la operación y la ley. Para la reversión prevista en el artículo 51 de la Ley 1480, las causales incluyen fraude, operación no solicitada, falta de entrega o producto distinto o defectuoso; el trámite legal exige actuar dentro de 5 días hábiles según el hecho aplicable y notificar también al emisor del instrumento. No esperes una respuesta del soporte si puede vencer un plazo. Para retracto, el plazo general es de 5 días hábiles y existen excepciones, incluida cierta prestación de servicios iniciada con acuerdo del consumidor. No se presumirá ese acuerdo por marcar términos.
-
-### Reembolso de créditos Mercaremate
-
-Los créditos comprados no caducan por inactividad. Para solicitar reembolso de una recarga o cierre con saldo, escribe al correo de atención; no hay un requisito de consumir primero los créditos. Se distingue el saldo comprado del promocional y el consumo efectivo, sin rechazar automáticamente por consumo parcial. Si procede retracto en comercio electrónico, la devolución no excederá 15 días calendario desde su ejercicio y el cumplimiento de las obligaciones legales aplicables, conforme al artículo 47 modificado por la Ley 2439 de 2024. No se presume consentimiento para iniciar el servicio por aceptar condiciones generales. Los créditos promocionales no representan por sí solos dinero reembolsable; esto no limita retracto, reversión, garantía ni restituciones obligatorias sobre sumas pagadas.
-
-### Cómo pedir revisión
-
-Escribe a info@mercaremate.com e indica referencia, fecha, monto y lo ocurrido. La solicitud debe quedar identificada y recibir respuesta; si corresponde devolver dinero, debe documentarse el importe y el medio aplicable. Se entrega constancia de recepción y respuesta de fondo a las reclamaciones directas de consumo dentro de 15 días hábiles. La solicitud debe registrarse con su referencia y contrastarse con el historial de créditos y, cuando exista una transacción del proveedor, con su registro de pago. Un cobro duplicado o un servicio no abonado atribuible a Mercaremate se corrige sin exigir otra compra. Cuando procede reembolso, se informa importe, fundamento, plazo y medio, y se concilia el saldo evitando devoluciones o abonos duplicados. No se exige aceptar créditos en lugar de dinero ni renunciar a derechos legales.
 
 ## Cookies, almacenamiento y preferencias
 
@@ -249,14 +234,91 @@ Utiliza las opciones de reportar y el canal del responsable. Describe hechos con
 
 Usa **Solicitudes de datos** desde tu cuenta o escribe a **info@mercaremate.com**. El equipo autorizado puede radicar por correo y registrar la respuesta. Para cierre y supresión, usa **Gestión y cierre de cuenta** o el mismo correo. La solicitud queda radicada para revisión.
 
-## Confirmaciones del operador
+## Procedimiento de reclamaciones
 
-- Validar la ficha existente: nombre legal o razón social, tipo de persona, NIT con dígito de verificación, domicilio, dirección para notificaciones, teléfono y autorización para publicar los campos que correspondan.
-- Confirmar responsable y suplente de atención, canal oficial y fecha de vigencia de la versión definitiva.
+1. Envía la reclamación a **info@mercaremate.com** o por el buzón de soporte. Incluye tipo de solicitud, referencia o enlace, fecha, hechos, lo que solicitas y un medio de respuesta. Para ejercer derechos sobre datos puedes usar **Solicitudes de datos**. El correo está disponible aunque no tengas cuenta.
+2. El equipo identifica la fecha de recepción, radica y clasifica el caso, verifica identidad o representación cuando corresponda y resguarda los anexos. Para identificar a un oferente con fines de reclamación, comprueba la operación y entrega los datos aplicables por vía privada. Conserva evidencia suficiente sin exponerla a otros usuarios.
+3. Aplica el plazo del tipo de solicitud, registra el seguimiento y responde por el canal acordado. La sección de Privacidad distingue consultas y reclamos de datos. La sección de Pagos distingue reclamaciones por servicios propios y operaciones entre usuarios. Si se informa de un supuesto cobro, registra el caso y verifica su origen. Si se habilitan las recargas en el futuro, conserva su referencia y los registros de conciliación y deriva al responsable del caso. Escala a la autoridad competente cuando proceda.
 
-## Revisión jurídica profesional pendiente
+## Ficha pública del operador · valores confirmados y autorización pendiente
 
-- Identidad y datos de publicación obligatoria, tratamiento de datos de oferentes y rol de Mercaremate frente al consumidor, incluida la publicidad.
-- Conservación, supresión y anonimización, respaldos y restauración, proveedores, contratos y tratamiento internacional.
-- Ejercicio efectivo de derechos y reclamaciones. Antes de habilitar recargas, revisar facturación, retracto, reversión, devoluciones y conciliación, y confirmar cómo se cierra ese control para el lanzamiento.
-- Validar y aprobar la versión que se publicará y su fecha efectiva. Los controles de aprobación e indexación siguen desactivados.
+La fuente de los valores registrados es la ficha privada `LEGAL_OPERATOR` en `server/legalOperator.js`. El propietario confirmó que sus valores están vigentes. La tabla define qué trasladar a la ficha pública una vez autorizada. La ficha rellenada ya existe como copia privada para revisión. Los datos personales permanecen en su fuente actual dentro del proyecto.
+
+| Campo de la ficha | Valor o fuente para publicar |
+|---|---|
+| Operador y responsable del tratamiento | Nombre legal y tipo de operador confirmados en `name` y `entityType`. **Autorizar publicación del nombre legal.** |
+| Domicilio | Bogotá, Colombia, según la ficha confirmada. |
+| Dirección física de contacto | Reutilizar `address`, ya confirmado. **Autorizar publicación de la dirección.** |
+| Teléfono de atención | Reutilizar `phone`, ya confirmado. **Autorizar publicación del teléfono.** |
+| Correo oficial de atención y datos | **info@mercaremate.com**. |
+| Área que atiende derechos | Equipo de atención de Mercaremate. Confirmar responsable y suplente. |
+| NIT y dirección de notificación judicial | Reutilizar `nit` con su dígito confirmado. Precisar si `address` es también la dirección de notificación judicial. **Autorizar publicación del NIT y de la dirección aplicable** si corresponde por el rol de proveedor electrónico. |
+
+La política de tratamiento debe identificar al responsable y sus canales. La identificación exigida al proveedor en comercio electrónico incluye NIT y dirección de notificación judicial. La ficha del operador es independiente del registro privado de oferentes, cuyos datos se suministran para reclamaciones o a la autoridad en los casos correspondientes. [Decreto 1074 de 2015, art. 2.2.2.25.3.1](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=76608) · [Ley 1480 de 2011, arts. 50 y 53](https://www.cancilleria.gov.co/normograma/compilacion/docs/ley_1480_2011.htm)
+
+## Lanzamiento sin recargas y futura venta de créditos
+
+| Lanzamiento sin recargas | Antes de vender créditos con Wompi |
+|---|---|
+| Publicar la ficha y la política aprobadas, operar derechos y reclamaciones, y cerrar conservación, proveedores y rol del portal. Revisar también la publicidad u otros servicios propios si se ofrecen comercialmente. | Revisar las condiciones del proveedor y del checkout, órgano de atención, precio total, facturación, comprobantes, retracto, reversión, devoluciones y conciliación. |
+| Mantener tres cupos gratuitos permanentes, una unidad incluida por ciclo gratuito, desbloqueo por un crédito, dos créditos de bienvenida y comisión del 0 %. Los créditos se obtienen mediante los mecanismos vigentes. | Aprobar y probar por separado la contratación del servicio, el manejo de cobros y la protección del saldo. El propietario confirmó que nunca se recibieron pagos reales por créditos. La conciliación o devolución de recargas históricas queda fuera del lanzamiento. |
+
+El propietario confirmó la identidad vigente, el correo oficial, el lanzamiento sin recargas, la ausencia de pagos históricos y la fecha de vigencia. Son hechos cerrados.
+
+El código actual exige cerrar `refundWorkflow` incluso para `LEGAL_READY` con Wompi apagado. La revisión jurídica debe definir y documentar qué procedimiento corresponde al lanzamiento sin recargas y qué evidencia permite cerrar el control conforme a su alcance. La activación futura de Wompi requiere autorización independiente.
+
+### Anexo interno · requisitos previos a la futura venta de créditos
+
+Este anexo conserva las condiciones para revisión antes de habilitar cobros. Debe revisarse con asesoría jurídica y contable, validarse operativamente y publicarse mediante una versión posterior antes de ofrecer recargas.
+
+#### Paquetes de créditos
+
+Las recargas están desactivadas. Los seis paquetes previstos, en pesos colombianos, son: 1 crédito por $2.500, 5 por $11.500, 10 por $22.000, 20 por $42.000, 50 por $100.000 y 100 por $187.500. Los créditos comprados no vencen.
+
+#### Nombre del comercio si se habilita Wompi
+
+Al pagar mediante Wompi, el comercio puede aparecer como MITRIAPP. Este pago corresponde a tu recarga de créditos de Mercaremate. El checkout de recargas no recauda el precio de los artículos entre usuarios.
+
+#### Información antes de pagar
+
+Las recargas aún no están disponibles. El precio unitario vigente y el total se mostrarán antes de confirmar una recarga individual cuando se habilite el servicio. El checkout debe mostrar el total final y cualquier cargo aplicable antes de confirmar. No hay suscripción automática en este flujo. Los créditos permiten acceder a funciones opcionales indicadas antes de su consumo; no garantizan una venta, donación o resultado. Los créditos comprados no vencen por el transcurso del tiempo. Las solicitudes de devolución se revisan individualmente conforme a la ley; no hay una devolución automática a los 180 días. El cierre de cuenta debe incluir la revisión del saldo pendiente y de los derechos que correspondan.
+
+#### Confirmación y errores de futuras recargas
+
+Un estado pendiente no es un pago aprobado. Los créditos se abonan tras confirmar la aprobación de Wompi y se registran en el historial. Ante un cobro duplicado, falta de abono o error, conserva referencia y fecha; solicita revisión sin compartir número completo de tarjeta, claves ni códigos de seguridad. No vuelvas a pagar para intentar corregir el mismo cobro.
+
+#### Retracto, reversión y reclamaciones
+
+No se aplica una regla general de «sin devoluciones». Se revisan el retracto y sus excepciones, la reversión del pago y la garantía según la operación y la ley. Para la reversión prevista en el artículo 51 de la Ley 1480, las causales incluyen fraude, operación no solicitada, falta de entrega o producto distinto o defectuoso; el trámite legal exige actuar dentro de 5 días hábiles según el hecho aplicable y notificar también al emisor del instrumento. No esperes una respuesta del soporte si puede vencer un plazo. Para retracto, el plazo general es de 5 días hábiles y existen excepciones, incluida cierta prestación de servicios iniciada con acuerdo del consumidor. No se presumirá ese acuerdo por marcar términos.
+
+#### Reembolso de créditos Mercaremate
+
+Los créditos comprados no caducan por inactividad. Para solicitar reembolso de una recarga o cierre con saldo, escribe al correo de atención; no hay un requisito de consumir primero los créditos. Se distingue el saldo comprado del promocional y el consumo efectivo, sin rechazar automáticamente por consumo parcial. Si procede retracto en comercio electrónico, la devolución no excederá 15 días calendario desde su ejercicio y el cumplimiento de las obligaciones legales aplicables, conforme al artículo 47 modificado por la Ley 2439 de 2024. No se presume consentimiento para iniciar el servicio por aceptar condiciones generales. Los créditos promocionales no representan por sí solos dinero reembolsable; esto no limita retracto, reversión, garantía ni restituciones obligatorias sobre sumas pagadas.
+
+#### Cómo pedir revisión
+
+Escribe a info@mercaremate.com e indica referencia, fecha, monto y lo ocurrido. La solicitud debe quedar identificada y recibir respuesta; si corresponde devolver dinero, debe documentarse el importe y el medio aplicable. Se entrega constancia de recepción y respuesta de fondo a las reclamaciones directas de consumo dentro de 15 días hábiles. La solicitud debe registrarse con su referencia y contrastarse con el historial de créditos y, cuando exista una transacción del proveedor, con su registro de pago. Un cobro duplicado o un servicio no abonado atribuible a Mercaremate se corrige sin exigir otra compra. Cuando procede reembolso, se informa importe, fundamento, plazo y medio, y se concilia el saldo evitando devoluciones o abonos duplicados. No se exige aceptar créditos en lugar de dinero ni renunciar a derechos legales.
+
+## Aprobaciones pendientes de los controles existentes
+
+| Control | Evidencia reutilizada y cierre pendiente |
+|---|---|
+| Identidad del operador | El propietario confirmó los valores vigentes. Queda autorizar los campos públicos y confirmar su alcance legal. La ficha sigue bajo solicitud. |
+| Conservación | Se documentó la limpieza de chats y se verificó la supresión administrativa con datos sintéticos. Falta validar plazos, excepciones y ejecución real en los sistemas y copias. |
+| Proveedores | Existe un inventario técnico. Falta conciliar contratos aplicables, destinos, subencargados y condiciones de eliminación. |
+| Rol frente al consumidor | Los textos diferencian acuerdos entre usuarios y servicios propios. Falta validar profesionalmente el alcance del portal, la publicidad y la atención al consumidor. |
+| Devoluciones | El propietario confirmó que no hay cobros históricos. Queda aprobar el alcance del control para el lanzamiento sin recargas. El circuito de cobros y devoluciones queda para la futura habilitación de Wompi. |
+| Ejercicio de derechos | Se comprobó radicación, seguimiento y aislamiento con datos sintéticos. Falta confirmar responsables y la operación efectiva del buzón, los plazos y el cierre de solicitudes reales. |
+| Revisión profesional | Pendiente la aprobación documentada de identidad, roles, tratamiento de datos, obligaciones comerciales, reclamaciones y vigencia de los textos. |
+
+## Confirmaciones para cerrar el documento
+
+- **Propietario:** autoriza la publicación del nombre, dirección y teléfono, y del NIT y la dirección judicial si corresponde. Confirma si la dirección registrada también recibe notificaciones judiciales, quién atiende y suple las solicitudes, qué contratos de proveedores están disponibles y quién llevará el seguimiento de reclamaciones. La vigencia ya quedó fijada en la fecha de publicación definitiva.
+- **Revisión profesional:** confirma alcance de los artículos 50 y 53 para este modelo, divulgación y tratamiento de la identidad del operador y de los oferentes, plazos y respaldos, contratos y destinos, atención y supresión, alcance de devoluciones para el lanzamiento y requisitos antes de vender créditos. Registra la aprobación por control y la versión aprobada.
+
+## Publicación y activación de SEO
+
+1. Tras la aprobación documentada, incorpora la ficha confirmada en las superficies públicas ya existentes y ajusta los textos que aún indican identidad bajo solicitud. Asigna una nueva versión y fija la fecha de vigencia en el día de publicación definitiva. Verifica que la ficha pública y la instantánea versionada coincidan.
+2. Cierra los controles que siguen pendientes en `LEGAL_REVIEW` con evidencia, aprueba la versión y retira el modo de identidad bajo solicitud tanto en la configuración legal como en la ficha del servidor. Conserva el historial de consentimientos. Usa `scripts/prepare-legal-release.mjs` para generar y revisar el SQL de publicación versionada. Concilia en solo lectura el estado de Supabase antes de autorizar su aplicación.
+3. Cuando también se autorice indexar, en Vercel → Settings → Environment Variables → Production configura `VITE_PUBLIC_INDEX_ENABLED=true` y conserva `VITE_PUBLIC_SITE_URL=https://mercaremate.com`. Coordina la publicación versionada con un único despliegue desde `main`. Mantén Wompi desactivado y excluye sus cambios locales.
+4. Verifica que solo el catálogo elegible permita indexación, que Gestión, autenticación y rutas privadas mantengan `noindex`, que `robots.txt` anuncie el sitemap y que los canonicals usen Mercaremate. Envía `sitemap.xml` en la propiedad ya verificada de Search Console e inspecciona la portada y una ficha. Si la activación falla, restablece el bloqueo SEO con el despliegue anterior compatible o con la variable en `false` y un nuevo despliegue. Conserva el historial legal registrado.
