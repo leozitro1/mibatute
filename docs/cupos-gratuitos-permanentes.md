@@ -18,7 +18,7 @@ La migración `2026-12-15-sale-inventory-unlock.sql` conserva el límite y el in
 
 ## Actualización autorizada de producción
 
-1. Verificar mediante lectura que producción tiene aplicada `2026-12-14-permanent-sale-slots.sql`. Registrar el despliegue anterior y disponer de un respaldo verificado.
-2. Aplicar únicamente `2026-12-15-sale-inventory-unlock.sql` tras la autorización. Verificar la configuración de una unidad gratuita, un crédito por desbloqueo y cinco unidades por ciclo. Comprobar con una cuenta controlada la cotización y el cobro único.
-3. Publicar desde `main` los archivos de la versión aprobada en el proyecto Vercel actual. Excluir los cambios locales de Wompi y mantener `VITE_PUBLIC_INDEX_ENABLED=false`. El cliente anterior no puede autorizar el desbloqueo, así que conviene coordinar ambos pasos en la misma ventana.
+1. Verificar por el RPC de lectura `market_commercial_config` los tres cupos permanentes, dos créditos de bienvenida, una unidad incluida, un crédito de desbloqueo y máximo cinco unidades. Estos cambios corresponden a `2026-12-14-permanent-sale-slots.sql` y, después, `2026-12-15-sale-inventory-unlock.sql`. Si el entorno ya los tiene, omitir ambos scripts. Registrar el despliegue anterior.
+2. Publicar desde `main` los archivos de la versión aprobada en el proyecto Vercel actual. Excluir los cambios locales de Wompi y mantener `VITE_PUBLIC_INDEX_ENABLED=false`. El cliente anterior no puede autorizar el desbloqueo, así que conviene coordinar ambos pasos en la misma ventana.
+3. Para el correo de confirmación, actualizar el texto en Supabase → Authentication → Email Templates → Confirm sign up cuando se autorice. Conservar el enlace y las variables del panel. Los correos de actividad se actualizan con el código.
 4. Verificar una publicación gratuita, una pagada, una renovación y un desbloqueo. Comprobar el historial, la vigencia y que el checkout permanece desactivado. Ante un incidente, una reversión del frontend conserva todos los movimientos emitidos. Cualquier corrección de base debe hacerse mediante otra migración, sin revertir saldos en bloque.

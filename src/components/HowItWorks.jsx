@@ -6,6 +6,8 @@ import { ArrowLeft, Gift, Tag, Coins, Handshake, ShieldCheck, ShieldAlert } from
 import './HowItWorks.css';
 import ReuseImpact from './ReuseImpact.jsx';
 
+const creditFreeUnits = count => count === 1 ? 'una unidad' : `${count} unidades`;
+
 const questions = [
   ['¿Qué sucede al eliminar un anuncio?', 'Un anuncio gratuito libera su cupo cuando finaliza definitivamente. Los créditos ya utilizados no se devuelven. Eliminar una donación sin entrega no genera una bonificación.'],
   ['¿Quién fija el precio de un artículo?', 'Tú decides el precio de venta de tu artículo. En Mercaremate, el comprador y el vendedor acuerdan directamente el pago. Las donaciones se ofrecen gratis.'],
@@ -14,7 +16,7 @@ const questions = [
   ['¿Cuándo debo desbloquear el inventario?', 'Cada ciclo gratuito incluye una unidad. Puedes usar un crédito para vender hasta cinco unidades del mismo producto en ese ciclo. Los ciclos pagados incluyen el inventario desbloqueado.'],
   ['¿Las 24 horas se reinician a medianoche?', 'No. Se cuentan las postulaciones gratuitas de las últimas 24 horas. Si usas una hoy a las 10:00 a. m., ese espacio vuelve a estar disponible mañana a las 10:00 a. m. La pantalla te indicará cuándo puedes volver a postularte gratis.'],
   ['¿Un crédito me asegura recibir una donación?', 'No. Una postulación adicional permite solicitar otro artículo disponible. Quien dona decide a quién entregarlo: pagar un crédito no te da prioridad ni garantiza que te elijan. El artículo donado sigue siendo gratis.'],
-  ['¿Por qué limitar las solicitudes?', 'Los límites ayudan a reducir las solicitudes impulsivas y el acaparamiento. Además de las 2 postulaciones gratuitas en 24 horas, hay un máximo de 3 solicitudes pendientes a la vez, incluidas las que requieren créditos.'],
+  ['¿Por qué limitar las solicitudes?', 'Los límites ayudan a reducir las solicitudes impulsivas y el acaparamiento. Además de las 2 postulaciones gratuitas en 24 horas, puedes tener hasta 3 solicitudes pendientes a la vez, incluidas las que requieren créditos. Cada donación admite hasta 5 postulaciones.'],
   ['¿Quién paga y organiza el transporte?', 'Las personas acuerdan por el chat el lugar, la fecha y quién asume el transporte. Mercaremate no presta el servicio de entrega. Si recoger un artículo genera un gasto, aclárenlo antes de aceptar: una donación gratuita no incluye transporte gratuito.'],
 ];
 
@@ -59,7 +61,7 @@ export default function HowItWorks({ onBack, reuseImpact }) {
       <p>En Mercaremate no descontamos un porcentaje del precio de tu artículo cuando vendes. Tú acuerdas el precio con la otra persona. Solo usas créditos si eliges una función adicional, como publicar más ventas de las gratuitas o destacar un artículo.</p>
       <p>En Mercaremate puedes <strong>buscar publicaciones por categoría y ubicación</strong> para comprar, vender o recibir una donación.</p>
       <h3>También una alternativa a Facebook Marketplace, cuidando tu privacidad</h3>
-      <p>Publica sin vincular tu perfil de Facebook ni exponer tu vida personal en esa red. El contacto se centra en los artículos: la conversación con la otra persona se habilita por el chat interno de Mercaremate, según el proceso de reserva o donación. No tienes que compartir tu teléfono ni tu correo para hablar; tú decides qué datos compartir para coordinar la entrega.</p>
+      <p>Publica sin vincular tu perfil de Facebook ni exponer tu vida personal en esa red. El contacto se centra en los artículos: la conversación con la otra persona se habilita por el chat interno de Mercaremate, cuando el vendedor acepta la solicitud de compra o el donante elige a un beneficiario. No tienes que compartir tu teléfono ni tu correo para hablar; tú decides qué datos compartir para coordinar la entrega.</p>
     </section>
 
     <section className="how-card how-role" aria-labelledby="how-role-title">
@@ -72,10 +74,10 @@ export default function HowItWorks({ onBack, reuseImpact }) {
     <div className="how-modes">
       <section className="how-card" aria-labelledby="how-sell">
         <div className="how-section-title"><Tag size={21} aria-hidden="true"/><h2 id="how-sell">Quiero vender</h2></div>
-        <p>Mantén hasta {freeSlots} publicaciones gratuitas permanentes con {config?.free_inventory_units ?? 1} unidad por producto. Al confirmar tu cuenta nueva recibes {creditLabel(welcomeCredits)} de bienvenida. Usa tus créditos para publicar más productos, desbloquear inventario o destacar tus anuncios. Cada ciclo dura {days} días. Vende sin comisiones.</p>
+        <p>Mantén hasta {freeSlots} publicaciones gratuitas permanentes con {creditFreeUnits(config?.free_inventory_units ?? 1)} por producto. Al confirmar tu cuenta nueva recibes {creditLabel(welcomeCredits)} de bienvenida. Usa tus créditos para publicar más productos, desbloquear inventario o destacar tus anuncios. Cada ciclo dura {days} días. Vende sin comisiones.</p>
         <ol>
           <li><strong>Crea tu publicación.</strong> Agrega fotos reales, precio, ubicación y una descripción honesta del estado del artículo.</li>
-          <li><strong>Revisa a las personas interesadas.</strong> Consulta sus perfiles y acuerda los detalles por el chat de Mercaremate.</li>
+          <li><strong>Revisa a las personas interesadas.</strong> Tienes 36 horas para responder. Al aceptar se comprometen las unidades y se habilita el chat para acordar el pago y la entrega.</li>
           <li><strong>Coordina la entrega.</strong> Confirma el acuerdo con la otra persona y marca la operación como finalizada cuando corresponda.</li>
         </ol>
         <p className="how-callout">Cuando estén ocupados tus cupos, publicar otra venta cuesta <strong>{creditLabel(config?.publication_cost ?? 1)}</strong>.</p>

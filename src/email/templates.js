@@ -1,5 +1,4 @@
 import {WOMPI_MERCHANT_NOTICE} from '../config/paymentMerchant.js';
-import {CREDIT_UNIT_PRICE_COP,formatCOP} from '../config/creditPricing.js';
 import { CONTACT_EMAIL } from '../config/availability.js';
 import { OFFICIAL_SITE_ORIGIN, SITE_URL } from '../seo/publicSite.js';
 
@@ -14,12 +13,12 @@ const content = {
  },
  published: {
   label:'Tu publicación', action:'Ver mi publicación en Mercaremate',
-  next:'Revisa que las fotos, el estado del artículo y la ubicación sean correctos. Las personas interesadas podrán contactarte desde la plataforma.',
+  next:'Revisa que las fotos, el estado del artículo y la ubicación sean correctos. Las personas interesadas podrán enviarte solicitudes desde Mercaremate. Revisa el inventario y el costo de cualquier cambio en Gestionar.',
   tip:'Conversa por el chat interno. Comparte teléfono o dirección solo si lo decides y cuando sea necesario para acordar la entrega.',
  },
  request: {
   label:'Alguien está interesado', action:'Revisar la solicitud',
-  next:'Entra a Mercaremate para revisar la solicitud y conversar con la persona interesada. Este correo no confirma una reserva ni una entrega.',
+  next:'Revisa la solicitud en Mercaremate. Si es de compra, tienes hasta 36 horas para responder. El chat se abre cuando aceptas. Si es una postulación a una donación, sigue el proceso de selección de beneficiario.',
   tip:'No pagues por liberar una solicitud. Desconfía de enlaces externos y de capturas de transferencias: verifica el dinero directamente en tu banco.',
  },
  sale: {
@@ -39,12 +38,12 @@ const content = {
  },
  credits_purchase: {
   label:'Recarga confirmada', action:'Consultar mis créditos',
-  next:'Gracias por recargar y ayudarnos a mantener Mercaremate funcionando. Los créditos de esta compra ya fueron abonados. Puedes utilizarlos para destacar, publicar una venta adicional o realizar una postulación adicional, según las reglas de cada función. Los créditos comprados no vencen. Consulta el detalle en tu perfil → Recargar créditos → Últimas 5 recargas. '+WOMPI_MERCHANT_NOTICE,
+  next:'Gracias por recargar y ayudarnos a mantener Mercaremate funcionando. Los créditos de esta compra ya fueron abonados. Puedes utilizarlos para publicar ventas adicionales, renovar ciclos pagados, desbloquear inventario, destacar o realizar postulaciones adicionales, según las reglas de cada función. Los créditos comprados no vencen. Consulta el detalle en tu perfil → Recargar créditos → Últimas 5 recargas. '+WOMPI_MERCHANT_NOTICE,
   tip:'No vuelvas a pagar para intentar corregir un saldo. Si notas una diferencia, conserva la referencia y consulta al equipo desde tu cuenta; nunca compartas datos de tarjeta ni códigos de verificación.',
  },
  credits_gift: {
   label:'Créditos sin costo para ti', action:'Ver mis créditos',
-  next:'Puedes usarlos para destacar una publicación o para otras funciones que requieren créditos, respetando sus límites. Consulta el movimiento y su motivo en tu cuenta. No es una compra ni genera un cobro.',
+  next:'Puedes usarlos para publicar ventas adicionales, renovar ciclos pagados, desbloquear inventario o destacar una publicación, según las reglas de cada función. Consulta el movimiento y su motivo en tu cuenta. No es una compra ni genera un cobro.',
   tip:'No debes pagar, transferir dinero ni compartir claves para recibir estos créditos. Comprueba siempre tu saldo entrando directamente a Mercaremate.',
  },
 
@@ -61,7 +60,7 @@ export function renderActivityEmail(item) {
  const title=String(item.title||'Aviso de actividad').replace(/[\r\n]/g,' ').slice(0,160);
  const detail=String(item.detail||'Hay una actualización en tu cuenta.').slice(0,500);
  const subject=`Mercaremate · ${title}`;
- const promotion=item.kind==='published'?`Si aún no está destacada, puedes destacar tu publicación por solo ${formatCOP(CREDIT_UNIT_PRICE_COP)} COP (1 crédito al precio individual). Ayudas a darle más visibilidad y a sostener Mercaremate. Es opcional y no garantiza una venta ni solicitudes.`:null;
+ const promotion=item.kind==='published'?'Consulta en Mercaremate el costo vigente en créditos para destacar este anuncio hasta su vencimiento. Destacar es opcional y no garantiza una venta ni solicitudes.':null;
  const warning=['suspension','review','deleted'].includes(item.kind);
  const accent=warning?'#8a5428':'#176B40';
  const text=`${title}\n\n${detail}\n\n${design.next}${promotion?'\n\n'+promotion:''}\n\n${design.action}: ${SITE}\nAccede con tu cuenta y abre el apartado correspondiente.\n\nTu seguridad primero\n${design.tip}\n\nMercaremate no comparte automáticamente tus datos de contacto con la contraparte. Tú decides qué compartir por el chat.\n\nAviso automático de actividad de Mercaremate. Si necesitas ayuda, responde a este correo o escribe a ${CONTACT_EMAIL}.`;

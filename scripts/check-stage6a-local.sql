@@ -152,8 +152,8 @@ begin
  insert into public.staff_sessions(session_id,user_id) values(staff_session,master);
  perform set_config('request.jwt.claim.sub',master::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',master,'aal','aal2','session_id',staff_session)::text,true);
- config:=public.market_commercial_config()||'{"welcome_allowance":4,"publication_days":90,"unit_price_cop":3000}';
- perform public.staff_set_commercial_config(config);
+ config:=public.market_commercial_config()||'{"welcome_allowance":4,"welcome_credit_amount":3,"publication_days":90,"unit_price_cop":3000,"units_limit":4,"free_inventory_units":2,"inventory_unlock_cost":2,"publication_cost":2,"renewal_cost":3,"feature_cost":2,"donation_limit":3,"donation_reward":2}';
+ assert public.staff_set_commercial_config(config)=config,'Super Admin no guardó todas las reglas';
  assert exists(select 1 from public.staff_audit where actor_id=master and action='settings.commercial' and changes->'current'=config),'Falta auditoría';
  assert (select allowance from public.sale_welcome_entitlements where owner_id=seller)=3,'Cambió el beneficio histórico';
  assert (select publication_expires_at from public.articulos where id=paid)=now()+interval '1440 hours','Cambió plazo adquirido';

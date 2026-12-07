@@ -31,10 +31,10 @@ test('moderation explains recourse and sale templates do not present an email as
  assert.match(renderActivityEmail(EMAIL_PREVIEWS.find(item=>item.kind==='request')).text,/verifica el dinero directamente en tu banco/);
 });
 
-test('publication highlights the individual price and credit notices distinguish awards from purchases',()=>{
+test('publication describes the optional highlight and credit notices distinguish awards from purchases',()=>{
  const published=renderActivityEmail(EMAIL_PREVIEWS.find(item=>item.kind==='published'));
- assert.match(published.text,/destacar tu publicación por solo \$2\.500 COP/);
- assert.match(published.html,/Es opcional y no garantiza/);
+ assert.match(published.text,/costo vigente en créditos para destacar este anuncio/);
+ assert.match(published.html,/es opcional y no garantiza/);
  const gift=renderActivityEmail(EMAIL_PREVIEWS.find(item=>item.kind==='credits_gift'));
  assert.match(gift.text,/No es una compra ni genera un cobro/);
  const purchase=renderActivityEmail(EMAIL_PREVIEWS.find(item=>item.kind==='credits_purchase'));

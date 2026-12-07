@@ -1,5 +1,7 @@
 # Etapa 4 de Mercaremate
 
+> Registro histórico. Las reglas de publicación, compra y renovación descritas en esta etapa fueron sustituidas. El modelo vigente está en [Cupos gratuitos permanentes](cupos-gratuitos-permanentes.md).
+
 ## Contacto e inventario
 
 Las fichas de venta muestran precio por unidad, existencias y total orientativo. Una persona puede ver la ficha sin una cuenta. Contactar requiere iniciar sesión y abre un chat gratuito, privado y único por publicación y comprador. La cantidad de interés no aparta unidades. El vendedor reserva dentro del chat y la cantidad se valida con un bloqueo de fila en PostgreSQL. Una reserva puede cancelarse, vencer a las 72 horas o completarse. El vencimiento y la cancelación devuelven unidades al disponible. La confirmación las pasa a vendidas. Se conserva el acuerdo de recogida y la revisión administrativa de cancelaciones.

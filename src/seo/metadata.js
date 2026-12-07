@@ -4,7 +4,7 @@ import { policies } from '../legal/policies.js';
 import { SITE_URL, PUBLIC_INDEX_ENABLED } from './publicSite.js';
 export { SITE_URL };
 export const HOME_TITLE = 'Mercaremate | Compra, vende y dona cerca de ti';
-export const HOME_DESCRIPTION = 'Mantén tres publicaciones gratis con una unidad por producto. Usa tus créditos para publicar más productos, desbloquear inventario o destacar anuncios.';
+export const HOME_DESCRIPTION = 'Tres publicaciones gratis con una unidad por producto. Vende sin comisiones y usa tus créditos para publicar más, desbloquear inventario o destacar.';
 export const LEGAL_PATHS = [...Object.keys(policies), '/datos-personales'];
 export const PRIVATE_PATHS = ['/gestion/operaciones', '/gestion/direccion', '/auth/callback', '/reset-password'];
 export function metadataFor(pathname) {
