@@ -11,6 +11,17 @@ import {makePublicSeo} from '../server/publicSeo.js';
 import {resolvePublicSeoUrl} from '../api/public-seo.js';
 import { buildSeo, renderHead } from '../scripts/build-seo.mjs';
 import { metadataFor, SITE_URL, PRIVATE_PATHS, LEGAL_PATHS } from '../src/seo/metadata.js';
+import { initialArticleFaq } from '../src/seo/readPublicPage.js';
+
+test('the static homepage starts without SEO article data and a direct product reuses only its own FAQ', () => {
+  assert.equal(initialArticleFaq(null, undefined, 0), undefined);
+  assert.equal(initialArticleFaq({ path: '/' }, undefined, 0), undefined);
+  const faq = [{ question: '¿Incluye estuche?', answer: 'Sí.' }];
+  const page = { article: { id: 'product' }, faq };
+  assert.equal(initialArticleFaq(page, 'product', 0), faq);
+  assert.equal(initialArticleFaq(page, 'another-product', 0), undefined);
+  assert.equal(initialArticleFaq(page, 'product', 1), undefined);
+});
 
 test('public metadata uses the canonical domain; private and draft pages do not enter the index', () => {
   assert.equal(metadataFor('/').index, false);

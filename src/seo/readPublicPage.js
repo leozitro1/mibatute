@@ -16,3 +16,8 @@ const page = (() => {
 export function readPublicPage(path) {
  return page?.path === (path.replace(/\/$/,'') || '/') ? page : null;
 }
+
+export function initialArticleFaq(page, articleId, revision) {
+  if (!articleId || revision !== 0 || page?.article?.id !== articleId) return undefined;
+  return page.faq;
+}

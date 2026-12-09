@@ -2,7 +2,7 @@ import { productCondition } from './components/productCondition.js';
 import { formatCOP } from './config/creditPricing.js';
 import {createFavoriteRefresh,FAVORITES_CHANGE_KEY} from './components/favoriteRefresh.js';
 import { ALL_CITIES } from './seo/publicSite.js';
-import { readPublicPage } from './seo/readPublicPage.js';
+import { initialArticleFaq, readPublicPage } from './seo/readPublicPage.js';
 import { CATALOG_ORDER, EMPTY_PRICE_RANGE, rememberSearch } from './components/catalogSearch.js';
 import { assertArticleEditable } from './supabase/articleEditing.js';
 import { isCatalogReservationHidden, isPurchaseReserved } from './components/catalogVisibility.js';
@@ -620,7 +620,7 @@ export default function MarketplaceApp() {
   const getActiveUid = useCallback(() => currentUser?.id === notificationUidRef.current ? currentUser.id : null, [currentUser?.id]);
   const isUserBlocked = !!(currentUser?.is_blocked || currentUser?.bloqueado);
   const publicFaqId = !isUserBlocked && !isInReview(selectedProduct) && selectedProduct?.id;
-  const initialFaq = faqRevision === 0 && seoPage?.article?.id === publicFaqId ? seoPage.faq : undefined;
+  const initialFaq = initialArticleFaq(seoPage, publicFaqId, faqRevision);
   const publicFaq = usePublicArticleFaq(supabase, publicFaqId, currentUser?.id, faqRevision, initialFaq);
 
 
