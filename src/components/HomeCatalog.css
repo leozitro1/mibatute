@@ -546,3 +546,24 @@
   color: var(--catalog-green);
   font-weight: 600;
 }
+
+.catalog-boot-status { display: none; }
+
+@media (min-width: 1024px) {
+  .home-catalog[data-initial-loading="true"] {
+    position: relative;
+    min-block-size: 100svh;
+  }
+  .home-catalog[data-initial-loading="true"] > :is(aside, .home-catalog-results) {
+    visibility: hidden;
+  }
+  .home-catalog[data-initial-loading="true"] > .catalog-boot-status {
+    display: block;
+    position: absolute;
+    inset-block-start: 80px;
+    inset-inline: 25% 0;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: .875rem;
+  }
+}

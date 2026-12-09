@@ -140,6 +140,10 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
   const advance = async () => {
     const problem=stepProblem(step);
     if(problem){setStepError(problem);return;}
+    if (step===0 && selectedMode==='donacion' && (!publicationLimit || donationLimitReached)) {
+      setStepError(donationLimitReached ? donationLimitNotice : limitError || 'Comprobando tus cupos de donación…');
+      return;
+    }
     if(step===0&&selectedMode==='venta'){
       publicationSubmitLock.current=true;setIsSubmitting(true);
       try{
@@ -157,6 +161,8 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [publicationLimit, setPublicationLimit] = useState(null);
   const [limitError, setLimitError] = useState('');
+  const donationLimitReached = publicationLimit?.donationRemaining === 0;
+  const donationLimitNotice = donationLimitReached ? `Alcanzaste el límite de ${publicationLimit.donationLimit} donaciones activas. Las pausadas y reservadas cuentan.` : '';
   const [usePublicationCredit, setUsePublicationCredit] = useState(false);
   const [featureOnPublish,setFeatureOnPublish] = useState(false);
   const [unlockQuantity,setUnlockQuantity] = useState(null);
@@ -583,8 +589,9 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
             {stepError&&<p className="publish-step-error" role="alert">{stepError}</p>}
             {step===0&&<div className="publish-mode-options" role="group" aria-label="Tipo de publicación">
               <button type="button" disabled={isSubmitting} aria-pressed={selectedMode==='venta'} onClick={()=>{setSelectedMode('venta');setFormData(previous=>({...previous,mode:'venta'}));setUsePublicationCredit(false);setStepError('');}}><Tag size={25} aria-hidden="true"/><strong>Venta</strong><span>Publica un artículo al precio que tú decidas. Acuerda el pago directamente con el comprador.</span><small>{publicationLimit?.freeLimit ?? 3} cupos gratuitos permanentes. Las ventas adicionales usan créditos.</small><em>{selectedMode==='venta'?'Seleccionada':'Elegir venta'}</em></button>
-              <button type="button" disabled={isSubmitting} aria-pressed={selectedMode==='donacion'} onClick={()=>{setSelectedMode('donacion');setFormData(previous=>({...previous,mode:'donacion',price:''}));setUsePublicationCredit(false);setStepError('');}}><Gift size={25} aria-hidden="true"/><strong>Donación</strong><span>No botes lo que ya no usas: materiales sobrantes, electrodomésticos o herramientas dañadas, papel y más.</span><small>Hasta {publicationLimit?.donationLimit ?? 2} donaciones activas gratis. Recibe créditos al confirmar una entrega.</small><em>{selectedMode==='donacion'?'Seleccionada':'Elegir donación'}</em></button>
+              <button type="button" disabled={isSubmitting || donationLimitReached} aria-describedby={donationLimitReached ? "publish-donation-limit" : undefined} aria-pressed={selectedMode==='donacion'} onClick={()=>{setSelectedMode('donacion');setFormData(previous=>({...previous,mode:'donacion',price:''}));setUsePublicationCredit(false);setStepError('');}}><Gift size={25} aria-hidden="true"/><strong>Donación</strong><span>No botes lo que ya no usas: materiales sobrantes, electrodomésticos o herramientas dañadas, papel y más.</span><small>Hasta {publicationLimit?.donationLimit ?? 2} donaciones activas gratis. Recibe créditos al confirmar una entrega.</small><em>{selectedMode==='donacion'?'Seleccionada':'Elegir donación'}</em></button>
             </div>}
+            {step===0 && donationLimitReached && <p id="publish-donation-limit" role="status" className="publish-step-error">{donationLimitNotice}</p>}
             {step===1&&<>
             {/* FOTOS */}
             <div className="space-y-2">
@@ -671,7 +678,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
             </>}
             <div className="publish-wizard-actions">
               {step>0&&<button type="button" className="publish-wizard-back" disabled={isSubmitting||isCropping||cropOpen} onClick={()=>goToStep(step-1)}><ArrowLeft size={16} aria-hidden="true"/>Atrás</button>}
-              <button type="submit" className="publish-wizard-next bg-forest-green" disabled={isSubmitting||isCropping||cropOpen||(reviewing&&((selectedMode==='donacion'&&publicationLimit?.donationRemaining===0)||!publicationLimit||!!limitError||!quote.sufficient||(selectedMode==='venta'&&publicationLimit.requiresCredit&&(!usePublicationCredit||publicationLimit.balance<quote.publicationCost))))}>{reviewing?(isSubmitting?'Publicando…':featureOnPublish?`Publicar y destacar · ${quote.total} ${quote.total===1?'crédito':'créditos'}`:quote.publicationCost?`Publicar con ${creditLabel(quote.publicationCost)}`:'Publicar gratis'):<>Continuar<ArrowRight size={16} aria-hidden="true"/></>}</button>
+              <button type="submit" className="publish-wizard-next bg-forest-green" disabled={isSubmitting||isCropping||cropOpen||(step===0&&selectedMode==='donacion'&&(!publicationLimit||donationLimitReached))||(reviewing&&((selectedMode==='donacion'&&publicationLimit?.donationRemaining===0)||!publicationLimit||!!limitError||!quote.sufficient||(selectedMode==='venta'&&publicationLimit.requiresCredit&&(!usePublicationCredit||publicationLimit.balance<quote.publicationCost))))}>{reviewing?(isSubmitting?'Publicando…':featureOnPublish?`Publicar y destacar · ${quote.total} ${quote.total===1?'crédito':'créditos'}`:quote.publicationCost?`Publicar con ${creditLabel(quote.publicationCost)}`:'Publicar gratis'):<>Continuar<ArrowRight size={16} aria-hidden="true"/></>}</button>
             </div>
           </form>}
           {unlockQuantity != null && <InventoryUnlockConfirmation included={quote.included}

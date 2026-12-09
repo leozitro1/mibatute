@@ -25,7 +25,7 @@ import SellerCatalogHeader from './components/SellerCatalogHeader.jsx';
 import { localSponsoredInsertionIndex } from './components/localSponsoredPreview.js';
 import { useSponsorSlots } from './sponsors/publicSponsors.js';
 import { listingCampaignMatches } from './sponsors/listingCampaign.js';
-import { cardImageUrl } from "./imagekit/imageUrls.js";
+import { cardImageUrl, responsiveArticleImage } from "./imagekit/imageUrls.js";
 import usePublicationClock from './components/usePublicationClock.js';
 import usePublicArticleFaq from './components/usePublicArticleFaq.js';
 import { withoutArticleFaq } from './components/articleFaq.js';
@@ -53,7 +53,6 @@ import './components/DesignProposal.css';
 import './components/ProfileDesignProposal.css';
 import './components/MarketplaceSurfaces.css';
 import CategoryIcon from './components/CategoryIcon';
-import { deleteArticleImages, getArticleWithImages } from "./supabase/articleService";
 import { transitionSale } from "./supabase/saleTransaction";
 import { readArticleContext, donationNotificationTarget, readNotificationChatContext, resolveChatBuyerId, validateTransactionChat } from "./supabase/articleContext";
 import { saleDeletionBlocked, isSaleApproved } from './components/articleState.js';
@@ -1334,7 +1333,8 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     }
     const { data, error } = pageIds.length ? await queryArticlesWithCondition(columns, selection =>
       supabase.from("articulos").select(selection).in("id", pageIds)
-        .order("position", { foreignTable: "articulo_imagenes", ascending: true })) : { data: [] };
+        .order("position", { foreignTable: "articulo_imagenes", ascending: true })
+        .abortSignal(controller.signal)) : { data: [] };
 
     if (error) {
       throw error;
@@ -1348,7 +1348,8 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       const { data: owners, error: ownersErr } = await supabase
         .from("usuarios_publicos")
         .select("id,nombre,foto_url,ciudad,localidad,account_verified,seller_registered,is_blocked,bloqueado,ban_until,member_since")
-        .in("id", ownerIds);
+        .in("id", ownerIds)
+        .abortSignal(controller.signal);
 
       if (ownersErr) console.log("Error cargando usuarios_publicos:", ownersErr);
       else ownersMap = Object.fromEntries((owners || []).map((u) => [u.id, u]));
@@ -1426,6 +1427,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
   const lastLoadRef = useRef(0);
 
   useEffect(() => {
+    if (loading) return;
     let alive = true;
 
     const run = async (refreshPersonal = false) => {
@@ -1459,7 +1461,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       document.removeEventListener("visibilitychange", handleVisibility);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load]);
+  }, [load, loading]);
 
   // One receive-only private user topic serves bell, profile, balance and chat state.
   // Keep callbacks current without tearing down a channel on every UI update.
@@ -1793,6 +1795,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       }
       const deletionStatus = await publicationDeletionStatus(supabase, articleId);
       if (!confirm(publicationDeletionMessage(deletionStatus))) return false;
+      const { deleteArticleImages } = await import("./supabase/articleService");
       const cleanup = await deleteArticleImages(articleId);
       if (!cleanup.success) throw new Error(cleanup.error);
       try {
@@ -2056,7 +2059,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
           {visibleFavorites.map(favorite => {
             const article = publicArticles.get(String(favorite.id));
             const loadedImage = article?.image_url || article?.imagen_url_principal || article?.imagenes || article?.imagenes_db;
-            const image = favorite.image || (loadedImage ? cardImageUrl(pickImageSrc(loadedImage)) : null);
+            const image = favorite.image || (loadedImage ? pickImageSrc(loadedImage) : null);
             const location = favorite.location || [article?.city || article?.ciudad, article?.locality || article?.localidad_es]
               .filter(Boolean).join(', ');
             const life = favorite.lifecycle || {};
@@ -2070,7 +2073,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
             const content = <>
               <span className="catalog-saved-thumbnail" aria-hidden="true">
                 <ImageOff size={20} />
-                {image && <img key={image} src={image} alt="" width="56" height="56" loading="lazy"
+                {image && <img key={image} {...responsiveArticleImage(image, [56, 112, 168], "56px")} alt="" width="56" height="56" loading="lazy"
                   onError={event => { event.currentTarget.hidden = true; }} />}
               </span>
               <span className="catalog-saved-item-copy">
@@ -2227,7 +2230,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
               event.preventDefault();
               openCatalogArticle(item);
             }}>
-              <img src={cardImageUrl(pickImageSrc(image))} alt="" loading="lazy" />
+              <img {...responsiveArticleImage(pickImageSrc(image), [160, 240, 360, 480], "auto, 200px", 240)} alt="" loading="lazy" decoding="async" />
               <strong>{normTipo(item.mode || item.tipo) === 'venta'
                 ? Number(item.price || 0).toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
                 : 'Gratis'}</strong>
@@ -2482,7 +2485,9 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                     </div>
                   )}
 
-                  <div className={`home-catalog flex flex-col lg:flex-row gap-4 lg:gap-8${displayedCatalogCount === 12 && !homeBusy && !homeError ? ' home-catalog--full' : ''}${totalPages > 1 && !homeError ? ' home-catalog--paginated' : ''}`}>
+                  <div data-initial-loading={homeBusy && homePage.pageCount == null ? 'true' : undefined}
+                    className={`home-catalog flex flex-col lg:flex-row gap-4 lg:gap-8${displayedCatalogCount === 12 && !homeBusy && !homeError ? ' home-catalog--full' : ''}${totalPages > 1 && !homeError ? ' home-catalog--paginated' : ''}`}>
+                    {homeBusy && homePage.pageCount == null && <p className="catalog-boot-status" role="status">Cargando publicaciones...</p>}
                     <aside className="contents lg:block lg:w-1/4 shrink-0 min-w-0" aria-label="Filtros del catálogo">
                       <div className="order-1 min-w-0">
                       {catalogProposal && !mobileApp && <div className="catalog-favorites-mobile">{favoritesMenu}</div>}
@@ -2944,7 +2949,9 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
               }}
               onCancelSaleSuccess={async (updatedArticle) => {
                 const id = getArticuloId(updatedArticle || manageArticle);
-                const fresh = updatedArticle ? { success: true, data: updatedArticle } : await getArticleWithImages(id);
+                const fresh = updatedArticle
+                  ? { success: true, data: updatedArticle }
+                  : await (await import("./supabase/articleService")).getArticleWithImages(id);
                 if (!fresh.success) throw new Error(fresh.error);
                 applyArticleUpdate(fresh.data);
                 await loadNotifications();

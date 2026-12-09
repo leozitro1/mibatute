@@ -107,7 +107,7 @@ try {
   let captured = false;
   for (let attempt = 0; attempt < 10; attempt++) {
     const mailbox = await (await fetch('http://127.0.0.1:54324/api/v1/messages')).json();
-    captured = mailbox.messages.some(message => message.Subject === 'Recupera tu acceso a MiBatute'
+    captured = mailbox.messages.some(message => message.Subject === 'Recupera tu acceso a Mercaremate'
       && message.To.some(recipient => recipient.Address === 'comprador@example.com'));
     if (captured) break;
     await new Promise(resolve => setTimeout(resolve, 250));

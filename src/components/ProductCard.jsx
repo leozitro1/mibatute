@@ -4,7 +4,7 @@ import './ProductCardSummary.css';
 // src/components/ProductCard.jsx
 import { MapPin, Lock, Clock } from "lucide-react";
 import { productCondition } from './productCondition.js';
-import { cardImageUrl } from '../imagekit/imageUrls.js';
+import { responsiveArticleImage, applyImageFallback } from '../imagekit/imageUrls.js';
 import UserTrustBadges from './UserTrustBadges.jsx';
 
 import {FALLBACK_SVG,pickImageSrc} from './productCardImage.js';
@@ -114,7 +114,8 @@ export default function ProductCard({
   // ✅ bloqueo total del card (por sanción “bloqueado”)
   const isDisabled = isLocked || !!isUserBlocked;
 
-  const imageSrc = cardImageUrl(pickImageSrc(image));
+  const imageProps = responsiveArticleImage(pickImageSrc(image), [224, 320, 480, 640, 800],
+    "auto, (max-width: 767px) 46vw, (max-width: 1279px) 36vw, 300px", 320);
 
   // ✅ estado del producto (1–10) para badge en card
   const conditionInfo = productCondition(
@@ -198,16 +199,12 @@ export default function ProductCard({
     >
       <div className={`product-card-photo relative h-48 shrink-0${photoAccessory ? " product-card-photo--with-accessory" : ""}`}>
         <img
-          src={imageSrc}
+          {...imageProps}
           alt={title || "Artículo"}
           className={`w-full h-full object-cover ${isDisabled ? "opacity-90" : ""}`}
           loading="lazy"
           decoding="async"
-          onError={(e) => {
-            if (e.currentTarget.dataset.fallbackApplied) return;
-            e.currentTarget.dataset.fallbackApplied = "1";
-            e.currentTarget.src = FALLBACK_SVG;
-          }}
+          onError={event => applyImageFallback(event.currentTarget, FALLBACK_SVG)}
         />
 
         <span

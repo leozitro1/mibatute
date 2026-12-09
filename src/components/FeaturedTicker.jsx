@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Star, Users, Clock } from 'lucide-react';
 import { orderFeaturedItems } from './featuredOrder';
 import { isSaleArticle } from '../supabase/articleContext';
+import { responsiveArticleImage } from '../imagekit/imageUrls.js';
 import './FeaturedTicker.css';
 
 const shortCategoryNames={
@@ -39,6 +40,24 @@ export default function FeaturedTicker({ items = [], onItemClick, category = 'To
   const section = useRef(null);
   const drag = useRef(null);
   const lastInteraction = useRef(0);
+
+  const [nearby, setNearby] = useState(() => new Set());
+
+  useEffect(() => {
+    if (!scroller.current || typeof IntersectionObserver === 'undefined') return;
+    const activeIds = new Set(list.map(item => String(item.id)));
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(entry => entry.isIntersecting);
+      if (!visible.length) return;
+      setNearby(previous => new Set([
+        ...[...previous].filter(id => activeIds.has(id)),
+        ...visible.map(entry => entry.target.dataset.featuredId),
+      ]));
+      visible.forEach(entry => observer.unobserve(entry.target));
+    }, { rootMargin: '160px 0px', scrollMargin: '0px 160px' });
+    scroller.current.querySelectorAll('[data-featured-id]').forEach(card => observer.observe(card));
+    return () => observer.disconnect();
+  }, [list]);
 
   function startDrag(event) {
     lastInteraction.current = Date.now();
@@ -102,12 +121,13 @@ export default function FeaturedTicker({ items = [], onItemClick, category = 'To
             .some(key => ['en_revision','en revisión','en revision','reviewing','under_review','pending_review']
               .includes(String(item[key] || '').trim().toLowerCase()));
           const requestCount = Math.max(0, Math.floor(Number(item.interested_count) || 0));
-          return <button key={item.id} type="button" aria-label={`Destacado: ${title}`}
+          return <button key={item.id} data-featured-id={item.id} type="button" aria-label={`Destacado: ${title}`}
             disabled={inReview} aria-disabled={inReview} title={inReview ? 'Publicación en revisión' : undefined}
             onClick={() => { if (!inReview) onItemClick?.(item); }}
             className={`flex w-60 max-w-full shrink-0 snap-start flex-col overflow-hidden featured-ticker-card rounded-lg border bg-white text-left ${inReview ? 'cursor-not-allowed' : ''} focus-visible:outline-forest-green`}>
             <div className="relative aspect-[4/3] w-full shrink-0 bg-gray-100">
-              {image && <img src={image} alt={title} loading="lazy" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
+              {image && (nearby.has(String(item.id)) || typeof IntersectionObserver === 'undefined') &&
+                <img {...responsiveArticleImage(image, [240, 360, 480, 720], "auto, (max-width: 767px) calc((100vw - 44px) / 2), 240px")} alt={title} loading="lazy" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
               <span className="featured-ticker-label absolute left-2 top-2">Destacado</span>
               {!isSale && <span
                 title={`${requestCount} ${requestCount === 1 ? 'solicitud de donación' : 'solicitudes de donación'}`}

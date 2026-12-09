@@ -4,6 +4,7 @@ import { ArrowUpRight,ChevronLeft,ChevronRight } from 'lucide-react';
 import { recordSponsorClick,useSponsorImpression,useSponsorSlots } from '../sponsors/publicSponsors.js';
 import { sponsorCreative } from '../sponsors/model.js';
 import './CarouselLayout.css';
+import { responsiveArticleImage } from '../imagekit/imageUrls.js';
 
 const fallback=[{id:null,texto:'Compra, vende y dona cerca de ti',descripcion:'Encuentra publicaciones en tu ciudad, acuerda el precio directamente o publica gratis.',button_text:'¿Cómo funciona?',destination:'how'}];
 export default function HeroBanner({onLearnMore,onExplore,onBlog,sponsorFilters}) {
@@ -22,10 +23,13 @@ export default function HeroBanner({onLearnMore,onExplore,onBlog,sponsorFilters}
   const internal=()=>{click();if(active.destination==='blog')(onBlog||onLearnMore)?.();else onLearnMore?.();};
   const external=active.destination==='external'&&active.enlace;
   const isCommunity=!active.id;
+  const mobilePhoto=responsiveArticleImage(active.mobile_image_url,[400,640,960],'calc(100vw - 32px)',640);
+  const bannerPhoto=responsiveArticleImage(active.imagen_url,[640,960,1280,1600,1920],
+    'auto, (max-width: 1350px) calc(100vw - 32px), 1280px',1280);
   const ctaClass='pointer-events-auto inline-flex min-h-11 max-w-full items-center justify-center rounded-lg bg-white px-5 py-2 text-sm font-black text-forest-green [overflow-wrap:anywhere] transition-colors hover:bg-green-50 sm:px-7 sm:py-3';
   return <section ref={root} aria-label="Banner principal" data-community={isCommunity ? 'true' : undefined} className="hero-banner relative mb-5 overflow-hidden rounded-lg border border-white/10 bg-forest-green shadow-sm sm:mb-8"
     onMouseEnter={()=>setPaused(true)} onMouseLeave={()=>setPaused(false)} onFocusCapture={()=>setPaused(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget))setPaused(false);}}>
-    {!isCommunity&&<><picture className="pointer-events-none absolute inset-0" aria-hidden="true">{active.mobile_image_url&&<source media="(max-width: 767px)" srcSet={active.mobile_image_url} />}<img src={active.imagen_url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /></picture>
+    {!isCommunity&&<><picture className="pointer-events-none absolute inset-0" aria-hidden="true">{active.mobile_image_url&&<source media="(max-width: 767px)" srcSet={mobilePhoto.srcSet||mobilePhoto.src} sizes={mobilePhoto.sizes} />}<img {...bannerPhoto} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /></picture>
     <div className="pointer-events-none absolute inset-0 bg-black/45" aria-hidden="true" /></>}
     {external&&<a href={active.enlace} target="_blank" rel="sponsored noopener noreferrer" onClick={click} aria-label={`Abrir anuncio: ${active.texto}`} className="absolute inset-0" />}
     <div className="hero-banner-content pointer-events-none relative px-4 py-4 sm:px-10 sm:py-7 md:px-14 md:py-8">

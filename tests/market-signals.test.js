@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { catalogTopic, createReadCache, createSignalDeduplicator, mergeChatMessages,
   noticeFromSignal, notificationCounts, readChatMessages, singleFlight } from '../src/components/marketSignals.js';
 import { subscribeStaffInbox } from '../src/components/staffInboxSignals.js';
-import { cardImageUrl } from '../src/imagekit/imageUrls.js';
+import { cardImageUrl, imageKitVariant, responsiveArticleImage } from '../src/imagekit/imageUrls.js';
 
 test('cards use small CDN images without proxy requests or modifying signed, local or foreign images', () => {
   const endpoint='https://ik.imagekit.io/mibatute';
@@ -13,6 +13,21 @@ test('cards use small CDN images without proxy requests or modifying signed, loc
   assert.equal(cardImageUrl(`${endpoint}/tr:w-1000,q-auto:eco,f-auto/photo.jpg`,endpoint),`${endpoint}/tr:w-500,q-auto:eco,f-auto/photo.jpg`);
   for (const url of ['http://127.0.0.1:54321/photo.jpg','data:image/png;base64,a','https://other.test/photo.jpg',
     `${endpoint}/photo.jpg?ik-s=signature`,`${endpoint}/tr:w-100,c-face/photo.jpg`]) assert.equal(cardImageUrl(url,endpoint),url);
+});
+
+test('responsive variants preserve the original and leave custom and signed transformations intact', () => {
+  const endpoint = 'https://ik.imagekit.io/mibatute';
+  const original = endpoint + '/photo.webp';
+  const input = endpoint + '/tr:w-500,q-auto:eco,f-auto/photo.webp';
+  const props = responsiveArticleImage(input, [240, 480], '240px', 240, endpoint);
+  assert.equal(props.src, endpoint + '/tr:w-240,q-auto:eco,f-auto/photo.webp');
+  assert.equal(props.sizes, '240px');
+  assert.equal(props.srcSet, props.src + ' 240w, ' + endpoint + '/tr:w-480,q-auto:eco,f-auto/photo.webp 480w');
+  assert.equal(imageKitVariant(input, undefined, endpoint), original);
+  for (const special of [original + '?tr=w-200,c-face', original + '?ik-t=100', endpoint + '-other/photo.webp']) {
+    assert.deepEqual(responsiveArticleImage(special, [240, 480], '240px', 240, endpoint), { src: special });
+    assert.equal(imageKitVariant(special, undefined, endpoint), special);
+  }
 });
 
 test('private signal duplicates are ignored and callbacks never query the database', async () => {

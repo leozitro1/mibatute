@@ -1,10 +1,12 @@
-// Use the same CDN transformations as uploads. Never proxy images through Vercel
-// or rewrite local, foreign, signed, or specially cropped URLs.
-export function cardImageUrl(source, endpoint = import.meta.env?.VITE_IMAGEKIT_URL_ENDPOINT) {
+const defaultEndpoint = import.meta.env?.VITE_IMAGEKIT_URL_ENDPOINT;
+
+// Resize only public images within the configured ImageKit account.
+export function imageKitVariant(source, width, endpoint = defaultEndpoint) {
   if (!source || !endpoint) return source;
   try {
     const url = new URL(source), base = new URL(endpoint);
-    if (url.protocol !== 'https:' || url.origin !== base.origin || url.searchParams.has('ik-s')) return source;
+    if (url.protocol !== 'https:' || url.origin !== base.origin || url.username || url.password ||
+        ['ik-s', 'ik-t', 'tr'].some(key => url.searchParams.has(key))) return source;
     const prefix = base.pathname.replace(/\/+$/, '') + '/';
     if (!url.pathname.startsWith(prefix)) return source;
     let path = url.pathname.slice(prefix.length);
@@ -12,7 +14,31 @@ export function cardImageUrl(source, endpoint = import.meta.env?.VITE_IMAGEKIT_U
       if (!/^tr:w-\d+,q-auto:eco,f-auto\//.test(path)) return source;
       path = path.slice(path.indexOf('/') + 1);
     }
-    url.pathname = `${prefix}tr:w-500,q-auto:eco,f-auto/${path}`;
+    if (!path) return source;
+    url.pathname = width ? `${prefix}tr:w-${width},q-auto:eco,f-auto/${path}` : prefix + path;
     return url.href;
   } catch { return source; }
+}
+
+export function cardImageUrl(source, endpoint = defaultEndpoint) {
+  return imageKitVariant(source, 500, endpoint);
+}
+
+export function responsiveArticleImage(source, widths, sizes, defaultWidth = widths[0], endpoint = defaultEndpoint) {
+  const first = imageKitVariant(source, widths[0], endpoint);
+  const last = imageKitVariant(source, widths.at(-1), endpoint);
+  if (first === last) return { src: source };
+  return {
+    src: imageKitVariant(source, defaultWidth, endpoint),
+    srcSet: widths.map(width => `${imageKitVariant(source, width, endpoint)} ${width}w`).join(', '),
+    sizes,
+  };
+}
+
+export function applyImageFallback(element, fallback) {
+  if (element.dataset.fallbackApplied) return;
+  element.dataset.fallbackApplied = '1';
+  element.removeAttribute('srcset');
+  element.removeAttribute('sizes');
+  element.src = fallback;
 }

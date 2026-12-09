@@ -7,7 +7,7 @@ Antes de sustituir una plantilla alojada, comprueba que los enlaces y variables 
 | Plantilla en el panel | Asunto | HTML |
 |---|---|---|
 | Confirm sign up | `Confirma tu cuenta en Mercaremate` | [confirm-signup.html](confirm-signup.html) |
-| Reset password | `Restablece tu contraseña de Mercaremate` | [reset-password.html](reset-password.html) |
+| Reset password | `Recupera tu acceso a Mercaremate` | [reset-password.html](reset-password.html) |
 | Change email address | `Confirma tu nuevo correo de Mercaremate` | [change-email.html](change-email.html) |
 | Invite user | `Te invitaron a Mercaremate` | [invite-user.html](invite-user.html) |
 | Magic link or OTP | `Tu enlace de acceso a Mercaremate` | [magic-link.html](magic-link.html) |

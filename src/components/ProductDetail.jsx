@@ -1,6 +1,5 @@
 import PurchaseConfirmation from './PurchaseConfirmation.jsx';
 import {createSellerReputationReader} from './sellerReputation.js';
-import { articleImage } from '../seo/articleImage.js';
 import useProductTaxonomy from '../data/useProductTaxonomy.js';
 import { categoryFields } from '../data/productTaxonomy.js';
 import { formatSalePrice } from '../config/salePrice.js';
@@ -17,6 +16,7 @@ import { articleSize } from "../data/articleSizes.js";
 import { compactGalleryOnScroll, galleryAfterGesture } from './productGallery.js';
 import ArticleShareButton from './ArticleShareButton.jsx';
 import ArticlePhotoViewer from './ArticlePhotoViewer.jsx';
+import { imageKitVariant, responsiveArticleImage, applyImageFallback } from '../imagekit/imageUrls.js';
 import { donationStatus } from '../supabase/donationApplications.js';
 import { supabase } from "../supabase/supabaseClient";
 import ArticleFaq from "./ArticleFaq.jsx";
@@ -692,15 +692,11 @@ export default function ProductDetail({
               <div className="product-detail-photo-padding relative z-10 w-full h-full flex items-center justify-center p-4">
                 <button type="button" onClick={() => setPhotoViewerOpen(true)} aria-label="Ver foto completa del artículo" title="Ver foto completa" className="product-detail-photo-frame w-full max-w-[560px] aspect-square rounded-3xl overflow-hidden bg-gray-200 shadow-xl relative cursor-zoom-in">
                   <img
-                    src={articleImage(mainImage,800)||mainImage}
+                    {...responsiveArticleImage(mainImage, [400, 560, 800, 1120], '(max-width: 767px) calc(100vw - 32px), (max-width: 1150px) 47vw, 560px', 560)}
                     width={560} height={560} fetchPriority="high"
                     alt={titulo}
                     className="w-full h-full object-cover"
-                    onError={(e) => {
-                      if (e.currentTarget.dataset.fallbackApplied) return;
-                      e.currentTarget.dataset.fallbackApplied = "1";
-                      e.currentTarget.src = FALLBACK_IMAGE;
-                    }}
+                    onError={event => applyImageFallback(event.currentTarget, FALLBACK_IMAGE)}
                   />
                 </button>
               </div>
@@ -758,15 +754,11 @@ export default function ProductDetail({
                     }`}
                   >
                     <img
-                      src={articleImage(src,160)||src}
+                      {...responsiveArticleImage(src, [64, 128, 192], '64px')}
                       width={64} height={64} loading="lazy"
                       alt={`${titulo}, foto ${idx + 1}`}
                       className="w-full h-full object-cover"
-                      onError={(e) => {
-                        if (e.currentTarget.dataset.fallbackApplied) return;
-                        e.currentTarget.dataset.fallbackApplied = "1";
-                        e.currentTarget.src = FALLBACK_IMAGE;
-                      }}
+                      onError={event => applyImageFallback(event.currentTarget, FALLBACK_IMAGE)}
                     />
                   </button>
                 ))}
@@ -1319,7 +1311,7 @@ export default function ProductDetail({
     </div>
 
     {photoViewerOpen && (
-      <ArticlePhotoViewer images={images} activeIndex={activeImg} title={titulo} fallbackImage={FALLBACK_IMAGE} onChange={setActiveImg} onClose={() => setPhotoViewerOpen(false)} />
+      <ArticlePhotoViewer images={images.map(src => imageKitVariant(src))} activeIndex={activeImg} title={titulo} fallbackImage={FALLBACK_IMAGE} onChange={setActiveImg} onClose={() => setPhotoViewerOpen(false)} />
     )}
 
     </>

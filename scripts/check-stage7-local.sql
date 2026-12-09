@@ -2,8 +2,9 @@ begin;
 -- These legacy multi-unit cases exercise other rules with the former fixture allowance.
 -- The production default and the new billing rules are tested in check-sale-inventory-unlock-local.sql.
 update public.market_commercial_settings set free_inventory_units=5;
+-- Keep both fixtures inside the limited UUID-ordered SEO sample even with a populated catalogue.
 do $$
-declare seller uuid; item_id uuid:=gen_random_uuid(); page jsonb; slug text; draft jsonb; second_id uuid:=gen_random_uuid(); category_path text; home jsonb; gift_id uuid:=gen_random_uuid();
+declare seller uuid; item_id uuid:='00000000-0000-4000-8000-000000000071'; page jsonb; slug text; draft jsonb; second_id uuid:='00000000-0000-4000-8000-000000000072'; category_path text; home jsonb; gift_id uuid:=gen_random_uuid();
 begin
  select u.id into strict seller from auth.users u where u.email='aspirante1@example.com'
  and u.raw_app_meta_data->>'local_fixture'='mibatute-applicants';
@@ -36,7 +37,7 @@ begin
  assert exists(select 1 from jsonb_array_elements(public.seo_landing(category_path)->'items') a where a->>'id'=second_id::text),'Categoría omitió Medellín';
  home:=public.home_article_page('{"category":"Videojuegos y consolas","city":"Todas las ciudades","search":"Control de Xbox SEO privado en prueba"}',1);
  assert home->'ids' ? item_id::text and home->'ids' ? second_id::text,'React y HTML no comparten alcance nacional';
- assert (public.home_article_page('{"category":"Videojuegos y consolas","city":"Bogotá"}',1)->'ids' ? item_id::text),'El filtro de ciudad dejó de funcionar';
+ assert (public.home_article_page('{"category":"Videojuegos y consolas","city":"Bogotá","search":"Control de Xbox SEO privado en prueba"}',1)->'ids' ? item_id::text),'El filtro de ciudad dejó de funcionar';
  assert not exists(select 1 from jsonb_array_elements(public.seo_landing('/ciudad/medellin')->'items') a where a->>'city'<>'Medellín'),'Ciudad mezcló inventario';
  perform public.sale_inventory_manage(item_id,'external_sale',5);
  assert public.seo_article(item_id)->>'availability'='agotada','Estado de agotamiento no visible';

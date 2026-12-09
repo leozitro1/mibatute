@@ -292,7 +292,7 @@ subject = "Confirma tu cuenta en Mercaremate"
 content_path = "./supabase/email-templates/confirm-signup.html"
 
 [auth.email.template.recovery]
-subject = "Restablece tu contraseña de Mercaremate"
+subject = "Recupera tu acceso a Mercaremate"
 content_path = "./supabase/email-templates/reset-password.html"
 
 [auth.email.template.email_change]
