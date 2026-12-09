@@ -1,5 +1,15 @@
 const page = (() => {
- try { return JSON.parse(globalThis.document?.getElementById('public-seo-page')?.textContent ?? 'null'); }
+ try {
+  const page = JSON.parse(globalThis.document?.getElementById('public-seo-page')?.textContent ?? 'null');
+  if (page?.article) {
+   const pairs = document.querySelectorAll('#root [data-seo-article-faq] > details');
+   page.faq = Array.from(pairs, pair => ({
+    question: pair.querySelector('summary')?.textContent ?? '',
+    answer: pair.querySelector('p')?.textContent ?? '',
+   }));
+  }
+  return page;
+ }
  catch { return null; }
 })();
 

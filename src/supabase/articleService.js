@@ -3,6 +3,7 @@ import { assertArticleEditable } from './articleEditing.js';
 // src/supabase/articleService.js
 import { supabase } from "./supabaseClient";
 import { savePhotoOrder } from './photoOrder.js';
+import { articleFaqIssue, cleanArticleFaq } from '../components/articleFaq.js';
 import { commitPublication } from './publicationCredits.js';
 import {checkSellerRegistration} from './sellerRegistration.js';
 import { encodeCanvasImage, isPreparedCanvasImage } from '../imagekit/canvasImage.js';
@@ -260,6 +261,10 @@ export async function publishArticle({ formData, files, user, useCredit = false,
   if (list.length === 0) return { success: false, error: "Debes subir al menos 1 imagen" };
   if (list.length > MAX_IMAGES) return { success: false, error: `Máximo ${MAX_IMAGES} imágenes` };
 
+  const faq = formData?.faq ?? [];
+  const faqIssue = articleFaqIssue(faq);
+  if (faqIssue) return { success: false, error: faqIssue };
+
   const rawMode = formData?.tipo ?? formData?.mode ?? "donacion";
   const mode = normalizeMode(rawMode);
   const price = mode === "venta" ? formData?.precio ?? formData?.price : 0;
@@ -305,6 +310,7 @@ export async function publishArticle({ formData, files, user, useCredit = false,
     description: String(formData?.descripcion ?? formData?.description ?? "").trim(),
     estado_producto: formData.estado_producto === null ? null : estado_producto,
     catalog_attributes: formData.catalog_attributes || {},
+    faq: cleanArticleFaq(faq),
     inventory_added: mode === "venta" ? formData.inventory_added ?? 1 : undefined,
     max_inventory_unlock_cost: Number.isInteger(formData.max_inventory_unlock_cost) ? formData.max_inventory_unlock_cost : undefined,
     size_class: formData?.size_class || formData?.sizeClass || null,
@@ -565,7 +571,7 @@ export async function reorderArticleImages(articleId,orderIds=[]) {
  * ✅ updateArticle (para tu EditArticleModal)
  * ✅ Ahora usa RPC segura para actualizar campos.
  */
-export async function updateArticle(articleId, formData = {}, file = null, {imageOrder=null} = {}) {
+export async function updateArticle(articleId, formData = {}, file = null, {imageOrder=null,lockIdentity=false} = {}) {
   try {
     if (!articleId) return { success: false, error: "articleId es requerido" };
     await assertArticleEditable(supabase, articleId);
@@ -591,8 +597,14 @@ export async function updateArticle(articleId, formData = {}, file = null, {imag
     if (!title || !category || !subcategory) {
       return { success: false, error: "Completa titulo, categoria y subcategoria." };
     }
+    const faqFields = {};
+    if (Object.hasOwn(formData, 'faq')) {
+      const faqIssue = articleFaqIssue(formData.faq);
+      if (faqIssue) return { success: false, error: faqIssue };
+      faqFields.faq = cleanArticleFaq(formData.faq);
+    }
     if(imageOrder){
-      const saved=await savePhotoOrder(supabase,articleId,imageOrder,{title,description,category,subcategory,mode,price,catalog_attributes:formData.catalogAttributes || {},
+      const saved=await savePhotoOrder(supabase,articleId,imageOrder,{title,description,category,subcategory,mode,price,catalog_attributes:formData.catalogAttributes || {}, ...faqFields,
         city:formData.ciudad??formData.city,locality:formData.localidad_es??formData.locality,
         location_reference:locationReference,
         size_class:formData.sizeClass || null,
@@ -602,14 +614,14 @@ export async function updateArticle(articleId, formData = {}, file = null, {imag
       return added.success?getArticleWithImages(articleId):added;
     }
     const { data, error } = await supabase.from("articulos").update({
-      title, titulo: title, description, category, categoria: category,
-      subcategory, subcategoria: subcategory, mode, tipo: mode, price, catalog_attributes:formData.catalogAttributes || {},
+      description, mode, tipo: mode, price, ...faqFields,
+      ...(!lockIdentity ? {title, titulo:title, category, categoria:category,
+        subcategory, subcategoria:subcategory, catalog_attributes:formData.catalogAttributes || {},
+        ...(Object.hasOwn(formData,'estado_producto') ? {estado_producto:condition} : {})} : {}),
       city: formData.ciudad ?? formData.city,
       locality: formData.localidad_es ?? formData.locality,
       location_reference: locationReference,
-      is_featured: !!formData.is_featured,
       size_class: formData.sizeClass || null,
-      ...(Object.hasOwn(formData,'estado_producto') ? { estado_producto: condition } : {}),
     }).eq("id", articleId).eq("owner_id", uid)
       .in("status", ["disponible", "pausado"]).select("id").single();
     if (error || !data) return { success: false, error: /estado_producto/.test(error?.message || "")

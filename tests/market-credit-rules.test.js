@@ -506,6 +506,13 @@ test('seller preflight skips donations and blocks uploads when sales cannot be v
 test('publication client passes consent and stable id and never falls back to unguarded insert',async()=>{
  const client={rpc:async(name,args)=>{assert.equal(name,'publish_article_with_credit');assert.equal(args.p_request_id,'request');assert.equal(args.p_use_credit,true);return {data:{success:true,cost:1,balance:2,article:{id:'request'}}};}};
  assert.equal((await commitPublication(client,{article:{mode:'venta'},requestId:'request',useCredit:true})).cost,1);
+ const faq=[{question:'¿Se puede probar?',answer:'Sí.'}];
+ const rejected={rpc:async(name,args)=>{
+   assert.equal(name,'publish_article_with_credit');
+   assert.deepEqual(args.p_article.faq,faq);
+   return {error:{code:'23514',message:'Pregunta 1: revisa el texto.'}};
+ }};
+ assert.equal((await commitPublication(rejected,{article:{faq},requestId:'request'})).code,'INVALID_ARTICLE_FAQ');
  const missing={rpc:async()=>({error:{code:'PGRST202'}})};
  assert.equal((await commitPublication(missing,{article:{},requestId:'x'})).success,false);
  await assert.rejects(publicationStatus(missing),/Falta habilitar/);

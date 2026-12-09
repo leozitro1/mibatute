@@ -57,7 +57,7 @@ test('owner saves photo order, cover and fields atomically; invalid/stale/foreig
 });
 
 test('saving existing photo order uses one RPC and exposes failures instead of doing per-photo writes',async()=>{
- let calls=0;const client={rpc:async(name,args)=>{calls++;assert.equal(name,'owner_save_article_photo_order');assert.deepEqual(args.p_order,['b','a']);assert.equal(args.p_fields.title,'Test');return {data:{id:'article',image_url:'b.jpg'}};}};
- assert.equal((await savePhotoOrder(client,'article',['b','a'],{title:'Test'})).success,true);assert.equal(calls,1);
+ let calls=0;const client={rpc:async(name,args)=>{calls++;assert.equal(name,'owner_save_article_photo_order');assert.deepEqual(args.p_order,['b','a']);assert.equal(args.p_fields.title,'Test');assert.deepEqual(args.p_fields.faq,[]);return {data:{id:'article',image_url:'b.jpg'}};}};
+ assert.equal((await savePhotoOrder(client,'article',['b','a'],{title:'Test',faq:[]})).success,true);assert.equal(calls,1);
  assert.equal((await savePhotoOrder({rpc:async()=>({error:{code:'PGRST202'}})},'a',[])).success,false);
 });

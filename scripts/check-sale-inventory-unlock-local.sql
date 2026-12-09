@@ -41,6 +41,18 @@ begin
  assert (select credit_cost from public.sale_inventory_cycles where article_id=combined and cycle=1)=0;
  assert (select count(*) from public.cupos_historial where usuario_id=seller and referencia_id=combined and concepto='desbloqueo_inventario')=1;
 
+ perform public.sale_inventory_manage(combined,'add',2);
+ perform public.sale_inventory_manage(combined,'withdraw',1);
+ result:=public.sale_inventory_manage(combined,'add',1);
+ assert (result->'article'->>'inventory_available')::int=5;
+ perform public.sale_inventory_manage(combined,'external_sale',1);
+ begin
+  perform public.sale_inventory_manage(combined,'add',1);
+  raise exception 'Se aumentó la cantidad después de una venta';
+ exception when raise_exception then if sqlerrm not like 'Solo puedes reducir%' then raise;end if;end;
+ result:=public.sale_inventory_manage(combined,'withdraw',1);
+ assert (result->'article'->>'inventory_available')::int=3;
+
  result:=public.sale_inventory_manage(free_sale,'unlock',2,false,1,null);
  assert result->>'code'='CONFIRM_INVENTORY_UNLOCK' and (result->>'balance')::int=0;
  assert public.sale_inventory_manage(free_sale,'unlock',2,true,1,1)->>'code'='INSUFFICIENT_CREDITS';

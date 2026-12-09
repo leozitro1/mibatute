@@ -27,6 +27,8 @@ import { useSponsorSlots } from './sponsors/publicSponsors.js';
 import { listingCampaignMatches } from './sponsors/listingCampaign.js';
 import { cardImageUrl } from "./imagekit/imageUrls.js";
 import usePublicationClock from './components/usePublicationClock.js';
+import usePublicArticleFaq from './components/usePublicArticleFaq.js';
+import { withoutArticleFaq } from './components/articleFaq.js';
 import useDetailScroll from './components/useDetailScroll.js';
 import useMobileApp from './components/useMobileApp.js';
 import useMobileBackGesture from './components/useMobileBackGesture.js';
@@ -412,6 +414,14 @@ export default function MarketplaceApp() {
   const [mobileProfileHeader, setMobileProfileHeader] = useState(null);
   const [mobileSearchHeader, setMobileSearchHeader] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [faqRevision, setFaqRevision] = useState(0);
+  const openFaqArticle = useRef(null);
+  openFaqArticle.current = selectedProduct?.id;
+  const invalidateOpenFaq = useCallback(articleId => {
+    if (openFaqArticle.current && (!articleId || articleId === openFaqArticle.current)) {
+      setFaqRevision(previous => previous + 1);
+    }
+  }, []);
   useEffect(() => {
     const favorites = cleanCatalogFavorites(catalogSaves.favorites,
       selectedProduct ? [...products, selectedProduct] : products, publicationNow, { retainUnavailable: true });
@@ -436,7 +446,10 @@ export default function MarketplaceApp() {
 
   function openCatalogArticle(item) {
     rememberSearch(searchTerm);
-    if (!isUserBlocked) setSelectedProduct(item);
+    if (!isUserBlocked) {
+      setFaqRevision(previous => previous + 1);
+      setSelectedProduct(item);
+    }
   }
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -531,6 +544,7 @@ export default function MarketplaceApp() {
 
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editArticle, setEditArticle] = useState(null);
+  const [editInventoryOnly, setEditInventoryOnly] = useState(false);
 
 
   // ✅ Chat global
@@ -609,6 +623,9 @@ export default function MarketplaceApp() {
 
   // =========================================================
   // ✅ LocalStorage helpers (visto/no visto por chat y por solicitudes)
+  const publicFaqId = !isUserBlocked && !isInReview(selectedProduct) && selectedProduct?.id;
+  const initialFaq = faqRevision === 0 && seoPage?.article?.id === publicFaqId ? seoPage.faq : undefined;
+  const publicFaq = usePublicArticleFaq(supabase, publicFaqId, currentUser?.id, faqRevision, initialFaq);
   // =========================================================
 
   const lsKeyChats = useCallback((uid) => `mb_seen_chats_${uid}`, []);
@@ -1078,7 +1095,8 @@ export default function MarketplaceApp() {
         if (!finalChat) throw new Error("No se encontró el chat de esta reserva o no tienes permiso para abrirlo.");
         const otherUserId = safeGetOtherUserId(uid, finalChat);
         if (!historicalChat) {
-          setProducts(previous => previous.map(item => String(item.id) === String(article.id) ? { ...item, ...article } : item));
+          const listing = withoutArticleFaq(article);
+          setProducts(previous => previous.map(item => String(item.id) === String(article.id) ? { ...item, ...listing } : item));
           setManageArticle(previous => previous?.id === article.id ? { ...previous, ...article } : previous);
         }
         setChatOpen({
@@ -1181,6 +1199,7 @@ export default function MarketplaceApp() {
       setIsManageOpen(false);
       setManageArticle(null);
       setIsEditOpen(false);
+      setFaqRevision(previous => previous + 1);
       setEditArticle(null);
       setChatOpen(null);
     };
@@ -1590,7 +1609,13 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     if (currentView !== 'home') return;
     let active = true, refreshTimer;
     const stop = subscribeVisibleCatalog(supabase, {
-      topic: catalogTopic(selectedCity, selectedCategory),
+  const detailCity = selectedProduct?.city || selectedProduct?.ciudad;
+  const detailCategory = selectedProduct?.category || selectedProduct?.categoria;
+  const catalogSignalTopic = detailCity && (detailCity !== selectedCity ||
+    (selectedCategory !== 'Todo' && detailCategory !== selectedCategory))
+    ? catalogTopic(detailCity, detailCategory || 'Todo')
+    : catalogTopic(selectedCity, selectedCategory);
+      topic: catalogSignalTopic,
       onChange: payload => {
         if (!active || !payload?.id || !['INSERT', 'UPDATE', 'DELETE'].includes(payload.action)) return;
         catalogVersionRef.current++;
@@ -1600,6 +1625,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
           clearTimeout(refreshTimer);
           refreshTimer = setTimeout(() => {
             if (active) void catalogLoadRef.current({ refreshPersonal: true }).catch(error => console.warn('No se pudo actualizar la disponibilidad:', error));
+        invalidateOpenFaq(payload.id);
           }, 250);
         }
       },
@@ -1608,9 +1634,10 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
         listingCacheRef.current.clear();
         setCatalogChanged(true);
       },
+        invalidateOpenFaq();
     });
     return () => { active = false; clearTimeout(refreshTimer); stop(); };
-  }, [currentView, selectedCity, selectedCategory]);
+  }, [currentView, catalogSignalTopic, invalidateOpenFaq]);
 
   useEffect(() => {
     notificationRefreshRef.current = { uid: null, at: 0, pending: null };
@@ -1658,7 +1685,10 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
   };
 
   const handleAddProduct = (newItem) => {
-    if (newItem?.id) setProducts((prev) => [newItem, ...prev]);
+    if (newItem?.id) {
+      const listing = withoutArticleFaq(newItem);
+      setProducts(previous => [listing, ...previous]);
+    }
     setIsPublishOpen(false);
     personalArticlesRef.current.rows = null;
     setPageSelection({ key: homeFilterKey, page: 1 });
@@ -1722,9 +1752,10 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
   const applyArticleUpdate = (article) => {
     const id = getArticuloId(article);
     setProducts(previous => previous.some(item => String(getArticuloId(item)) === String(id))
-      ? previous.map(item => String(getArticuloId(item)) === String(id) ? { ...item, ...article } : item)
-      : [...previous, article]);
+      ? previous.map(item => String(getArticuloId(item)) === String(id) ? { ...item, ...listing } : item)
+      : [...previous, listing]);
     setSelectedProduct(previous => previous && String(getArticuloId(previous)) === String(id)
+    const listing = withoutArticleFaq(article);
       ? { ...previous, ...article } : previous);
     setManageArticle(previous => previous && String(getArticuloId(previous)) === String(id)
       ? { ...previous, ...article } : previous);
@@ -2216,6 +2247,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       favoriteAction={catalogFavoriteButton(selectedProduct)}
       isOpen={!!selectedProduct}
       onClose={() => {
+      faq={publicFaq}
         if (!seoPage?.path.startsWith('/producto/')) {
           setSelectedProduct(null);
           return;
@@ -2809,12 +2841,14 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                   onBack={() => setCurrentView("home")}
                   onArticuloDestacado={(article) => {
                     setProducts(prev => prev.map(item =>
-                      String(getArticuloId(item)) === String(article.id) ? { ...item, ...article, isFeatured: true } : item));
+                      String(getArticuloId(item)) === String(article.id) ? { ...item, ...listing, isFeatured: true } : item));
                     load({ refreshPersonal: true });
                   }}
-                  onOpenEdit={async (art) => {
+                    const listing = withoutArticleFaq(article);
+                  onOpenEdit={async (art, { inventoryOnly = false } = {}) => {
                     try {
-                      await assertArticleEditable(supabase, getArticuloId(art));
+                      if (!inventoryOnly) await assertArticleEditable(supabase, getArticuloId(art));
+                      setEditInventoryOnly(inventoryOnly);
                       setEditArticle(art);
                       setIsEditOpen(true);
                     } catch (error) { alert(error.message); }
@@ -2824,7 +2858,8 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                       const fresh = await readArticleContext(supabase, getArticuloId(art));
                       if (isInReview(fresh)) return alert("Este artículo está en revisión. No puedes gestionarlo por ahora.");
                       markSolicitudesSeenForArticulo(fresh.id);
-                      setProducts(previous => previous.map(item => item.id === fresh.id ? { ...item, ...fresh } : item));
+                      const listing = withoutArticleFaq(fresh);
+                      setProducts(previous => previous.map(item => item.id === fresh.id ? { ...item, ...listing } : item));
                       setManageArticle(fresh);
                       setIsManageOpen(true);
                     } catch (error) { alert(error.message); }
@@ -2854,7 +2889,8 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                     setProducts((prev) =>
                       prev.map((p) =>
                         String(getArticuloId(p)) === String(id)
-                          ? { ...p, ...articuloActualizado }
+                          ? { ...p, ...listing }
+                    const listing = withoutArticleFaq(articuloActualizado);
                           : p
                       )
                     );
@@ -2933,7 +2969,14 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                 setIsEditOpen(false);
                 setEditArticle(null);
               }}
-              onUpdateSuccess={async () => {
+              inventoryOnly={editInventoryOnly}
+              onAcquireCredits={() => {
+                setIsEditOpen(false);
+                setEditArticle(null);
+                setMobileCreditsUser({ id:currentUser.id, balance:currentUser.saldo });
+              }}
+              onUpdateSuccess={async (updated) => {
+                if (updated?.id) invalidateOpenFaq(updated.id);
                 // ✅ Recarga completa solo cuando se edita un artículo (datos pueden haber cambiado)
                 await load({ refreshPersonal: true });
               }}

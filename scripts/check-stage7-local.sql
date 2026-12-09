@@ -3,7 +3,7 @@ begin;
 -- The production default and the new billing rules are tested in check-sale-inventory-unlock-local.sql.
 update public.market_commercial_settings set free_inventory_units=5;
 do $$
-declare seller uuid; item_id uuid:=gen_random_uuid(); page jsonb; slug text; draft jsonb; second_id uuid:=gen_random_uuid(); category_path text; home jsonb;
+declare seller uuid; item_id uuid:=gen_random_uuid(); page jsonb; slug text; draft jsonb; second_id uuid:=gen_random_uuid(); category_path text; home jsonb; gift_id uuid:=gen_random_uuid();
 begin
  select u.id into strict seller from auth.users u where u.email='aspirante1@example.com'
  and u.raw_app_meta_data->>'local_fixture'='mibatute-applicants';
@@ -15,10 +15,12 @@ begin
  draft:=jsonb_build_object('mode','venta','title','Control de Xbox SEO privado en prueba','description','Control físico en buen estado.',
   'city','Bogotá','locality','Chapinero','price',180000,'location_reference','Cerca al parque principal',
   'imagenes',jsonb_build_array('https://example.com/stage7.jpg'),'estado_producto',8,
-  'category','Videojuegos y consolas','subcategory','Controles y periféricos de consolas','inventory_added',5);
+  'category','Videojuegos y consolas','subcategory','Controles y periféricos de consolas','inventory_added',5,
+  'faq','[{"question":"¿Se puede probar?","answer":"Sí, al recoger."}]'::jsonb);
  assert (public.publish_article_with_credit(draft,item_id,true)->>'success')::boolean,'No se creó el caso de prueba';
  page:=public.seo_article(item_id);
  slug:=page->>'seo_slug';
+ assert page->'faq'=draft->'faq';
  assert slug='control-de-xbox-seo-privado-en-prueba','Slug incorrecto';
  assert page->>'availability'='disponible' and (page->>'price')::int=180000,'Datos públicos incorrectos';
  assert not (page ?| array['owner_id','buyer_id','ganador_id','location_reference','catalog_attributes']),'Filtración de columnas privadas';
@@ -40,6 +42,13 @@ begin
  assert public.seo_article(item_id)->>'availability'='agotada','Estado de agotamiento no visible';
  assert not (public.seo_sitemap(1) ? ('/producto/'||slug||'-'||item_id)),'Agotada en sitemap';
  assert public.renew_sale_article(item_id,5,1,true,1)->'article'->>'seo_slug'=slug,'Renovar cambió la URL';
+ assert public.seo_article(item_id)->'faq'=draft->'faq','Renovar cambió las preguntas frecuentes';
+ assert (public.publish_article_with_credit(draft||'{"mode":"donacion","price":0}',gift_id,false)->>'success')::boolean;
+ alter table public.articulos disable trigger user;
+ update public.articulos set publication_expires_at=now()-interval '1 day' where id=gift_id;
+ alter table public.articulos enable trigger user;
+ assert not (public.owner_republish_article(gift_id)->'article' ? 'faq');
+ assert public.seo_article(gift_id)->'faq'=draft->'faq','Republicar cambió las preguntas frecuentes';
  update public.articulos set status='pausado',estado='pausado',seo_slug='intento-de-ruptura' where articulos.id=item_id;
  assert public.seo_article(item_id) is null,'Pausada visible';
  assert (select a.seo_slug=slug from public.articulos a where a.id=item_id),'El cliente cambió el slug';

@@ -11,6 +11,9 @@ export async function commitPublication(client, { article, requestId, useCredit 
     p_article: Number.isInteger(maxCost) ? {...article, max_credit_cost:maxCost} : article, p_request_id: requestId, p_use_credit: useCredit,
     ...(feature?{p_feature:true}:{}),
   });
+  if (error?.code === '23514' && error.message?.startsWith('Pregunta ')) {
+    return { success: false, code: 'INVALID_ARTICLE_FAQ', error: error.message };
+  }
   if (error) return { success: false, ...(error.code===SELLER_REGISTRATION_REQUIRED?{code:error.code}:{}), error: error.code === 'PGRST202'
     ? 'Falta habilitar los limites de publicaciones en la base de datos.' : error.message };
   if (!data || typeof data.success !== 'boolean') return { success: false, error: 'No se pudo confirmar la publicacion. Reintenta sin cambiar el formulario.' };

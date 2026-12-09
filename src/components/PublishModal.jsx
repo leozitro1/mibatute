@@ -12,6 +12,8 @@ import useLocations from "../data/useLocations.js";
 import { productCondition } from "./productCondition.js";
 import { articleSize } from "../data/articleSizes.js";
 import ArticleFields from "./ArticleFields";
+import ArticleFaq from "./ArticleFaq.jsx";
+import ArticleFaqEditor from "./ArticleFaqEditor.jsx";
 import InventoryUnlockConfirmation from "./InventoryUnlockConfirmation.jsx";
 import PhotoOrderControls from "./PhotoOrderControls.jsx";
 import { movePhoto } from "./photoOrder.js";
@@ -108,6 +110,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
     description: "",
     conditionScore: CATEGORY_TREE.find(c => c.key === defaultCategory)?.condition === 'optional' ? null : 8,
     catalogAttributes: {},
+    faq: [],
     sizeClass: "",
   });
 
@@ -122,6 +125,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
   }, [isOpen]);
 
   const [step,setStep] = useState(0);
+  const reviewing = step === PUBLICATION_STEPS.length - 1;
   const [selectedMode,setSelectedMode] = useState(null);
   const [stepError,setStepError] = useState('');
   const [sellerFormOpen,setSellerFormOpen]=useState(false);
@@ -307,6 +311,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
       locationReference: "",
       description: "",
       catalogAttributes: {},
+      faq: [],
       conditionScore: CATEGORY_TREE.find(c => c.key === defaultCategory)?.condition === 'optional' ? null : 8,
       sizeClass: "",
     });
@@ -496,6 +501,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
         descripcion: formData.description,
         estado_producto: formData.conditionScore,
         catalog_attributes: formData.catalogAttributes || {},
+        faq: formData.faq,
         inventory_added: Math.min(formData.inventoryQuantity || 1, inventoryLimit),
         max_inventory_unlock_cost: quote.unlockCost ? authorizedUnlockCost : null,
         size_class: formData.sizeClass || null,
@@ -530,6 +536,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
 
       if (!res?.success) {
         if(res?.code===SELLER_REGISTRATION_REQUIRED){setSellerFormOpen(true);return;}
+        if(res?.code==='INVALID_ARTICLE_FAQ'){setStep(4);setStepError(res.error);return;}
         if (['PUBLICATION_CREDIT_REQUIRED','INSUFFICIENT_CREDITS','QUOTE_CHANGED','INVENTORY_UNLOCK_REQUIRED'].includes(res?.code)) {
           setPublicationLimit(res); setUsePublicationCredit(false); setFeatureOnPublish(false); setAuthorizedUnlockCost(null);
         }
@@ -632,14 +639,17 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
               </select>
               <small className="mt-1 block">{quote.publicationCost ? 'Inventario desbloqueado incluido en la publicación pagada.' : `Tu publicación gratuita incluye ${quote.included} unidad(es) por ciclo.`}</small>
             </label>}
-            {step===4&&<>
+            {step===4&&<ArticleFaqEditor faq={formData.faq} introduction showTitle={false}
+              disabled={isSubmitting} onChange={faq=>{setFormData(previous=>({...previous,faq}));setStepError('');}} />}
+            {reviewing&&<>
             <section className="publish-review" aria-label="Resumen de tu publicación">
               <div className="publish-review-photos">{previews.map((src,index)=><img key={src} src={src} alt={`Foto ${index+1} del artículo`}/>)}</div>
               <div className="publish-review-line"><span>{selectedMode==='venta'?'Venta':'Donación'}</span><button type="button" onClick={()=>goToStep(0)}>Cambiar tipo</button></div>
               <h4>{formData.title}</h4><strong className="publish-review-price">{selectedMode==='venta'?`${formatSalePrice(formData.price)} por unidad · ${Math.min(formData.inventoryQuantity || 1, inventoryLimit)} unidades`:'Gratis'}</strong>
               <dl><dt>Categoría</dt><dd>{CATEGORY_TREE.find(c => c.key === formData.category)?.label || formData.category} · {CATEGORY_TREE.find(c => c.key === formData.category)?.children?.find(c => c.key === formData.subcategory)?.label || formData.subcategory}</dd>{formData.conditionScore != null && CATEGORY_TREE.find(c => c.key === formData.category)?.condition !== 'none' && <><dt>Estado</dt><dd>{formData.conditionScore}/10 · {productCondition(formData.conditionScore)?.label}</dd></>}<dt>Tamaño</dt><dd>{articleSize(formData.sizeClass)?.label || "Sin especificar"}</dd><dt>Ubicación</dt><dd>{formData.city}, {formData.locality}{formData.locationReference?.trim() && <span className="block mt-1">{formData.locationReference.trim()}</span>}</dd></dl>
               <p className="publish-review-description">{formData.description}</p>
-              <div className="publish-review-edit"><button type="button" onClick={()=>goToStep(1)}>Editar fotos</button><button type="button" onClick={()=>goToStep(2)}>Editar artículo</button><button type="button" onClick={()=>goToStep(3)}>Editar ubicación</button></div>
+              <ArticleFaq faq={formData.faq} />
+              <div className="publish-review-edit"><button type="button" onClick={()=>goToStep(1)}>Editar fotos</button><button type="button" onClick={()=>goToStep(2)}>Editar artículo</button><button type="button" onClick={()=>goToStep(3)}>Editar ubicación</button><button type="button" onClick={()=>goToStep(4)}>Editar preguntas</button></div>
             </section>
             <div className="rounded-xl border border-[#dfe7d9] bg-[#f3f6f0] p-4 text-sm text-gray-600" aria-live="polite">
               {limitError ? <p role="alert">{limitError}</p> : !publicationLimit ? <p>Comprobando tus publicaciones…</p> : selectedMode === 'donacion' ? <p>
@@ -661,7 +671,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
             </>}
             <div className="publish-wizard-actions">
               {step>0&&<button type="button" className="publish-wizard-back" disabled={isSubmitting||isCropping||cropOpen} onClick={()=>goToStep(step-1)}><ArrowLeft size={16} aria-hidden="true"/>Atrás</button>}
-              <button type="submit" className="publish-wizard-next bg-forest-green" disabled={isSubmitting||isCropping||cropOpen||(step===4&&((selectedMode==='donacion'&&publicationLimit?.donationRemaining===0)||!publicationLimit||!!limitError||!quote.sufficient||(selectedMode==='venta'&&publicationLimit.requiresCredit&&(!usePublicationCredit||publicationLimit.balance<quote.publicationCost))))}>{step===4?(isSubmitting?'Publicando…':featureOnPublish?`Publicar y destacar · ${quote.total} ${quote.total===1?'crédito':'créditos'}`:quote.publicationCost?`Publicar con ${creditLabel(quote.publicationCost)}`:'Publicar gratis'):<>Continuar<ArrowRight size={16} aria-hidden="true"/></>}</button>
+              <button type="submit" className="publish-wizard-next bg-forest-green" disabled={isSubmitting||isCropping||cropOpen||(reviewing&&((selectedMode==='donacion'&&publicationLimit?.donationRemaining===0)||!publicationLimit||!!limitError||!quote.sufficient||(selectedMode==='venta'&&publicationLimit.requiresCredit&&(!usePublicationCredit||publicationLimit.balance<quote.publicationCost))))}>{reviewing?(isSubmitting?'Publicando…':featureOnPublish?`Publicar y destacar · ${quote.total} ${quote.total===1?'crédito':'créditos'}`:quote.publicationCost?`Publicar con ${creditLabel(quote.publicationCost)}`:'Publicar gratis'):<>Continuar<ArrowRight size={16} aria-hidden="true"/></>}</button>
             </div>
           </form>}
           {unlockQuantity != null && <InventoryUnlockConfirmation included={quote.included}

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { FAQ_SUGGESTIONS, articleFaqIssue, cleanArticleFaq } from '../src/components/articleFaq.js';
 import { PUBLICATION_STEPS, publicationStepError } from '../src/components/publicationSteps.js';
 const data=()=>({selectedMode:'venta',formData:{title:'Licuadora para repuestos',price:12_345_678_901,category:'Hogar',subcategory:'Electrodomésticos',conditionScore:3,description:'El motor no enciende. El vaso está completo.',city:'Bogotá',locality:'Suba',locationReference:'Cerca al parque'},files:[{}],categories:[{key:'Hogar',subs:['Electrodomésticos']}]});
 
@@ -25,4 +26,30 @@ test('location must belong to its city and later validation cannot skip an earli
  const missing={...draft,selectedMode:null,files:[]};
  assert.equal([0,1,2,3].find(step=>publicationStepError(step,missing)),0);
  assert.equal([0,1,2,3].find(step=>publicationStepError(step,{...missing,selectedMode:'donacion'})),1);
+});
+
+test('the optional FAQ step keeps the same draft for review and accepts five complete questions',()=>{
+ const draft=data();
+ assert.deepEqual(PUBLICATION_STEPS.map(step=>step.label),['Tipo','Fotos','Artículo','Ubicación','Preguntas frecuentes','Revisión']);
+ assert.equal(publicationStepError(4,draft),'');
+ const faq=FAQ_SUGGESTIONS.slice(0,4).map(question=>({question,answer:'  Sí.  '}));
+ faq.push({question:'  ¿Se puede desarmar?  ',answer:'Sí, por partes.'});
+ draft.formData.faq=faq;
+ for(const step of [4,5,3,4,5]) assert.equal(publicationStepError(step,draft),'');
+ assert.equal(draft.formData.faq,faq);
+ assert.deepEqual(cleanArticleFaq(faq).at(-1),{question:'¿Se puede desarmar?',answer:'Sí, por partes.'});
+ assert.match(articleFaqIssue([...faq,faq[0]]),/cinco/);
+});
+
+test('FAQ validation covers duplicates, limits, contact details and exact addresses',()=>{
+ const pair=(question,answer='Punto de encuentro cerca al parque.')=>({question,answer});
+ assert.match(articleFaqIssue([pair(' ¿Tiene garantía? '),pair('TIENE   GARANTIA')]),/ya está/);
+ assert.match(articleFaqIssue([pair('¿Tiene garantía?',' ')]),/completa/);
+ assert.match(articleFaqIssue([pair('x'.repeat(161))]),/160/);
+ assert.match(articleFaqIssue([pair('¿Tiene garantía?','x'.repeat(601))]),/600/);
+ for(const text of ['WhatsApp: 300 123 4567','escribe a prueba@example.com','https://example.com','Calle 45 # 12-27','apartamento 402','4.6490, -74.0610']){
+  assert.ok(articleFaqIssue([pair('¿Dónde se puede recoger?',text)]),text);
+ }
+ assert.equal(articleFaqIssue([pair('¿Dónde se puede recoger?','Cerca al parque por la calle 45.')]),'');
+ assert.ok(articleFaqIssue([pair('¿Tiene garantía?','Frase eliminada')],['frase eliminada']));
 });

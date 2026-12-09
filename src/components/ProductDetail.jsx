@@ -19,6 +19,7 @@ import ArticleShareButton from './ArticleShareButton.jsx';
 import ArticlePhotoViewer from './ArticlePhotoViewer.jsx';
 import { donationStatus } from '../supabase/donationApplications.js';
 import { supabase } from "../supabase/supabaseClient";
+import ArticleFaq from "./ArticleFaq.jsx";
 import { submitArticleReport } from '../supabase/reports.js';
 import { notifyCreditBalance } from './creditBalance.js';
 import { isSaleArticle } from "../supabase/articleContext.js";
@@ -110,6 +111,7 @@ function getConditionScore(item) {
 
 export default function ProductDetail({
   item,
+  faq = item?.faq,
   isOpen,
   onClose,
   onSolicitar,
@@ -875,6 +877,9 @@ export default function ProductDetail({
                 <span className="text-[10px] font-black uppercase tracking-widest text-forest-green">Precio por unidad</span>
                 <span className="text-lg font-black text-gray-900">{priceCOP}</span>
               </div>
+              <span className="mt-2 block px-4 text-right text-xs text-gray-600">
+                Disponibles: <strong className="font-bold tabular-nums text-forest-green">{availableUnits}</strong>
+              </span>
               <p className="mt-2 text-[10px] text-gray-400 font-bold uppercase tracking-widest">
                 Pago se coordina con el vendedor
               </p>
@@ -896,6 +901,8 @@ export default function ProductDetail({
                 : `"Es un artículo que puede servir para reutilizar, reparar o recuperar piezas. Si te interesa, cuéntale al vendedor cómo lo vas a aprovechar."`}
             </p>
           </div>
+
+          <ArticleFaq key={item?.id} faq={faq} />
 
           {isOwner && managementContent}
           {requestContent}
@@ -1114,7 +1121,6 @@ export default function ProductDetail({
           </PurchaseConfirmation>}
           {!requestPreview && !staffPreview && !isGift && onContactSeller && isAvailable && !isOwner && !isUnderReview && !isPausado && (
             <div className="mt-auto space-y-3 pt-6 border-t">
-              <p className="text-sm font-semibold">{availableUnits === 0 ? (item?.inventory_reserved > 0 ? 'Sin unidades disponibles por ahora' : 'Agotado') : `${availableUnits} ${availableUnits === 1 ? 'unidad disponible' : 'unidades disponibles'}`}</p>
               {availableUnits > 1 && <label className="flex flex-wrap items-center gap-3 text-sm">
                 Cantidad
                 <select className="rounded-lg border p-2" value={interestQuantity} onChange={event => setInterest(Number(event.target.value))}>

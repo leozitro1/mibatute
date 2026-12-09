@@ -2044,15 +2044,15 @@ export default function UserProfile({
     setManagingProduct(art);
   };
 
-  const abrirEditar = (art) => {
+  const abrirEditar = (art, inventoryOnly = false) => {
     if (isUserBlocked) return alert(blockedUserMsg());
     const titulo = art?.titulo || art?.title || "Artículo";
     if (isArticuloEnRevision(art)) return alert(revisionBlockMsg(titulo));
 
     const id = String(getArticuloId(art));
     const requests = hasPostulacionesByArticulo.has(id) ? hasPostulacionesByArticulo.get(id) : undefined;
-    if (articleEditingLocked(art, requests)) return alert(ARTICLE_EDIT_LOCK_MESSAGE);
-    if (typeof onOpenEdit === "function") return onOpenEdit(art);
+    if (!inventoryOnly && articleEditingLocked(art, requests)) return alert(ARTICLE_EDIT_LOCK_MESSAGE);
+    if (typeof onOpenEdit === "function") return onOpenEdit(art, { inventoryOnly });
     alert("Falta pasar onOpenEdit a <UserProfile /> para abrir el modal de edición.");
   };
 
@@ -3025,17 +3025,20 @@ export default function UserProfile({
                       const inventoryExhausted = isProfileInventoryExhausted(art);
                       const canFeature = !isEntregado && !isVencido && !hasWinner && !inventoryExhausted;
                       const canManage = !isUserBlocked && !isReview;
-                      const canEdit = canManage && !isReservado && !isEntregado && !editLocked;
+                      const canEditFields = canManage && !isReservado && !isEntregado && !editLocked;
+                      const canEditInventory = canManage && canPause && isVenta && art.inventory_limit != null;
+                      const canEdit = canEditFields || canEditInventory;
+                      const edit = () => abrirEditar(art, !canEditFields);
                       const canHighlight = canManage && canFeature && !isFeatured;
                       const canDelete = !isUserBlocked && !(isVenta && (isReservado || isEntregado))
                         && !bloqueadoPorReserva && (!isEntregado || !pendingRating);
                       const canUseSafety = !isUserBlocked && isVenta && (hasBuyer || hasChatOwner);
                       const safetyIsPrimary = isReservado && canUseSafety;
-                      const canShowManagement = canManage && !isEntregado && !isVencido;
-                      const mainLabel = isVencido ? (isVenta ? 'Renovar' : 'Republicar')
-                        : isReservado ? 'Gestionar reserva'
-                        : inventoryExhausted && (art.purchase_cycle_closed || art.inventory_added >= art.inventory_limit) ? 'Renovar'
-                        : 'Gestionar';
+                      const canRenew = canManage && !isEntregado && (isVencido ||
+                        (inventoryExhausted && (art.purchase_cycle_closed || art.inventory_added >= art.inventory_limit)));
+                      const canReactivate = canManage && isPausado && canPause;
+                      const canViewRequests = canManage && !isVenta && !isVencido && !isEntregado;
+                      const editIsPrimary = isVenta && canEdit && !canRenew && !canReactivate;
                       const badgeStatus = isVencido ? 'vencido' : inventoryExhausted ? 'agotado'
                         : !isEntregado && !isReservado && accountMarketPaused(user, publicationNow) ? 'sancionado' : estado;
                       const unreadMessages = Number(notif?.unreadChats || 0);
@@ -3101,19 +3104,23 @@ export default function UserProfile({
                           </div>
                           <div id={actionPanelId} className="profile-compact-actions" aria-label="Acciones de la publicación">
                             {isEntregado && pendingRating && !isUserBlocked && <ProfileRatingAction rated={false} onClick={rate} />}
-                            {safetyIsPrimary ? safety : canManage && ((!isEntregado && isVencido) || canShowManagement) && (
-                              isPausado && canPause
-                                ? <button type="button" className="profile-row-primary" onClick={() => togglePausado(art0)}>Reactivar</button>
-                                : <button type="button" className="profile-row-primary" disabled={isVencido && republishingId !== null}
-                                    onClick={manage}>{republishingId === currentId ? 'Republicando…' : mainLabel}</button>
-                            )}
+                            {safetyIsPrimary ? safety : canReactivate
+                              ? <button type="button" className="profile-row-primary" onClick={() => togglePausado(art0)}>Reactivar</button>
+                              : canRenew
+                                ? <button type="button" className="profile-row-primary" disabled={!isVenta && republishingId !== null}
+                                    onClick={manage}>{isVenta ? 'Renovar' : republishingId === currentId ? 'Republicando…' : 'Republicar'}</button>
+                                : isReservado && canManage
+                                  ? <button type="button" className="profile-row-primary" onClick={manage}>Gestionar reserva</button>
+                                  : canViewRequests
+                                    ? <button type="button" className="profile-row-primary" onClick={manage}>Ver solicitudes</button>
+                                    : editIsPrimary && <button type="button" className="profile-row-primary" onClick={edit}>Editar</button>}
                             {messages}
-                            {(canEdit || canHighlight || canDelete || canUseSafety && !safetyIsPrimary
-                              || canShowManagement && (isPausado || safetyIsPrimary) || canManage && canPause && !isPausado) && (
+                            {(canEdit && !editIsPrimary || canHighlight || canDelete || canUseSafety && !safetyIsPrimary
+                              || canViewRequests && canReactivate || canManage && canPause && !isPausado) && (
                               <ProfileRowActions name={profileRowPanelId} title={titulo}>
-                                {canShowManagement && (isPausado || safetyIsPrimary) && <button type="button" onClick={manage}>Gestionar</button>}
+                                {canViewRequests && canReactivate && <button type="button" onClick={manage}>Ver solicitudes</button>}
                                 {!safetyIsPrimary && safety}
-                                {canEdit && <button type="button" onClick={() => abrirEditar(art)}>Editar</button>}
+                                {canEdit && !editIsPrimary && <button type="button" onClick={edit}>Editar</button>}
                                 {canHighlight && <button type="button" disabled={!!destacandoId} onClick={() => toggleDestacado(art)}>Destacar</button>}
                                 {canManage && canPause && !isPausado && <button type="button" onClick={() => togglePausado(art0)}>Pausar</button>}
                                 {canDelete && <button type="button" className="profile-secondary-danger" disabled={!!isDeletingThis}

@@ -79,7 +79,7 @@ begin
  begin
   perform public.sale_inventory_manage(article,'add',2);
   raise exception 'Reincorporación indebida';
- exception when others then if sqlerrm not like 'Has utilizado%' then raise;end if;end;
+ exception when others then if sqlerrm not like 'Solo puedes reducir la cantidad después de una venta%' then raise;end if;end;
  perform public.sale_inventory_manage(article,'external_sale',2);
  perform public.sale_inventory_manage(article,'withdraw',1);
  perform set_config('request.jwt.claim.sub',buyer::text,true);

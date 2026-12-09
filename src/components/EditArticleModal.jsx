@@ -11,6 +11,8 @@ import {
 } from "../supabase/articleService";
 import { X, Camera, Loader2, Trash2, Plus, RefreshCw } from "lucide-react";
 import ArticleFields from "./ArticleFields";
+import ArticleFaqEditor from "./ArticleFaqEditor.jsx";
+import { articleFaqIssue, cleanArticleFaq } from "./articleFaq.js";
 import {validatePublicationText,locationReferenceIssue} from './articleValidation.js';
 import {cachedPublicationRules} from '../supabase/publicationRules.js';
 import PhotoOrderControls from "./PhotoOrderControls.jsx";
@@ -29,7 +31,7 @@ const FALLBACK_IMG =
   </svg>
 `);
 
-export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuccess, categories = [] }) {
+export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuccess, onAcquireCredits, inventoryOnly = false, categories = [] }) {
   const [loading, setLoading] = useState(false);
 
   // ✅ Form (alineado a migración ES)
@@ -37,7 +39,6 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
 
   // imágenes (gestión)
   const [fullArticle, setFullArticle] = useState(null);
-  const [inventoryEditId,setInventoryEditId] = useState(null);
   const [imgBusyId, setImgBusyId] = useState(null);
   const [addingBusy, setAddingBusy] = useState(false);
   const [refreshBusy, setRefreshBusy] = useState(false);
@@ -99,15 +100,22 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
     const taxonomyIssue = categories.some(row => row.key === formData.category)
       ? taxonomyError(categories,formData,value=>validatePublicationText(value,'',cachedPublicationRules())) : '';
     if (taxonomyIssue) { setLoading(false); return alert(taxonomyIssue); }
+    const hasFaq = Object.hasOwn(fullArticle ?? {}, 'faq');
+    const faqChanged = hasFaq && JSON.stringify(formData.faq) !== JSON.stringify(fullArticle.faq);
+    const faqError = faqChanged && articleFaqIssue(formData.faq,cachedPublicationRules());
+    if (faqError) { setLoading(false); return alert(faqError); }
+    const { faq, ...fields } = formData;
     const originalMode = getEditableArticle(fullArticle || article).mode;
     const payload = {
-      ...formData,
+      ...fields,
+      ...(faqChanged ? { faq: cleanArticleFaq(faq) } : {}),
       mode: originalMode,
       tipo: originalMode,
       estado_producto: formData.conditionScore,
     };
 
-    const result = await updateArticle(article.id, payload, null, {imageOrder:orderChanged?images.map(image=>image.id):null});
+    const result = await updateArticle(article.id, payload, null, {imageOrder:orderChanged?images.map(image=>image.id):null,
+      lockIdentity:(fullArticle || article)?.inventory_limit != null});
 
     if (result?.success) {
       alert("¡Cambios guardados!");
@@ -175,6 +183,11 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
     setImgBusyId(null);
   };
 
+  const inventoryArticle = fullArticle || article;
+  const inventory = inventoryArticle?.inventory_limit != null && <SaleInventory key={inventoryArticle.id}
+    article={inventoryArticle} onAcquireCredits={onAcquireCredits}
+    onChange={updated=>{setFullArticle(previous=>({...previous,...updated}));onUpdateSuccess?.(updated);}} />;
+
   return (
     <div className="marketplace-overlay article-form-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
       <div role="dialog" aria-modal="true" aria-label="Editar publicación" className="marketplace-surface marketplace-modal edit-article-dialog bg-white w-full max-w-lg rounded-[2.5rem] shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
@@ -200,7 +213,7 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
           </div>
         </div>
 
-        <form
+        {inventoryOnly ? <div className="p-6">{inventory}</div> : <form
           onSubmit={handleSubmit}
           className="p-8 space-y-6 max-h-[70vh] overflow-y-auto custom-scrollbar"
         >
@@ -312,18 +325,11 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
           </div>
 
           {orderChanged&&<p className="text-sm text-forest-green" role="status">Tienes un nuevo orden de fotos pendiente de guardar.</p>}
-          {(fullArticle || article)?.inventory_limit != null && <section className="rounded-xl bg-gray-50 p-3 text-sm text-gray-700">
-            <p>{(fullArticle || article).inventory_unlocked === false ? 'Inventario gratuito' : 'Inventario desbloqueado'}</p>
-            <button type="button" className="font-semibold text-forest-green"
-              aria-expanded={inventoryEditId === article.id}
-              onClick={()=>setInventoryEditId(value=>value === article.id ? null : article.id)}>
-              Gestionar inventario de este anuncio
-            </button>
-            {inventoryEditId === article.id && <SaleInventory key={article.id} article={fullArticle || article}
-              onChange={updated=>{setFullArticle(previous=>({...previous,...updated}));onUpdateSuccess?.(updated);}}/>}
-          </section>}
+          {inventory}
           <ArticleFields formData={formData} setFormData={setFormData} categories={categories} preserveLocation lockIdentity={(fullArticle || article)?.inventory_limit != null}
             disabled={refreshBusy || loading || addingBusy || !!imgBusyId} lockMode />
+          {Object.hasOwn(fullArticle ?? {}, 'faq') && <ArticleFaqEditor faq={formData.faq}
+            onChange={faq=>setFormData(previous=>({...previous,faq}))} disabled={imageBusy} />}
           {/* Guardar */}
           <button
             type="submit"
@@ -332,7 +338,7 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
           >
             {loading ? <Loader2 className="animate-spin" /> : "Guardar Cambios"}
           </button>
-        </form>
+        </form>}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-.publish-progress { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; list-style:none; margin:0 0 24px; padding:0; }
+.publish-progress { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; list-style:none; margin:0 0 24px; padding:0; }
 .publish-progress li { display:flex; flex-direction:column; align-items:center; gap:6px; color:#7a857b; }
 .publish-progress li > span { display:flex; align-items:center; justify-content:center; width:27px; height:27px; border:1px solid var(--border-neutral); border-radius:50%; background:var(--page-background); font-size:12px; }
 .publish-progress small { font-size:11px; }
@@ -62,7 +62,7 @@
  .publish-mode-options em { grid-column:3; grid-row:1; margin:0; padding:0; font-size:11px; }
  .publish-step-heading h3 { font-size:19px; }
  .publish-progress { gap:3px; }
- .publish-progress small { font-size:10px; }
+ .publish-progress small { font-size:10px; line-height:1.2; text-align:center; overflow-wrap:anywhere; }
  .publish-wizard-actions { bottom:-20px; }
 }
 @media(max-width:639px) and (min-height:650px) {

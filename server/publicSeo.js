@@ -11,6 +11,14 @@ const states = {disponible:'Disponible', agotada:'Agotada', reservada:'Reservada
 export const isPublicSeoRoute = pathname => pathname==='/' || /^\/(producto|categoria|ciudad)(?:\/|$)/.test(pathname)
   || /^\/(robots\.txt|sitemap(?:-catalogo|-productos-[0-9]+)?\.xml)$/.test(pathname);
 
+function renderArticleFaq(faq) {
+  if (!Array.isArray(faq) || !faq.length) return '';
+  return `<section class="article-faq" data-seo-article-faq aria-label="Preguntas frecuentes">
+    <h3>Preguntas frecuentes</h3>${faq.map(({ question, answer }) =>
+      `<details><summary>${text(question)}</summary><p>${text(answer)}</p></details>`).join('')}
+  </section>`;
+}
+
 function product(article) {
   const path=productPath(article.id,article.seo_slug);
   const url=SITE_URL+path;
@@ -46,7 +54,7 @@ function product(article) {
     <p><strong>${text(price)}</strong> · ${text(states[article.availability])}</p>
     <p>${text([article.category,article.subcategory,article.locality,article.city].filter(Boolean).join(' · '))}</p>
     ${condition>=1&&condition<=10?`<p>Condición ${condition}/10</p>`:''}
-    <p class="seo-description">${text(article.description)}</p>`};
+    <p class="seo-description">${text(article.description)}</p>${renderArticleFaq(article.faq)}`};
 }
 
 function landing(route) {

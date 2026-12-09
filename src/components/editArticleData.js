@@ -14,5 +14,6 @@ export function getEditableArticle(article = {}) {
     sizeClass: article.size_class || "",
     conditionScore: Object.hasOwn(article, 'estado_producto') ? article.estado_producto : 8,
     catalogAttributes: article.catalog_attributes || {},
+    faq: Array.isArray(article.faq) ? article.faq : [],
   };
 }

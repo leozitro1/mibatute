@@ -54,7 +54,8 @@ test('public HTTP rendering protects private pages and uses current inventory an
  const template=async()=>'<head><!-- seo:start --><!-- seo:end --></head><div id="root"></div>';
  const item={id,seo_slug:'taladro',title:'Taladro <grande>',mode:'venta',price:180000,city:'Bogotá',
   locality:'Chapinero',category:'Herramientas',availability:'disponible',estado_producto:8,
-  image:'https://ik.imagekit.io/example/image.jpg',description:'Prueba </script>',brand:'Bosch'};
+  image:'https://ik.imagekit.io/example/image.jpg',description:'Prueba </script>',brand:'Bosch',
+  card:{owner_id:'seller'},faq:[{question:'¿Qué incluye <el kit>?',answer:'Incluye <script>una pieza</script> & estuche.'}]};
  const client={rpc:async(name,args)=>({data:{
   seo_article:args?.p_id===id?item:null,
   seo_sitemap:args?.p_page===0?{pages:1,paths:['/ciudad/bogota']}:[path],
@@ -78,6 +79,10 @@ test('public HTTP rendering protects private pages and uses current inventory an
  assert.match(initial.body,/"@type":"Brand","name":"Bosch"/);
  assert.match(initial.body,/\\u003c\/script>/);
  assert.match(initial.headers['X-Robots-Tag'],/noindex/);
+ assert.match(initial.body,/<details><summary>¿Qué incluye &lt;el kit&gt;\?<\/summary><p>Incluye &lt;script&gt;una pieza&lt;\/script&gt; &amp; estuche\.<\/p><\/details>/);
+ assert.equal((initial.body.match(/una pieza/g) || []).length,1);
+ assert.doesNotMatch(initial.body,/FAQPage|<script>una pieza/);
+ assert.doesNotMatch((await get('/ciudad/bogota')).body,/data-seo-article-faq|una pieza/);
  const legacy=await get('/?articulo='+id);
  assert.equal(legacy.code,308);assert.equal(legacy.headers.Location,path);
  item.title='Taladro corregido';item.availability='agotada';
