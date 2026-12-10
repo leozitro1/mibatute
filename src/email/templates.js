@@ -1,10 +1,9 @@
 import {WOMPI_MERCHANT_NOTICE} from '../config/paymentMerchant.js';
 import { CONTACT_EMAIL } from '../config/availability.js';
-import { OFFICIAL_SITE_ORIGIN, SITE_URL } from '../seo/publicSite.js';
+import { SITE_URL } from '../seo/publicSite.js';
+import { SLOGAN, emailButton, emailCallout, emailParagraph, escapeHTML, renderEmailLayout } from './layout.js';
 
 const SITE = new URL('/', SITE_URL).href;
-const LOGO = new URL('/mercaremate-192.png', OFFICIAL_SITE_ORIGIN).href;
-const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const content = {
  purchase_accepted: {label:'Solicitud aceptada', action:'Abrir Mis mensajes', next:'Acuerda el pago y la entrega directamente con el vendedor.', tip:'Comprueba el artículo y el pago por tus propios medios.'},
  donation_selected: {label:'Tu postulación', action:'Abrir Mis mensajes', next:'Coordina el lugar y la fecha de entrega con la persona que dona.', tip:'Una donación no requiere un pago para liberar el artículo.'},
@@ -83,34 +82,19 @@ export function renderActivityEmail(item) {
   : String(item.detail||'Hay una actualización en tu cuenta.').slice(0,500);
  const subject=`Mercaremate · ${title}`;
  const promotion=item.kind==='published'?'Consulta en Mercaremate el costo vigente en créditos para destacar este anuncio hasta su vencimiento. Destacar es opcional y no garantiza una venta ni solicitudes.':null;
- const warning=['suspension','review','deleted'].includes(item.kind);
- const accent=warning?'#8a5428':'#176B40';
- const text=`${title}\n\n${detail}${digestText?'\n\n'+digestText:''}\n\n${design.next}${promotion?'\n\n'+promotion:''}\n\n${design.action}: ${destination.href}\nAccede con tu cuenta y abre el apartado correspondiente.\n\nTu seguridad primero\n${design.tip}\n\nMercaremate no comparte automáticamente tus datos de contacto con la contraparte. Tú decides qué compartir por el chat.\n\nAviso automático de actividad de Mercaremate. Si necesitas ayuda, responde a este correo o escribe a ${CONTACT_EMAIL}.`;
- const html=`<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHTML(subject)}</title>
-<style>@media screen and (max-width:600px){.email-pad{padding:24px 20px!important}.email-title{font-size:25px!important}.email-shell{padding:12px 8px!important}.email-cta{display:block!important;text-align:center!important}}</style></head>
-<body style="margin:0;padding:0;background:#F7F8FA;color:#20252A;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%">
-<div style="display:none;font-size:1px;color:#F7F8FA;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">${escapeHTML(detail)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F7F8FA"><tr><td class="email-shell" align="center" style="padding:32px 16px">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #E5E7EB;border-radius:20px;border-spacing:0">
-<tr><td class="email-pad" style="padding:24px 36px;border-bottom:1px solid #E5E7EB">
-<table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td><img src="${LOGO}" width="46" height="46" alt="" style="display:block;border:0"></td>
-<td style="padding-left:12px;font-size:24px;line-height:30px;font-weight:700;color:#176B40">Mercaremate</td>
-</tr></table></td></tr>
-<tr><td class="email-pad" style="padding:32px 36px">
-<p style="margin:0 0 12px;font-size:12px;line-height:18px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${accent}">${escapeHTML(design.label)}</p>
-<h1 class="email-title" style="margin:0 0 20px;font-size:30px;line-height:1.2;font-weight:700;color:#20252A">${escapeHTML(title)}</h1>
-<p style="margin:0 0 18px;font-size:16px;line-height:1.7;overflow-wrap:anywhere;word-break:break-word">${escapeHTML(detail)}</p>
-${digestHtml}
-<p style="margin:0 0 26px;font-size:15px;line-height:1.7;color:#4b5947">${escapeHTML(design.next)}</p>
-${promotion?`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0f5ec;border:1px solid #dce7d3;border-radius:12px;margin-bottom:24px"><tr><td style="padding:18px 20px"><p style="margin:0 0 8px;font-size:15px;font-weight:700;color:#176B40">Dale más visibilidad a tu publicación</p><p style="margin:0;font-size:14px;line-height:1.7;color:#3e5237">${escapeHTML(promotion)}</p></td></tr></table>`:''}
-<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td><a class="email-cta" href="${escapeHTML(destination.href)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:15px 22px;background:#176B40;border:1px solid #176B40;border-radius:10px;color:#ffffff;font-size:15px;line-height:22px;font-weight:700;text-decoration:none">${escapeHTML(design.action)}</a></td></tr></table>
-<p style="margin:12px 0 26px;font-size:12px;line-height:18px;color:#596653">Accede con tu cuenta y abre el apartado correspondiente.</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff6ec;border:1px solid #eed9bd;border-radius:12px"><tr><td style="padding:18px 20px"><p style="margin:0 0 8px;font-size:14px;line-height:20px;font-weight:700;color:#744517">Tu seguridad primero</p><p style="margin:0;font-size:14px;line-height:1.7;color:#654c32">${escapeHTML(design.tip)}</p></td></tr></table>
-<p style="margin:22px 0 0;font-size:13px;line-height:1.7;color:#596653">Mercaremate no comparte automáticamente tus datos de contacto con la contraparte. Tú decides qué compartir por el chat.</p>
-</td></tr><tr><td class="email-pad" style="padding:22px 36px;border-top:1px solid #e5eadf;background:#fafbf8;border-radius:0 0 20px 20px"><p style="margin:0;font-size:12px;line-height:1.8;color:#596653">Aviso automático de actividad de Mercaremate. Si necesitas ayuda, responde a este correo o escribe a <a href="mailto:${escapeHTML(CONTACT_EMAIL)}" style="color:#176B40">${escapeHTML(CONTACT_EMAIL)}</a>.</p></td></tr>
-</table></td></tr></table></body></html>`;
+ const text=`${title}\n\n${detail}${digestText?'\n\n'+digestText:''}\n\n${design.next}${promotion?'\n\n'+promotion:''}\n\n${design.action}: ${destination.href}\nAccede con tu cuenta y abre el apartado correspondiente.\n\nTu seguridad primero\n${design.tip}\n\nMercaremate no comparte automáticamente tus datos de contacto con la contraparte. Tú decides qué compartir por el chat.\n\nAviso automático de actividad de Mercaremate. Si necesitas ayuda, responde a este correo o escribe a ${CONTACT_EMAIL}.\n\n${SLOGAN}\n${SITE}`;
+ const html=renderEmailLayout({
+  subject, title, label:design.label, preheader:detail,
+  body:[
+   emailParagraph(detail), digestHtml, emailParagraph(design.next),
+   promotion ? emailCallout('Dale más visibilidad a tu publicación', promotion) : '',
+   emailButton(design.action, destination.href),
+   emailParagraph('Accede con tu cuenta y abre el apartado correspondiente.'),
+   emailCallout('Tu seguridad primero', design.tip),
+   emailParagraph('Mercaremate no comparte automáticamente tus datos de contacto con la contraparte. Tú decides qué compartir por el chat.'),
+  ].join('\n'),
+  footer:'Aviso automático de actividad. Si necesitas ayuda, puedes responder a este correo.',
+ });
  return {subject,text,html};
 }
 
