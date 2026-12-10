@@ -578,6 +578,24 @@ export default function MarketplaceApp() {
   const notificationRefreshRef = useRef({ uid: null, at: 0, pending: null });
   const activityRefreshRef = useRef({ uid: null, at: 0, pending: null, items: [] });
   const [profileNotificationTarget, setProfileNotificationTarget] = useState(null);
+  const [emailDestination, setEmailDestination] = useState(() => new URLSearchParams(window.location.search).get('aviso'));
+  useEffect(() => {
+    const target = {
+      mensajes: { tab: 'buzon', inboxView: 'users' },
+      buzon: { tab: 'buzon', inboxView: 'system' },
+      publicaciones: { tab: 'publicaciones' },
+      creditos: { tab: 'creditos' },
+      cuenta: { tab: 'datos' },
+    }[emailDestination];
+    if (loading || !Object.hasOwn({mensajes:1,buzon:1,publicaciones:1,creditos:1,cuenta:1},emailDestination)) return;
+    if (!currentUser?.id) { setIsAuthOpen(true); return; }
+    setProfileNotificationTarget(target);
+    setCurrentView('profile');
+    const url = new URL(window.location.href);
+    url.searchParams.delete('aviso');
+    window.history.replaceState(window.history.state,'',url);
+    setEmailDestination(null);
+  }, [loading,currentUser?.id,emailDestination]);
   const [inboxRevision,setInboxRevision]=useState(0);
 
   const saveNotificationHistory = useCallback((items, uid) => {

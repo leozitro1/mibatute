@@ -5,6 +5,7 @@ import { formatCOP } from '../config/creditPricing.js';
 import useProfilePhoto from '../imagekit/useProfilePhoto.js';
 import { articleEditingLocked, ARTICLE_EDIT_LOCK_MESSAGE, togglePublicationPause } from '../supabase/articleEditing.js';
 import { PROFILE_PHOTO_MAX_SOURCE_MB } from '../imagekit/prepareProfilePhoto.js';
+import EmailDigestPreferences from './EmailDigestPreferences.jsx';
 import AccountVerification from './AccountVerification.jsx';
 import UserTrustBadges from './UserTrustBadges.jsx';
 import useAccountBadges from './useAccountBadges.js';
@@ -993,7 +994,7 @@ export default function UserProfile({
   };
   useEffect(() => {
     if (!notificationTarget) return;
-    if (['publicaciones', 'rescates', 'buzon', 'creditos'].includes(notificationTarget.tab)) setSection(notificationTarget.receiptKind === 'support' ? 'soporte' : notificationTarget.tab);
+    if (['publicaciones', 'rescates', 'buzon', 'creditos', 'datos'].includes(notificationTarget.tab)) setSection(notificationTarget.receiptKind === 'support' ? 'soporte' : notificationTarget.tab);
     if (notificationTarget.tab === 'buzon') {
       setInboxTab(notificationTarget.inboxView || 'system');
       setSysMsgModal(null);
@@ -2603,6 +2604,7 @@ export default function UserProfile({
                   </label>
                   </div>
                 </section>
+                <EmailDigestPreferences key={user.id} userId={user.id}/>
                 <form id="profile-personal-form" onSubmit={handleUpdate} className="member-personal-blocks">
                   <section className="member-data-block member-form-fields" aria-labelledby="member-person-title">
                     <h3 id="member-person-title">Información personal</h3>

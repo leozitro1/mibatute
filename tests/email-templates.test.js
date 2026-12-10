@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {EMAIL_PREVIEWS,renderActivityEmail} from '../src/email/templates.js';
+import {DELIVERY_PREVIEWS,EMAIL_PREVIEWS,renderActivityEmail} from '../src/email/templates.js';
 
 test('every transactional email has matching HTML and plain text, context-specific safety and a canonical destination',()=>{
  assert.equal(EMAIL_PREVIEWS.length,11);
@@ -12,7 +12,10 @@ test('every transactional email has matching HTML and plain text, context-specif
   assert.match(text,/Tu seguridad primero/);assert.match(html,/Tu seguridad primero/);
   assert.match(html,/<html lang="es">/);assert.match(html,/max-width:600px/);
   const urls=[...html.matchAll(/href="([^"]+)"/g)].map(match=>match[1]);
-  assert.deepEqual(urls,['https://mercaremate.com/','mailto:info@mercaremate.com']);
+  const destination=new URL(urls[0]);
+  assert.equal(destination.origin,'https://mercaremate.com');
+  assert.ok(['cuenta','publicaciones','mensajes','buzon','creditos'].includes(destination.searchParams.get('aviso')));
+  assert.deepEqual(urls.slice(1),['mailto:info@mercaremate.com']);
   assert.deepEqual([...html.matchAll(/<img[^>]+src="([^"]+)"/gi)].map(match=>match[1]),
    ['https://mercaremate.com/mercaremate-192.png']);
   assert.match(text,/info@mercaremate\.com/);
@@ -76,4 +79,17 @@ test('Auth email HTML keeps the original dynamic actions and supported security 
   assert.match(html,/mailto:info@mercaremate\.com/);
   assert.doesNotMatch(html,/www\.mibatute\.com|<script|<iframe|<form/i);
  }
+});
+
+test('digest links use private destinations and expiry titles are escaped',()=>{
+ const unread=renderActivityEmail(DELIVERY_PREVIEWS.find(item=>item.kind==='unread_digest'));
+ assert.match(unread.text,/Mensajes nuevos sin leer: 4. Conversaciones pendientes: 2/);
+ assert.ok(unread.html.includes('?aviso=mensajes'));
+ const expiry=renderActivityEmail({kind:'expiry_digest',digest:{
+  upcoming:[{title:'<script>contenido</script>',date:'14/12/2026'}],expired:[{title:'Anuncio',date:'10/12/2026'}]
+ }});
+ assert.ok(expiry.text.includes('Próximas a vencer')&&expiry.text.includes('Vencidas'));
+ assert.ok(expiry.html.includes('&lt;script&gt;contenido&lt;/script&gt;'));
+ assert.doesNotMatch(expiry.html,/<script>/);
+ assert.ok(expiry.html.includes('?aviso=publicaciones'));
 });

@@ -6,6 +6,12 @@ const SITE = new URL('/', SITE_URL).href;
 const LOGO = new URL('/mercaremate-192.png', OFFICIAL_SITE_ORIGIN).href;
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const content = {
+ purchase_accepted: {label:'Solicitud aceptada', action:'Abrir Mis mensajes', next:'Acuerda el pago y la entrega directamente con el vendedor.', tip:'Comprueba el artículo y el pago por tus propios medios.'},
+ donation_selected: {label:'Tu postulación', action:'Abrir Mis mensajes', next:'Coordina el lugar y la fecha de entrega con la persona que dona.', tip:'Una donación no requiere un pago para liberar el artículo.'},
+ donation_delivered: {label:'Entrega de donación', action:'Abrir Mis mensajes', next:'Puedes revisar la conversación y el estado de la donación en tu cuenta.', tip:'Este aviso refleja el estado registrado en Mercaremate.'},
+ donation_credit: {label:'Créditos ganados', action:'Ver mis créditos', next:'Consulta el abono y su motivo en tu cuenta.', tip:'Nunca pagues para reclamar créditos de una donación.'},
+ unread_digest: {label:'Resumen diario', action:'Abrir Mis mensajes', next:'Inicia sesión para leer tus conversaciones pendientes.', tip:'El contenido de tus mensajes solo está disponible en Mercaremate.'},
+ expiry_digest: {label:'Resumen diario', action:'Gestionar mis publicaciones', next:'Revisa el estado de cada publicación y las opciones disponibles desde tu perfil.', tip:'Consulta las condiciones vigentes antes de renovar.'},
  account_verified: {
   label:'Verificación de tu cuenta', action:'Ver mi cuenta en Mercaremate',
   next:'Ya puedes ver la insignia de cuenta verificada en tu perfil y junto a tus artículos. También encontrarás este aviso en las notificaciones y en tu buzón. La aprobación corresponde a una revisión manual de Mercaremate y no garantiza las operaciones entre usuarios.',
@@ -58,12 +64,28 @@ const content = {
 export function renderActivityEmail(item) {
  const design=content[item.kind]||{label:'Actividad de tu cuenta',action:'Entrar a Mercaremate',next:'Consulta los detalles dentro de tu cuenta.',tip:'No compartas contraseñas ni códigos de verificación. Entra siempre desde el sitio oficial de Mercaremate.'};
  const title=String(item.title||'Aviso de actividad').replace(/[\r\n]/g,' ').slice(0,160);
- const detail=String(item.detail||'Hay una actualización en tu cuenta.').slice(0,500);
+ const sections={
+  account_verified:'cuenta',published:'publicaciones',request:'mensajes',sale:'mensajes',
+  suspension:'buzon',review:'buzon',deleted:'buzon',credits_purchase:'creditos',credits_gift:'creditos',
+  purchase_accepted:'mensajes',donation_selected:'mensajes',donation_delivered:'mensajes',
+  donation_credit:'creditos',unread_digest:'mensajes',expiry_digest:'publicaciones',
+ };
+ const destination=new URL(SITE);
+ if(sections[item.kind])destination.searchParams.set('aviso',sections[item.kind]);
+ const digest=item.digest;
+ const groups=item.kind==='expiry_digest'&&digest?[
+  ['Próximas a vencer',digest.upcoming],['Vencidas',digest.expired],
+ ].filter(([,rows])=>Array.isArray(rows)&&rows.length):[];
+ const digestText=groups.map(([heading,rows])=>heading+'\n'+rows.map(row=>'- '+row.title+' · '+row.date).join('\n')).join('\n\n');
+ const digestHtml=groups.map(([heading,rows])=>`<h2 style="font-size:18px">${heading}</h2><ul>${rows.map(row=>`<li>${escapeHTML(row.title)} · ${escapeHTML(row.date)}</li>`).join('')}</ul>`).join('');
+ const detail=item.kind==='unread_digest'&&digest
+  ? `Mensajes nuevos sin leer: ${digest.messages}. Conversaciones pendientes: ${digest.conversations}.`
+  : String(item.detail||'Hay una actualización en tu cuenta.').slice(0,500);
  const subject=`Mercaremate · ${title}`;
  const promotion=item.kind==='published'?'Consulta en Mercaremate el costo vigente en créditos para destacar este anuncio hasta su vencimiento. Destacar es opcional y no garantiza una venta ni solicitudes.':null;
  const warning=['suspension','review','deleted'].includes(item.kind);
  const accent=warning?'#8a5428':'#176B40';
- const text=`${title}\n\n${detail}\n\n${design.next}${promotion?'\n\n'+promotion:''}\n\n${design.action}: ${SITE}\nAccede con tu cuenta y abre el apartado correspondiente.\n\nTu seguridad primero\n${design.tip}\n\nMercaremate no comparte automáticamente tus datos de contacto con la contraparte. Tú decides qué compartir por el chat.\n\nAviso automático de actividad de Mercaremate. Si necesitas ayuda, responde a este correo o escribe a ${CONTACT_EMAIL}.`;
+ const text=`${title}\n\n${detail}${digestText?'\n\n'+digestText:''}\n\n${design.next}${promotion?'\n\n'+promotion:''}\n\n${design.action}: ${destination.href}\nAccede con tu cuenta y abre el apartado correspondiente.\n\nTu seguridad primero\n${design.tip}\n\nMercaremate no comparte automáticamente tus datos de contacto con la contraparte. Tú decides qué compartir por el chat.\n\nAviso automático de actividad de Mercaremate. Si necesitas ayuda, responde a este correo o escribe a ${CONTACT_EMAIL}.`;
  const html=`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHTML(subject)}</title>
 <style>@media screen and (max-width:600px){.email-pad{padding:24px 20px!important}.email-title{font-size:25px!important}.email-shell{padding:12px 8px!important}.email-cta{display:block!important;text-align:center!important}}</style></head>
@@ -80,9 +102,10 @@ export function renderActivityEmail(item) {
 <p style="margin:0 0 12px;font-size:12px;line-height:18px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${accent}">${escapeHTML(design.label)}</p>
 <h1 class="email-title" style="margin:0 0 20px;font-size:30px;line-height:1.2;font-weight:700;color:#20252A">${escapeHTML(title)}</h1>
 <p style="margin:0 0 18px;font-size:16px;line-height:1.7;overflow-wrap:anywhere;word-break:break-word">${escapeHTML(detail)}</p>
+${digestHtml}
 <p style="margin:0 0 26px;font-size:15px;line-height:1.7;color:#4b5947">${escapeHTML(design.next)}</p>
 ${promotion?`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0f5ec;border:1px solid #dce7d3;border-radius:12px;margin-bottom:24px"><tr><td style="padding:18px 20px"><p style="margin:0 0 8px;font-size:15px;font-weight:700;color:#176B40">Dale más visibilidad a tu publicación</p><p style="margin:0;font-size:14px;line-height:1.7;color:#3e5237">${escapeHTML(promotion)}</p></td></tr></table>`:''}
-<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td><a class="email-cta" href="${SITE}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:15px 22px;background:#176B40;border:1px solid #176B40;border-radius:10px;color:#ffffff;font-size:15px;line-height:22px;font-weight:700;text-decoration:none">${escapeHTML(design.action)}</a></td></tr></table>
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td><a class="email-cta" href="${escapeHTML(destination.href)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:15px 22px;background:#176B40;border:1px solid #176B40;border-radius:10px;color:#ffffff;font-size:15px;line-height:22px;font-weight:700;text-decoration:none">${escapeHTML(design.action)}</a></td></tr></table>
 <p style="margin:12px 0 26px;font-size:12px;line-height:18px;color:#596653">Accede con tu cuenta y abre el apartado correspondiente.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff6ec;border:1px solid #eed9bd;border-radius:12px"><tr><td style="padding:18px 20px"><p style="margin:0 0 8px;font-size:14px;line-height:20px;font-weight:700;color:#744517">Tu seguridad primero</p><p style="margin:0;font-size:14px;line-height:1.7;color:#654c32">${escapeHTML(design.tip)}</p></td></tr></table>
 <p style="margin:22px 0 0;font-size:13px;line-height:1.7;color:#596653">Mercaremate no comparte automáticamente tus datos de contacto con la contraparte. Tú decides qué compartir por el chat.</p>
@@ -104,4 +127,15 @@ export const EMAIL_PREVIEWS = [
  {kind:'credits_purchase',title:'Compra de créditos confirmada',detail:'Se abonaron 3 créditos a tu cuenta. Total pagado: $7.000 COP. Referencia de ejemplo: MB-EJEMPLO. Revisa tu saldo y el movimiento en Mercaremate.'},
  {kind:'credits_gift',title:'Recibiste créditos sin costo',detail:'Mercaremate te otorgó 2 créditos de regalo o compensación, sin costo para ti. Consulta el movimiento y el motivo en tu cuenta.'},
  {kind:'deleted',title:'Publicación eliminada',detail:'El equipo eliminó tu publicación después de su revisión. Consulta el motivo y el detalle en tu buzón de Mercaremate.'},
+];
+
+export const DELIVERY_PREVIEWS = [
+ ...EMAIL_PREVIEWS,
+ {kind:'purchase_accepted',title:'Aceptaron tu solicitud de compra',detail:'El vendedor aceptó tu solicitud. Entra a Mis mensajes para acordar el pago y la entrega.'},
+ {kind:'donation_selected',title:'Te eligieron para una donación',detail:'La persona que dona eligió tu postulación. Entra a Mis mensajes para acordar la entrega.'},
+ {kind:'donation_delivered',title:'Donación marcada como entregada',detail:'La donación se marcó como entregada. Puedes consultar la operación en tu cuenta.'},
+ {kind:'donation_credit',title:'Ganaste créditos por una donación',detail:'Recibiste 1 crédito por confirmar la entrega.'},
+ {kind:'unread_digest',title:'Tienes mensajes sin leer',digest:{messages:4,conversations:2}},
+ {kind:'expiry_digest',title:'Estado de vencimiento de tus publicaciones',detail:'Resumen diario de tus publicaciones.',
+  digest:{upcoming:[{title:'Bicicleta de ejemplo',date:'14/12/2026'}],expired:[{title:'Libro de ejemplo',date:'10/12/2026'}]}},
 ];

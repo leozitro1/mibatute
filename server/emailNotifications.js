@@ -3,10 +3,11 @@ import {renderActivityEmail} from '../src/email/templates.js';
 
 export async function deliverNotifications({client,apiKey,from,fetcher=fetch,max=10}) {
   let sent=0,failed=0;
-  for(let index=0;index<max;index++) {
+  for(let scanned=0;scanned<max+9&&sent+failed<max;scanned++) {
     const {data:item,error}=await client.rpc('email_claim');
     if(error)throw new Error('No se pudo consultar la cola.');
     if(!item)break;
+    if(item.skipped)continue;
     let state='uncertain',providerId=null,errorCode='network_uncertain',stop=false;
     try {
       const response=await fetcher('https://api.resend.com/emails',{
@@ -26,7 +27,7 @@ export async function deliverNotifications({client,apiKey,from,fetcher=fetch,max
     if(state==='sent')sent++;else failed++;
     if(stop)break;
     // Stay below Resend's default rate even when multiple events are ready.
-    if(index<max-1)await new Promise(resolve=>setTimeout(resolve,600));
+    if(sent+failed<max)await new Promise(resolve=>setTimeout(resolve,600));
   }
   return {sent,failed};
 }
