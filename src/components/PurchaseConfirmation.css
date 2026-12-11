@@ -1,0 +1,99 @@
+.purchase-confirmation {
+  width: min(calc(100% - 2rem), 28rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: clamp(1rem, 5vw, 1.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-neutral);
+  border-radius: var(--radius-dialog);
+  background: var(--card-background);
+  color: var(--text-main);
+  box-shadow: var(--shadow-popover);
+}
+
+.purchase-confirmation::backdrop {
+  background: rgb(18 61 43 / .55);
+}
+
+.purchase-confirmation > h2 {
+  color: var(--brand-dark);
+  font-size: 1.375rem;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+
+.purchase-confirmation-summary {
+  margin-top: 1rem;
+  padding: .875rem 1rem;
+  border-radius: var(--radius-control);
+  background: var(--brand-light);
+  color: var(--brand-dark);
+  overflow-wrap: anywhere;
+}
+
+.purchase-confirmation-product { font-weight: 650; }
+.purchase-confirmation-units { font-size: .875rem; }
+.purchase-confirmation-product + .purchase-confirmation-units { margin-top: .125rem; }
+
+.purchase-confirmation-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem 1rem;
+  margin-top: .625rem;
+  padding-top: .625rem;
+  border-top: 1px solid rgb(18 61 43 / .15);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.purchase-confirmation-total dd {
+  margin-left: auto;
+  text-align: right;
+  font-size: 1.25rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.purchase-confirmation-copy {
+  display: grid;
+  gap: .5rem;
+  margin-top: 1rem;
+  color: var(--text-muted);
+  font-size: .875rem;
+  line-height: 1.55;
+}
+
+.purchase-confirmation-copy strong { color: var(--text-main); }
+
+.purchase-confirmation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+  margin-top: 1.125rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-neutral);
+}
+
+.purchase-confirmation-actions > button {
+  min-height: 44px;
+  padding: .5rem 1rem;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-control);
+  color: var(--brand-dark);
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.purchase-confirmation-actions > button:first-child:enabled:hover { background: var(--page-background); }
+.purchase-confirmation-actions > button:last-child { background: var(--brand-green); border-color: transparent; color: var(--card-background); }
+.purchase-confirmation-actions > button:last-child:enabled:hover { background: var(--brand-dark); }
+.purchase-confirmation-actions > button:disabled { opacity: .55; }
+
+@media (max-width: 420px) {
+  .purchase-confirmation-actions > button { flex: 1 1 auto; }
+}

@@ -1,0 +1,105 @@
+.chat-pickup-toolbar { flex-shrink: 0; }
+.chat-pickup-toolbar:empty { display: none; }
+
+.chat-pickup-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 9px;
+  border: 1px solid var(--border-neutral);
+  border-radius: var(--radius-control);
+  color: var(--brand-dark);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chat-pickup-trigger[data-needs-reply="true"] {
+  border-color: var(--premium-border);
+  background: var(--premium-light);
+  color: var(--premium-ink);
+}
+
+.chat-pickup-trigger:enabled:hover { border-color: var(--brand-green); }
+.chat-pickup-trigger:disabled, .chat-pickup-dialog button:disabled { opacity: .5; }
+
+@media (max-width: 460px) {
+  .chat-pickup-trigger > span { display: none; }
+}
+
+.chat-pickup-dialog {
+  position: fixed;
+  inset: calc(var(--chat-viewport-top, 0px) + var(--chat-viewport-height, 100dvh) / 2) 0 auto;
+  transform: translateY(-50%);
+  width: min(calc(100% - 24px), 24rem);
+  max-height: calc(var(--chat-viewport-height, 100dvh) - 24px);
+  margin: 0 auto;
+  padding: 14px 16px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-neutral);
+  border-radius: var(--radius-dialog);
+  background: var(--card-background);
+  color: var(--text-main);
+  box-shadow: var(--shadow-popover);
+}
+
+.chat-pickup-dialog::backdrop { background: rgb(18 61 43 / .36); }
+
+.chat-pickup-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.chat-pickup-dialog .chat-pickup-heading h2 { color: var(--brand-dark); font-size: 17px; font-weight: 650; }
+.chat-pickup-close { display: grid; place-items: center; width: 36px; min-height: 36px; border-radius: var(--radius-control); }
+.chat-pickup-close:hover { background: var(--page-background); }
+
+.chat-pickup-form, .chat-pickup-form label { display: grid; }
+.chat-pickup-form { gap: 8px; }
+.chat-pickup-form label { min-width: 0; gap: 3px; color: var(--text-main); font-size: 12px; font-weight: 600; }
+.chat-pickup-form input:not([type="checkbox"]) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-control);
+  border-radius: 8px;
+  background: var(--card-background);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.chat-pickup-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 8px; }
+.chat-pickup-times > p { grid-column: 1 / -1; color: var(--text-muted); font-size: 12px; }
+.chat-pickup-form .chat-pickup-consent { display: flex; align-items: start; gap: 6px; font-weight: 400; }
+.chat-pickup-consent > input { margin-top: 3px; accent-color: var(--brand-green); }
+
+.chat-pickup-summary {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: var(--brand-light);
+  color: var(--brand-dark);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.chat-pickup-summary > p:last-child, .chat-pickup-empty { color: var(--text-muted); font-size: 12px; }
+.chat-pickup-error { color: #a22e32; font-size: 12px; overflow-wrap: anywhere; }
+.chat-pickup-summary + .chat-pickup-error { margin-top: 8px; }
+.chat-pickup-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 4px; }
+.chat-pickup-actions:empty { display: none; }
+.chat-pickup-summary + .chat-pickup-actions { margin-top: 10px; }
+.chat-pickup-actions > button { min-height: 36px; padding: 4px 9px; border: 1px solid var(--border-neutral); border-radius: 8px; font-size: 12px; font-weight: 600; }
+.chat-pickup-actions > button:enabled:hover { border-color: var(--brand-green); }
+.chat-pickup-actions > .chat-pickup-primary { border-color: transparent; background: var(--brand-green); color: var(--card-background); }
+.chat-pickup-actions > .chat-pickup-primary:enabled:hover { background: var(--brand-dark); }

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import ChatPickupAgreement from './ChatPickupAgreement.jsx';
 import { supabase } from '../supabase/supabaseClient';
 
-export default function ChatSaleInventory({ chat, article, userId, canAct, onActivityChange }) {
+export default function ChatSaleInventory({ chat, article, userId, canAct, pickupTarget, onActivityChange }) {
   const [state, setState] = useState(null);
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -132,10 +132,8 @@ export default function ChatSaleInventory({ chat, article, userId, canAct, onAct
         <button type="button" className="rounded-lg border border-gray-200 px-2 py-1 text-forest-green disabled:opacity-50" onClick={()=>{setReasonAction(null);setReason('');}}>Volver</button>
       </div>
     </form>}
-    {reservation?.id && <div className="mt-2 max-h-[30dvh] overflow-y-auto">
-      <ChatPickupAgreement key={reservation.id} chatId={chatId} userId={userId} sellerId={chat.seller_id}
-        canAct={canAct && Boolean(active)} onActivityChange={onActivityChange} />
-    </div>}
+    {reservation?.id && <ChatPickupAgreement key={reservation.id} target={pickupTarget} chatId={chatId} userId={userId}
+      sellerId={chat.seller_id} canAct={canAct && Boolean(active)} onActivityChange={onActivityChange} />}
     {message && <p role="status">{message}</p>}
   </details>;
 }

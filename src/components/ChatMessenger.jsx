@@ -351,6 +351,7 @@ export default function ChatMessenger({
 
   // 🚩 Reporte de chat (simple)
   const [showReport, setShowReport] = useState(false);
+  const [pickupTarget, setPickupTarget] = useState(null);
   const [reportReason, setReportReason] = useState("acoso");
   const [reportDetails, setReportDetails] = useState("");
   const [sendingReport, setSendingReport] = useState(false);
@@ -919,6 +920,7 @@ export default function ChatMessenger({
             </p>
           </div>
 
+          <div ref={setPickupTarget} className="chat-pickup-toolbar" />
           <button type="button" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-200 text-red-700 disabled:opacity-40" aria-label="Denunciar conversación" title="Denunciar conversación" disabled={!chat?.id||!userId||!otherUserId} onClick={()=>setShowReport(true)}><Flag size={18} aria-hidden="true" /></button>
           {readOnly ? (
             <span className="text-[10px] font-black uppercase px-3 py-2 rounded-2xl bg-gray-100 text-gray-600">
@@ -927,6 +929,11 @@ export default function ChatMessenger({
           ) : null}
         </div>
 
+        {chatRow?.id && !chatRow.direct_sale && !meBlocked && (
+          <ChatPickupAgreement key={`${chatRow.id}_${userId}`} target={pickupTarget} chatId={chatRow.id}
+            userId={userId} sellerId={chatRow.seller_id} onActivityChange={onActivityChange}
+            canAct={!readOnly && chatRow.status === "open" && estado === "reservado"} />
+        )}
         {retention?.chatId===chatRow?.id&&<ChatRetentionNotice status={retention} now={retentionNow}/>}
         {/* CARD ARTÍCULO */}
         <div className="chat-article-wrap px-4 pt-4">
@@ -1090,21 +1097,9 @@ export default function ChatMessenger({
         </div>
 
         {isOpen && !['CONNECTING', 'SUBSCRIBED'].includes(connectionStatus) && <p role="status" className="shrink-0 bg-amber-50 px-4 py-2 text-xs text-amber-800">Reconectando el chat. Los mensajes guardados se recuperarán al volver la conexión.</p>}
-        {/* Pickup stays above the composer, independent of message scrolling. */}
         <div className="chat-bottom-panel border-t border-gray-100 bg-white">
-          {chatRow?.direct_sale && !meBlocked && <ChatSaleInventory key={chatRow.id} chat={chatRow} article={article} userId={userId} canAct={!readOnly} onActivityChange={onActivityChange} />}
-          {chatRow?.id && !chatRow.direct_sale && !meBlocked && (
-            <div data-chat-pickup className="max-h-[45dvh] overflow-y-auto overscroll-contain">
-              <ChatPickupAgreement
-                onActivityChange={onActivityChange}
-                key={`${chatRow.id}_${userId}`}
-                chatId={chatRow.id}
-                userId={userId}
-                sellerId={chatRow.seller_id}
-                canAct={!readOnly && chatRow.status === "open" && estado === "reservado"}
-              />
-            </div>
-          )}
+          {chatRow?.direct_sale && !meBlocked && <ChatSaleInventory key={chatRow.id} chat={chatRow} article={article} userId={userId}
+            canAct={!readOnly} pickupTarget={pickupTarget} onActivityChange={onActivityChange} />}
         <div data-chat-composer className="px-4 py-3">
           {readOnly ? (
             <div className="text-center text-xs font-bold text-gray-500">

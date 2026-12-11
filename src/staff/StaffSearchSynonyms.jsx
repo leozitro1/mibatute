@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Search } from 'lucide-react';
 import { staffRpc } from './staffClient';
+import StaffSettingsPanel from './StaffSettingsPanel.jsx';
 
 const empty={id:null,terms:'',active:true};
 export default function StaffSearchSynonyms() {
@@ -32,18 +34,19 @@ export default function StaffSearchSynonyms() {
     } catch(error) { setFeedback(error.message); }
     finally { setBusy(false); }
   }
-  return <section className="staff-locations" aria-label="Sinónimos del buscador">
-    <h2>Sinónimos del buscador</h2>
-    <form onSubmit={save} className="grid max-w-xl gap-3">
-      <label>Grupo<select value={draft.id || ''} onChange={event=>choose(event.target.value)} disabled={busy}>
+  return <StaffSettingsPanel title="Sinónimos del buscador" icon={Search}>
+    <form onSubmit={save} className="staff-settings-stack">
+      <label className="staff-settings-field">Grupo<select value={draft.id || ''} onChange={event=>choose(event.target.value)} disabled={busy}>
         <option value="">Nuevo grupo</option>
         {groups.map(group=><option key={group.id} value={group.id}>{group.terms.join(' / ')}{group.active?'':' (inactivo)'}</option>)}
       </select></label>
-      <label>Términos, uno por línea<textarea required rows={4} value={draft.terms} maxLength={567}
-        onChange={event=>setDraft({...draft,terms:event.target.value})}/></label>
-      <label><input type="checkbox" checked={draft.active} onChange={event=>setDraft({...draft,active:event.target.checked})}/> Grupo activo</label>
-      <button type="submit" disabled={busy}>Guardar grupo</button>
+      <label className="staff-settings-field">Términos, uno por línea<textarea required rows={4} value={draft.terms} maxLength={567}
+        disabled={busy} onChange={event=>setDraft({...draft,terms:event.target.value})}/></label>
+      <div className="staff-settings-actions">
+        <label className="staff-settings-check"><input type="checkbox" disabled={busy} checked={draft.active} onChange={event=>setDraft({...draft,active:event.target.checked})}/> Grupo activo</label>
+        <button className="staff-button staff-button-primary" type="submit" disabled={busy}>Guardar grupo</button>
+      </div>
     </form>
-    {feedback && <p role="status">{feedback}</p>}
-  </section>;
+    {feedback && <p role="status" className="staff-settings-feedback">{feedback}</p>}
+  </StaffSettingsPanel>;
 }

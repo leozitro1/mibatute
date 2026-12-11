@@ -1,19 +1,28 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { formatSalePrice } from '../config/salePrice.js';
+import './PurchaseConfirmation.css';
 
 export default function PurchaseConfirmation({ title, product, quantity, price, children, busy, onClose, onConfirm, confirmLabel, confirmDisabled = false }) {
   const dialog = useRef(null);
+  const titleId = useId();
   useEffect(() => { dialog.current?.showModal(); }, []);
-  return <dialog ref={dialog} aria-label={title}
-    className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-gray-200 bg-white p-5 text-gray-900 backdrop:bg-black/50"
+  return <dialog ref={dialog} aria-labelledby={titleId} className="purchase-confirmation"
     onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
-    <h2 className="text-lg font-bold">{title}</h2>
-    {product && <p className="mt-2 font-semibold">{product}</p>}
-    {quantity != null && <p className="my-2 text-sm">{quantity} × {formatSalePrice(price)} · <strong>Total {formatSalePrice(price * quantity)}</strong></p>}
-    <div className="space-y-2 text-sm">{children}</div>
-    <div className="mt-4 flex flex-wrap justify-end gap-2">
-      <button type="button" autoFocus disabled={busy} onClick={onClose} className="min-h-11 rounded-lg border px-3">Cancelar</button>
-      <button type="button" disabled={busy || confirmDisabled} onClick={onConfirm} className="min-h-11 rounded-lg bg-forest-green px-3 font-semibold text-white disabled:opacity-50">{confirmLabel}</button>
+    <h2 id={titleId}>{title}</h2>
+    {(product || quantity != null) && <div className="purchase-confirmation-summary">
+      {product && <p className="purchase-confirmation-product">{product}</p>}
+      {quantity != null && <>
+        <p className="purchase-confirmation-units">{quantity} × {formatSalePrice(price)}</p>
+        <dl className="purchase-confirmation-total">
+          <dt>Total</dt>
+          <dd>{formatSalePrice(price * quantity)}</dd>
+        </dl>
+      </>}
+    </div>}
+    <div className="purchase-confirmation-copy">{children}</div>
+    <div className="purchase-confirmation-actions">
+      <button type="button" autoFocus disabled={busy} onClick={onClose}>Cancelar</button>
+      <button type="button" disabled={busy || confirmDisabled} onClick={onConfirm}>{busy ? 'Procesando…' : confirmLabel}</button>
     </div>
   </dialog>;
 }

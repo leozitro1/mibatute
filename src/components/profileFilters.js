@@ -31,6 +31,15 @@ export function canRateProfileArticle(article, { rescates = false, userId } = {}
   return !rescates || (!!article.owner_id && !!userId && String(recipient) === String(userId));
 }
 
+export function hasPendingPurchaseRequest(article, now = Date.now(), row = {}) {
+  const chat = article.transaction_chat;
+  const request = row.purchase_request ?? chat?.purchase_request;
+  return ['disponible', 'reservado'].includes(statusOf(article))
+    && !isPublicationUnavailable(article, now)
+    && (row._chatStatus || chat?.status) === 'pending'
+    && request?.outcome === 'pending' && Date.parse(request.expires_at) > now;
+}
+
 export function hasPendingProfileRequest(article, {
   rescates = false, row = {}, posts = new Map(), notifications = {}, now = Date.now(),
 } = {}) {
@@ -39,6 +48,9 @@ export function hasPendingProfileRequest(article, {
   if (saleCancellation(row) || donationRejection(row) || chatStatus === 'closed'
     || isPublicationUnavailable(article, now)) return false;
   if (isSaleArticle(article)) {
+    if (row.purchase_request || article.transaction_chat?.purchase_request) {
+      return hasPendingPurchaseRequest(article, now, row);
+    }
     return status === 'reservado' && !!(article.buyer_id || article.buyerId)
       && chatStatus === 'pending' && !(row._chatApprovedAt || article.transaction_chat?.approved_at);
   }
@@ -66,10 +78,10 @@ export function filterProfileItems(items, filters, {
     const exhausted = !rescates && status !== 'vencido' && isProfileInventoryExhausted(article);
     const hasUnread = unread.get(id) === true || Number(notifications[id]?.unreadChats || 0) > 0;
     const hasChat = chats.get(id) === true || !!row._chatId || !!article.transaction_chat?.id;
-    const hasRequests = !sale && (rescates
+    const pending = hasPendingProfileRequest(article, { rescates, row, posts, notifications, now });
+    const hasRequests = sale ? pending : (rescates
       ? ['postulaciones', 'chats'].includes(row._source)
       : posts.get(id) === true || Number(notifications[id]?.newSolicitudes || 0) > 0);
-    const pending = hasPendingProfileRequest(article, { rescates, row, posts, notifications, now });
     const isFeatured = featured[id] ?? article.is_featured ?? article.isFeatured ?? false;
     const canRate = status !== 'cancelado' && canRateProfileArticle(article, { rescates, userId });
     const ratingOrder = canRate ? (rated.has(id) ? 2 : 0) : 1;

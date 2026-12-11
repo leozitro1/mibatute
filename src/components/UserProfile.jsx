@@ -76,7 +76,7 @@ import usePublicationClock from './usePublicationClock.js';
 import { isPublicationUnavailable } from './articleLifetime.js';
 import ProfilePagination from "./ProfilePagination";
 import { paginateProfileItems } from "./profilePageData";
-import { DEFAULT_PROFILE_FILTERS, filterProfileItems, isProfileInventoryExhausted, canRateProfileArticle, hasPendingProfileRequest } from "./profileFilters";
+import { DEFAULT_PROFILE_FILTERS, filterProfileItems, isProfileInventoryExhausted, canRateProfileArticle, hasPendingProfileRequest, hasPendingPurchaseRequest } from "./profileFilters";
 
 // ✅ IMPORT CORRECTO
 import {
@@ -904,24 +904,29 @@ function ProfileRowActions({ name, title, children }) {
   </details>;
 }
 
-function ProfileRowPhoto({ src }) {
-  return <img src={src} alt="" className="profile-row-photo" loading="lazy" onError={event => {
-    if (event.currentTarget.dataset.fallbackApplied) return;
-    event.currentTarget.dataset.fallbackApplied = '1';
-    event.currentTarget.src = FALLBACK_SVG;
-  }} />;
+function ProfileRowPhoto({ src, featured }) {
+  return <span className="profile-row-photo">
+    <img src={src} alt="" loading="lazy" onError={event => {
+      if (event.currentTarget.dataset.fallbackApplied) return;
+      event.currentTarget.dataset.fallbackApplied = '1';
+      event.currentTarget.src = FALLBACK_SVG;
+    }} />
+    {featured && <span className="profile-photo-star" aria-hidden="true"><Star size={12} fill="currentColor" /></span>}
+  </span>;
 }
 
-function ProfileAccordionToggle({ photo, title, price, typeLabel, statusLabel, status, expanded, panelId, onToggle }) {
+function ProfileAccordionToggle({ photo, title, price, typeLabel, statusLabel, status, activityLabel, featured, expanded, panelId, onToggle }) {
   return (
     <button type="button" className="profile-publication-toggle" aria-expanded={expanded}
       aria-controls={panelId} onClick={onToggle}>
-      <ProfileRowPhoto src={photo} />
+      <ProfileRowPhoto src={photo} featured={featured} />
       <span className="profile-publication-toggle-copy">
         <strong className="profile-publication-toggle-title">{title}</strong>
+        {featured && <span className="sr-only">Destacada</span>}
         <span className="profile-publication-toggle-badges">
           <span className="profile-type-chip">{typeLabel}</span>
           <span className="profile-state-chip" data-state={status}>{statusLabel}</span>
+          {activityLabel && <span className="profile-toggle-attention">{activityLabel}</span>}
         </span>
       </span>
       <strong className="profile-publication-toggle-price">{price}</strong>
@@ -2417,9 +2422,10 @@ export default function UserProfile({
     }),
   ] : [];
 
+  const pendingPurchaseCount = publications.filter(article => hasPendingPurchaseRequest(getArtEffective(article), publicationNow)).length;
   const navigation = [
     ['Mi actividad', [
-      ['publicaciones', 'Mis publicaciones', Package, pubNotifCount],
+      ['publicaciones', 'Mis publicaciones', Package, pubNotifCount + pendingPurchaseCount],
       ['buzon', 'Mensajes', MessageCircle, inboxUnreadCount],
       ['rescates', 'Mis compras', ShoppingBag, rescNotifCount],
       ['favoritos', 'Favoritos', Heart],
@@ -2821,7 +2827,7 @@ export default function UserProfile({
                     hidden={section !== 'buzon' || selectedInboxTab !== 'users'} className="profile-inbox-panel member-message-grid">
                     <UserConversationInbox key={user.id} userId={user.id} isActive={section === 'buzon' && selectedInboxTab === 'users'}
                       onOpenChat={onOpenChat} selectedChatId={selectedChatId} notifications={chatNotifications} purchaseTarget={notificationTarget}
-                      suspended={Date.parse(user.ban_until)>publicationNow}/>
+                      suspended={Date.parse(user.ban_until)>publicationNow} now={publicationNow}/>
                     <div className="member-chat-slot">
                       {section === 'buzon' && selectedInboxTab === 'users' && (integratedChat || (
                         <div className="member-chat-empty"><MessageCircle size={26} aria-hidden="true" /><p>Selecciona una conversación</p></div>
@@ -3020,6 +3026,8 @@ export default function UserProfile({
                       const pendingRequest = hasPendingProfileRequest(art, { posts: hasPostulacionesByArticulo, notifications: notifByArticulo, now: publicationNow });
                       const canRate = !!currentId && canRateProfileArticle(art);
                       const pendingRating = canRate && !yaCalifique.has(String(currentId));
+                      const activityLabel = pendingRequest ? (isVenta ? 'Solicitud de compra' : 'Solicitud de donación')
+                        : pendingRating ? 'Calificación pendiente' : hasUnreadNotifications ? 'Actividad pendiente' : null;
                       const isFeatured = art?.is_featured ?? false;
                       const editLocked = articleEditingLocked(art, currentId && hasPostulacionesByArticulo.has(String(currentId))
                         ? hasPostulacionesByArticulo.get(String(currentId)) : undefined);
@@ -3075,8 +3083,9 @@ export default function UserProfile({
                           tabIndex={-1} className="profile-compact-row profile-publication-accordion" data-expanded={rowExpanded}>
                           <ProfileAccordionToggle photo={getThumb(art)} title={titulo} price={articleValue}
                             typeLabel={tipoUI.label} statusLabel={statusLabel} status={badgeStatus}
+                            activityLabel={activityLabel} featured={isFeatured}
                             expanded={rowExpanded} panelId={actionPanelId} onToggle={() => toggleProfileRow(rowKey)} />
-                          <ProfileRowPhoto src={getThumb(art)} />
+                          <ProfileRowPhoto src={getThumb(art)} featured={isFeatured} />
                           <div className="profile-compact-content">
                             <h4>{titulo}</h4>
                             <div className="profile-row-summary">
@@ -3085,7 +3094,7 @@ export default function UserProfile({
                                 {statusLabel}
                               </span>
                               <span className="profile-type-chip">{tipoUI.label}</span>
-                              {isFeatured && <span className="profile-feature-chip"><Star size={12} aria-hidden="true" /> Destacada</span>}
+                              {isFeatured && <span className="profile-feature-chip">Destacada</span>}
                             </div>
                             <div className="profile-row-metadata">
                               {isVenta && Number.isInteger(art.inventory_available) && <span>{art.inventory_available} {art.inventory_available === 1 ? 'disponible' : 'disponibles'}</span>}
@@ -3096,7 +3105,7 @@ export default function UserProfile({
                                 <span>{isEntregado ? 'Comprado por' : 'Reservado por'} {art.buyer_public.nombre}</span>
                               )}
                               {pendingRating && <span data-rating-notice>Calificación pendiente</span>}
-                              {pendingRequest ? <span className="profile-row-attention">Solicitud pendiente</span>
+                              {pendingRequest ? <span className="profile-row-attention profile-row-request-label" data-label={activityLabel}><span>{activityLabel}</span></span>
                                 : hasSolicitudes && <span className="profile-row-attention">Tiene solicitudes</span>}
                               {!canOpenMsgs && (hasUnread || unreadMessages > 0) && <span className="profile-row-attention">
                                 {unreadMessages > 0 ? `${unreadMessages} ${unreadMessages === 1 ? 'mensaje' : 'mensajes'} sin leer` : 'Mensajes sin leer'}

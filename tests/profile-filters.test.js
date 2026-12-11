@@ -118,6 +118,16 @@ test('pending purchases are pinned for seller and buyer until approved or cancel
   for(const sort of ['priority','newest','oldest'])assert.equal(filterProfileItems(rows,filters({sort}),{rescates:true})[0].id,'purchase');
 });
 
+test('a new purchase request highlights an available listing until it resolves or expires', () => {
+  const now = Date.parse('2026-11-19T10:00:00Z');
+  const chat = { status: 'pending', purchase_request: { outcome: 'pending', expires_at: '2026-11-20T22:00:00Z' } };
+  const article = { id: 'sale', mode: 'venta', status: 'disponible', transaction_chat: chat };
+  assert.equal(hasPendingProfileRequest(article, { now }), true);
+  assert.deepEqual(filterProfileItems([article], filters({ activity: 'requests' }), { now }), [article]);
+  assert.equal(hasPendingProfileRequest({ ...article, transaction_chat: { ...chat, status: 'open' } }, { now }), false);
+  assert.equal(hasPendingProfileRequest(article, { now: Date.parse('2026-11-21T00:00:00Z') }), false);
+});
+
 
 test('the exhausted filter uses zero available and reserved units on current sales only', () => {
   const now = Date.parse('2026-11-20');

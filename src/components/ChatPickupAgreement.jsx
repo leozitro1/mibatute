@@ -1,23 +1,24 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { CalendarClock, Check, X, Plus, RefreshCw, Ban, ChevronDown } from "lucide-react";
+import { createPortal } from "react-dom";
+import { CalendarClock, X } from "lucide-react";
 import { supabase } from "../supabase/supabaseClient";
 import { singleFlight } from "./marketSignals.js";
 import { bogotaDate, formatPickupSlot, pickupStatusLabel, validatePickupSlot, validatePickupPlace } from "./pickupAgreement";
+import "./ChatPickupAgreement.css";
 
 const fields = "id,chat_id,proposed_by,pickup_date,start_time,end_time,pickup_place,status,confirmed_by,confirmed_at,ended_by,ended_at,created_at";
-const buttonClass = "inline-flex items-center justify-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-xs font-semibold hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed";
-
-export default function ChatPickupAgreement({ chatId, userId, sellerId, canAct, onActivityChange }) {
+export default function ChatPickupAgreement({ chatId, userId, sellerId, canAct, onActivityChange, target }) {
   const [rows, setRows] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(null);
-  const [expanded, setExpanded] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [replaceConsent, setReplaceConsent] = useState(false);
   const alive = useRef(false);
   const request = useRef(0);
   const working = useRef(false);
+  const dialog = useRef(null);
   const id = useId();
   const changedRows = useRef(new Map());
   const changeCallback = useRef(onActivityChange);
@@ -107,8 +108,14 @@ export default function ChatPickupAgreement({ chatId, userId, sellerId, canAct, 
   const respond = action => mutate("respond_chat_pickup", { p_pickup_id: active.id, p_action: action });
   const openForm = () => {
     if (!canPropose || !enabled) return;
+    setError("");
     setReplaceConsent(false);
     setForm({ date: "", start: "", end: "", place: active?.pickup_place || "", replaceId: active?.id || null });
+  };
+  const openDialog = () => {
+    if (!displayed) openForm();
+    dialog.current.showModal();
+    setDialogOpen(true);
   };
   const propose = event => {
     event.preventDefault();
@@ -122,73 +129,74 @@ export default function ChatPickupAgreement({ chatId, userId, sellerId, canAct, 
     });
   };
 
-  return (
-    <section aria-label="Acuerdo de recogida" aria-busy={busy} data-pickup-empty={!canPropose && !displayed} className="border-b border-gray-100 bg-white px-4 py-3 text-gray-800">
-      <button type="button" className="pickup-mobile-toggle" aria-expanded={expanded} aria-controls={`${id}-content`} onClick={() => setExpanded(value => !value)}>
-        <CalendarClock size={17} aria-hidden="true" /><span>Recogida</span>
-        {displayed && <span className="pickup-toggle-status">{pickupStatusLabel[displayed.status]}</span>}
-        <ChevronDown size={18} aria-hidden="true" className={expanded ? 'rotate-180' : ''} />
-      </button>
-      <div className="pickup-desktop-heading flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-semibold"><CalendarClock size={17} aria-hidden="true" />Recogida</h3>
-        <span className="text-xs text-gray-500">Hora de Bogota</span>
-      </div>
-      <div id={`${id}-content`} className="pickup-content" data-expanded={expanded}>
-      {displayed ? (
-        <div className="mt-2" aria-live="polite">
-          <p className="text-sm break-words">{formatPickupSlot(displayed)}</p>
-          {displayed.pickup_place && <p className="mt-1 text-sm break-words"><strong>Lugar:</strong> {displayed.pickup_place}</p>}
-          <p className={`mt-1 text-xs ${displayed.status !== "pending" ? "text-green-700" : "text-gray-600"}`}>
-            {displayed.status === "completed" ? "Recogida completada" : displayed.status === "confirmed" ? "Confirmada por ambas personas" : mine ? "Esperando confirmacion de la otra persona" : "Propuesta por la otra persona"}
-          </p>
+  if (!target || !(canPropose || displayed || (canAct && error) || dialogOpen)) return null;
+
+  const showForm = !!form && canPropose;
+  const triggerLabel = canPropose && !displayed && !error ? "Proponer recogida" : "Recogida";
+  const status = displayed && pickupStatusLabel[displayed.status];
+  const needsReply = canAct && active?.status === "pending" && !mine;
+
+  return createPortal(<>
+    <button type="button" className="chat-pickup-trigger" data-needs-reply={needsReply}
+      aria-haspopup="dialog" aria-controls={`${id}-dialog`}
+      aria-label={status ? `${triggerLabel}, ${status}` : triggerLabel}
+      title={status ? `${triggerLabel}, ${status}` : triggerLabel}
+      disabled={!loaded && !error && !displayed} onClick={openDialog}>
+      <CalendarClock size={17} aria-hidden="true" /><span>{triggerLabel}</span>
+    </button>
+    <dialog ref={dialog} id={`${id}-dialog`} aria-labelledby={`${id}-title`} aria-busy={busy} className="chat-pickup-dialog"
+      onClose={() => { setDialogOpen(false); setForm(null); }}
+      onCancel={event => { if (working.current) event.preventDefault(); }}
+      onKeyDown={event => event.stopPropagation()}>
+      <header className="chat-pickup-heading">
+        <h2 id={`${id}-title`}>{showForm ? (form.replaceId ? "Cambiar recogida" : "Proponer recogida") : "Recogida"}</h2>
+        <button type="button" data-mobile-back className="chat-pickup-close" aria-label="Cerrar recogida"
+          disabled={busy} onClick={() => dialog.current.close()}><X size={18} aria-hidden="true" /></button>
+      </header>
+      {showForm ? <form onSubmit={propose} className="chat-pickup-form">
+        <label>Lugar
+          <input type="text" required maxLength={200} value={form.place} disabled={busy}
+            placeholder="Ej. entrada del parque" onChange={event => setForm({ ...form, place: event.target.value })} />
+        </label>
+        <label>Fecha
+          <input type="date" required min={bogotaDate()} value={form.date} disabled={busy}
+            onChange={event => setForm({ ...form, date: event.target.value })} />
+        </label>
+        <div className="chat-pickup-times">
+          {[['start', 'Desde'], ['end', 'Hasta']].map(([key, label]) => (
+            <label key={key}>{label}
+              <input type="time" required step="60" value={form[key]} disabled={busy}
+                onChange={event => setForm({ ...form, [key]: event.target.value })} />
+            </label>
+          ))}
+          <p>Hora de Bogotá</p>
         </div>
-      ) : <p className="mt-2 text-xs text-gray-500">{loaded ? "Sin recogida activa" : "Recogida no disponible"}</p>}
-      {canAct && !form && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {active?.status === "pending" && !mine && <>
-            <button type="button" className={buttonClass} disabled={!enabled} onClick={() => respond("confirm")}><Check size={15} aria-hidden="true" />Confirmar</button>
-            <button type="button" className={buttonClass} disabled={!enabled} onClick={() => respond("reject")}><X size={15} aria-hidden="true" />Rechazar</button>
+        {form.replaceId && <label className="chat-pickup-consent">
+          <input type="checkbox" required checked={replaceConsent} disabled={busy} onChange={event => setReplaceConsent(event.target.checked)} />
+          Reemplazar la recogida anterior y pedir una nueva confirmación.
+        </label>}
+        {error && <p className="chat-pickup-error" role="alert">{error}</p>}
+        <div className="chat-pickup-actions">
+          <button type="button" disabled={busy} onClick={() => { setForm(null); setError(""); }}>Volver</button>
+          <button type="submit" className="chat-pickup-primary" disabled={!enabled}>{busy ? "Enviando…" : "Enviar propuesta"}</button>
+        </div>
+      </form> : <>
+        {displayed ? <div className="chat-pickup-summary" aria-live="polite">
+          <strong>{formatPickupSlot(displayed)}</strong>
+          {displayed.pickup_place && <p>{displayed.pickup_place}</p>}
+          <p>{displayed.status === "pending" ? (mine ? "En espera de confirmación" : "Por confirmar") : status}</p>
+        </div> : loaded && <p className="chat-pickup-empty">Sin recogida activa.</p>}
+        {error && <p className="chat-pickup-error" role="alert">{error}</p>}
+        <div className="chat-pickup-actions">
+          {!loaded && <button type="button" disabled={busy} onClick={load}>Actualizar</button>}
+          {canAct && active && <button type="button" disabled={!enabled} onClick={() => respond("cancel")}>Cancelar recogida</button>}
+          {canPropose && <button type="button" disabled={!enabled} onClick={openForm}>{active ? "Cambiar recogida" : "Proponer recogida"}</button>}
+          {needsReply && <>
+            <button type="button" disabled={!enabled} onClick={() => respond("reject")}>Rechazar</button>
+            <button type="button" className="chat-pickup-primary" disabled={!enabled} onClick={() => respond("confirm")}>Confirmar</button>
           </>}
-          {canPropose && <button type="button" className={buttonClass} disabled={!enabled} onClick={openForm}>
-            <Plus size={15} aria-hidden="true" />{active ? "Cambiar recogida" : "Proponer recogida"}
-          </button>}
-          {active && <button type="button" className={buttonClass} disabled={!enabled} onClick={() => respond("cancel")}><Ban size={15} aria-hidden="true" />Cancelar recogida</button>}
         </div>
-      )}
-      {form && canPropose && (
-        <form onSubmit={propose} className="pickup-proposal-form mt-3 space-y-3">
-          <div className="grid grid-cols-2 gap-2">
-            <label htmlFor={`${id}-place`} className="col-span-2 min-w-0 text-xs">Lugar
-              <input id={`${id}-place`} type="text" required maxLength={200} value={form.place} disabled={busy}
-                placeholder="Casa, C. Comercial, parque…"
-                onChange={e => setForm({ ...form, place: e.target.value })} className="mt-1 block w-full min-w-0 rounded-md border border-gray-300 px-2 py-2 text-sm" />
-            </label>
-            <label htmlFor={`${id}-date`} className="col-span-2 min-w-0 text-xs">Dia
-              <input id={`${id}-date`} type="date" required min={bogotaDate()} value={form.date} disabled={busy}
-                onChange={e => setForm({ ...form, date: e.target.value })} className="mt-1 block w-full min-w-0 rounded-md border border-gray-300 px-2 py-2 text-sm" />
-            </label>
-            {[['start', 'Desde'], ['end', 'Hasta']].map(([key, label]) => (
-              <label key={key} htmlFor={`${id}-${key}`} className="col-span-2 sm:col-span-1 min-w-0 text-xs">{label}
-                <input id={`${id}-${key}`} type="time" required step="60" value={form[key]} disabled={busy}
-                  onChange={e => setForm({ ...form, [key]: e.target.value })} className="mt-1 block w-full min-w-0 rounded-md border border-gray-300 px-2 py-2 text-sm" />
-              </label>
-            ))}
-          </div>
-          {form.replaceId && <label className="flex items-start gap-2 text-xs leading-5">
-            <input type="checkbox" required checked={replaceConsent} disabled={busy} onChange={e => setReplaceConsent(e.target.checked)} className="mt-1 shrink-0" />
-            Reemplazar la recogida anterior. La nueva propuesta requiere otra confirmacion.
-          </label>}
-          <div className="pickup-proposal-actions flex flex-wrap gap-2">
-            <button type="submit" className={buttonClass} disabled={!enabled}><CalendarClock size={15} aria-hidden="true" />{busy ? "Guardando..." : "Enviar propuesta"}</button>
-            <button type="button" className={buttonClass} disabled={busy} onClick={() => setForm(null)}><X size={15} aria-hidden="true" />Cerrar</button>
-          </div>
-        </form>
-      )}
-      {error && <div className="mt-2 flex items-start gap-2">
-        <p role="alert" className="min-w-0 break-words text-xs text-red-700">{error}</p>
-        <button type="button" className="shrink-0 p-1 hover:bg-gray-100 rounded" aria-label="Actualizar recogida" title="Actualizar recogida" onClick={load} disabled={busy}><RefreshCw size={16} /></button>
-      </div>}
-      </div>
-    </section>
-  );
+      </>}
+    </dialog>
+  </>, target);
 }

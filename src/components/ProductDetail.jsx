@@ -1105,11 +1105,11 @@ export default function ProductDetail({
             </div>
           )}
 
-          {purchaseConfirmation && <PurchaseConfirmation title="Confirmar compra" product={titulo}
+          {purchaseConfirmation && <PurchaseConfirmation title="Solicitar compra" product={titulo}
             quantity={purchaseConfirmation.quantity} price={purchaseConfirmation.price} busy={isSubmitting}
-            onClose={() => setPurchaseConfirmation(null)} onConfirm={contactSeller} confirmLabel="Confirmar solicitud">
-            <p>El vendedor tiene 36 horas para responder. La compra requiere su aprobación y puedes cancelar antes de que acepte.</p>
-            <p>Mercaremate no realiza ningún cobro ni intermedia el pago. Si el vendedor acepta, acuerdan directamente el pago y la entrega.</p>
+            onClose={() => setPurchaseConfirmation(null)} onConfirm={contactSeller} confirmLabel="Enviar solicitud">
+            <p>El vendedor tiene <strong>36 horas</strong> para responder. Puedes cancelar antes de que acepte.</p>
+            <p>Enviar la solicitud no genera un cobro. Si el vendedor acepta, acuerdan el pago y la entrega directamente.</p>
           </PurchaseConfirmation>}
           {!requestPreview && !staffPreview && !isGift && onContactSeller && isAvailable && !isOwner && !isUnderReview && !isPausado && (
             <div className="mt-auto space-y-3 pt-6 border-t">

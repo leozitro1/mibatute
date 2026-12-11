@@ -57,11 +57,6 @@
 .marketplace-chat [data-chat-composer] button { height: 48px; border-radius: 10px; font-size: 13px; padding-inline: 18px; }
 .marketplace-chat .chat-safety-reminder { display: flex; align-items: flex-start; justify-content: center; gap: 6px; margin-top: 10px; color: var(--text-muted); font-size: 11px; line-height: 1.5; text-align: center; }
 .marketplace-chat .chat-safety-reminder svg { flex-shrink: 0; margin-top: 1px; color: #527349; }
-.marketplace-chat [data-chat-pickup] { flex-shrink: 1; min-height: 0; background: var(--page-background); }
-.marketplace-chat [data-chat-pickup]:has(.pickup-proposal-form) { max-height: calc(var(--chat-viewport-height,100dvh) * .6); }
-.marketplace-chat .pickup-proposal-actions { position: sticky; bottom: 0; z-index: 1; padding: 12px 0; border-top: 1px solid var(--border-neutral); background: var(--card-background); }
-.marketplace-chat .pickup-mobile-toggle { display: none; }
-.marketplace-chat [data-pickup-empty="true"] { display: none; }
 .marketplace-help .font-black { font-weight: 600; }
 .marketplace-help .uppercase { text-transform: none; letter-spacing: 0; }
 .marketplace-help .rounded-3xl { border-radius: 16px; border-color: var(--border-neutral); box-shadow: none; }
@@ -82,21 +77,13 @@
   .marketplace-chat-overlay { top: var(--chat-viewport-top,0px); bottom: auto; height: var(--chat-viewport-height,100dvh); }
   .marketplace-chat-overlay .marketplace-chat { height: 100%; max-height: 100%; min-height: 0; }
   .marketplace-chat-header { flex-shrink: 0; order: -2; }
-  /* Reorder the existing pickup block without mounting another subscription. */
   .marketplace-chat .chat-bottom-panel { display: contents; }
-  .marketplace-chat [data-chat-pickup] { order: -1; }
-  .marketplace-chat [data-pickup-empty="true"] { display: block; }
-  .marketplace-chat .pickup-mobile-toggle { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; font-size: 14px; }
-  .marketplace-chat .pickup-mobile-toggle > svg:last-child { margin-left: auto; flex-shrink: 0; }
-  .marketplace-chat .pickup-toggle-status { color: var(--text-muted); font-size: 12px; }
-  .marketplace-chat .pickup-desktop-heading, .marketplace-chat .pickup-content[data-expanded="false"] { display: none; }
   .marketplace-chat [data-chat-composer] { order: 1; padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
   .marketplace-chat .chat-composer-row { display: flex; flex-wrap: nowrap; align-items: flex-end; }
   /* The shared form selector has high specificity; iOS needs at least 16px. */
   .marketplace-chat :is(input,select,textarea) { font-size: 16px !important; }
   .marketplace-chat [data-chat-composer] textarea { min-height: 48px; line-height: 24px; }
   .marketplace-chat [data-chat-composer] button { flex-shrink: 0; }
-  .marketplace-chat [data-chat-pickup]:not(:has(.pickup-proposal-form)) { max-height: calc(var(--chat-viewport-height,100dvh) * .3); }
 }
 
 /* Installed mobile app: full-screen forms and readable inputs without focus zoom. */

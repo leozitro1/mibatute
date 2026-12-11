@@ -1,15 +1,18 @@
 import PurchaseConfirmation from './PurchaseConfirmation.jsx';
-import {useCallback,useEffect,useId,useRef,useState} from 'react';
-import {MessageCircle,RefreshCw,ArrowLeft,ArrowRight, CircleHelp} from 'lucide-react';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {MessageCircle,RefreshCw,ArrowLeft,ArrowRight,ChevronDown,Clock} from 'lucide-react';
 import {supabase} from '../supabase/supabaseClient';
 import {listenMarketSignals} from './marketSignals.js';
 import useMobileApp from './useMobileApp.js';
 import SaleSafetyButton from './SaleSafetyButton.jsx';
 import { USER_CHAT_FILTERS, userChatType } from './userChatType.js';
 import ChatRetentionNotice from './ChatRetentionNotice.jsx';
-import useChatRetentionClock from './useChatRetentionClock.js';
 
-export default function UserConversationInbox({userId,isActive,onOpenChat,selectedChatId,notifications=[],purchaseTarget,suspended=false}){
+const requestDeadlineFormat = new Intl.DateTimeFormat('es-CO', {
+ dateStyle:'medium', timeStyle:'short', timeZone:'America/Bogota',
+});
+
+export default function UserConversationInbox({userId,isActive,onOpenChat,selectedChatId,notifications=[],purchaseTarget,suspended=false,now}){
  const [page,setPage]=useState(1),[data,setData]=useState({rows:[],hasMore:false}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[opening,setOpening]=useState(null);
  const [onlyOpen,setOnlyOpen]=useState(true);
  const [kind,setKind]=useState('all');
@@ -21,20 +24,14 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,select
   setKind('all');
   setPage(1);
  },[isActive,purchaseTarget]);
- const mobileApp=useMobileApp(),helpId=useId();
+ const mobileApp=useMobileApp();
  const selectedKind=kind;
- const [helpOpen,setHelpOpen]=useState(false);
  const lastTrigger = useRef(null);
  const wasSelected = useRef(false);
  useEffect(() => {
   if (wasSelected.current && !selectedChatId) lastTrigger.current?.focus({ preventScroll: true });
   wasSelected.current = !!selectedChatId;
  }, [selectedChatId]);
- useEffect(()=>{
-  if(!helpOpen)return;
-  const timer=setTimeout(()=>setHelpOpen(false),10000);
-  return()=>clearTimeout(timer);
- },[helpOpen]);
  const filterKey=JSON.stringify([userId,page,onlyOpen,selectedKind]);
  const sequence=useRef(0),loaded=useRef(null),[revision,setRevision]=useState(0);
  const load=useCallback(async()=>{
@@ -67,7 +64,6 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,select
  const waiting=busy||(isActive&&data.key!==filterKey&&!error);
  const rows=currentData.rows.filter(row=>(!onlyOpen||((row.chat_status==='pending'&&row.purchase_request)||(row.chat_status==='open'&&!['entregado','delivered'].includes(row.article_status))))
   &&(selectedKind==='all'||userChatType(row,userId)?.key===selectedKind));
- const retentionNow=useChatRetentionClock(isActive&&rows.some(row=>row.deletion_after));
  const open=async (row, trigger)=>{
   if (row.chat_id === selectedChatId) return;
   if (trigger) lastTrigger.current = trigger;
@@ -97,12 +93,14 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,select
   finally{setDeciding(false);}
  };
  return <section className="user-conversations" aria-label="Conversaciones de compras, ventas y donaciones">
-  <div className={`user-conversations-heading${mobileApp?' user-conversations-heading-mobile':''}`}><div className="user-conversations-intro">
-   <h3 className={mobileApp?'user-conversations-title':undefined}>{mobileApp?'Conversaciones':'Conversaciones de usuarios'}
-    {mobileApp&&<button type="button" className="user-conversations-help-button" aria-label="Ayuda sobre conversaciones de usuarios" aria-expanded={helpOpen} aria-controls={helpId} onClick={()=>setHelpOpen(value=>!value)}><CircleHelp size={19} aria-hidden="true"/></button>}
-   </h3>
-   <p id={helpId} hidden={mobileApp&&!helpOpen} className={mobileApp?'user-conversations-help':undefined}>Chats de compras, ventas y donaciones. Desmarca el filtro para ver también pendientes y cerrados. Los cerrados son de solo lectura y se eliminan 30 días después de su cierre o entrega. Una revisión temporal o solicitud pendiente no inicia ese contador. También pueden desaparecer al eliminar el artículo.</p>
-  </div><div className="user-conversations-tools"><label className="user-conversations-open-filter"><input type="checkbox" aria-label="Solo chats abiertos" checked={onlyOpen} onChange={event=>{sequence.current++;loaded.current=null;setOnlyOpen(event.target.checked);setPage(1);}}/>{mobileApp?'Abiertos':'Solo chats abiertos'}</label><button type="button" onClick={load} disabled={busy} title="Actualizar conversaciones" aria-label="Actualizar conversaciones"><RefreshCw size={17} className={busy?'animate-spin':''}/></button></div></div>
+  <div className={`user-conversations-heading${mobileApp?' user-conversations-heading-mobile':''}`}>
+   <h3>{mobileApp?'Conversaciones':'Conversaciones de usuarios'}</h3>
+   <div className="user-conversations-tools"><label className="user-conversations-open-filter"><input type="checkbox" aria-label="Solo chats abiertos" checked={onlyOpen} onChange={event=>{sequence.current++;loaded.current=null;setOnlyOpen(event.target.checked);setPage(1);}}/>{mobileApp?'Abiertos':'Solo chats abiertos'}</label><button type="button" onClick={load} disabled={busy} title="Actualizar conversaciones" aria-label="Actualizar conversaciones"><RefreshCw size={17} className={busy?'animate-spin':''}/></button></div>
+  </div>
+  <details className="user-conversations-help">
+   <summary>Cómo funcionan los chats <ChevronDown size={14} aria-hidden="true"/></summary>
+   <p>Chats de compras, ventas y donaciones. Desmarca el filtro para ver también pendientes y cerrados. Los cerrados son de solo lectura y se eliminan 30 días después de su cierre o entrega. Una revisión temporal o solicitud pendiente no inicia ese contador. También pueden desaparecer al eliminar el artículo.</p>
+  </details>
   <div className="user-chat-type-filters" role="group" aria-label="Tipo de conversación">
    {USER_CHAT_FILTERS.map(filter=><button key={filter.key} type="button" aria-pressed={selectedKind===filter.key} onClick={()=>{
     if(kind===filter.key)return;
@@ -116,13 +114,18 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,select
    const pending=row.chat_status==='pending';
    const purchasePending=pending&&row.purchase_request;
    const seller=String(row.seller_id)===String(userId);
+   const requestDeadline=purchasePending ? Date.parse(purchasePending.expires_at) : NaN;
+   const hasDeadline=Number.isFinite(requestDeadline);
    const outcomes={expired:'Sin respuesta',rejected:'Rechazada',canceled:'Cancelada',unavailable:'Sin unidades',price_changed:'Precio actualizado'};
    const stateLabel=outcomes[row.purchase_request?.outcome] || (closed?'Solo lectura':pending?'Pendiente':row.article_status==='en_revision'?'En revisión':'Abierta');
    const notice = notifications.find(item => item.type === 'chat' && String(item.chat_id) === String(row.chat_id) && !item.read);
    const unread = Number(notice?.unreadCount || 0);
+   const needsReply = !closed && seller && purchasePending?.outcome === 'pending' && requestDeadline > now;
+   const badgeCount = unread + Number(needsReply);
+   const badgeLabel = [unread > 0 && `${unread} mensajes sin leer`, needsReply && '1 solicitud pendiente'].filter(Boolean).join(', ');
    const selected = row.chat_id === selectedChatId;
    const timestamp = Date.parse(row.activity_at);
-   return <li key={row.chat_id} className="user-conversation-card" data-selected={selected} data-unread={unread > 0}>
+   return <li key={row.chat_id} className="user-conversation-card" data-selected={selected} data-unread={unread > 0} data-purchase-pending={!!purchasePending}>
     <button className="user-conversation-main" type="button" onClick={event=>open(row, event.currentTarget)}
       disabled={!!opening || !!purchasePending} aria-current={selected ? 'true' : undefined}>
      {row.image_url?<img src={row.image_url} alt="" loading="lazy"/>:<span className="user-conversation-placeholder"><MessageCircle size={20} aria-hidden="true" /></span>}
@@ -136,10 +139,10 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,select
       {Number.isFinite(timestamp) && <time dateTime={new Date(timestamp).toISOString()}>
        {new Date(timestamp).toLocaleDateString('es-CO',{day:'numeric',month:'short'})}
       </time>}
-      {unread > 0 && <span className="member-counter" aria-label={`${unread} mensajes sin leer`}>{unread > 99 ? '99+' : unread}</span>}
+      {badgeCount > 0 && <span className="member-counter" aria-label={badgeLabel}>{badgeCount > 99 ? '99+' : badgeCount}</span>}
      </span>
     </button>
-    <ChatRetentionNotice compact status={{delete_after:row.deletion_after,held:row.deletion_held,cleanup_enabled:row.cleanup_enabled}} now={retentionNow}/>
+    <ChatRetentionNotice compact status={{delete_after:row.deletion_after,held:row.deletion_held,cleanup_enabled:row.cleanup_enabled}} now={now}/>
     {row.mode==='venta'&&!purchasePending&&<SaleSafetyButton articleId={row.article_id} chatId={row.chat_id} title={row.title} iconOnly
      onOpenChat={!opening ? ()=>open(row) : undefined} canMarkDelivered={!suspended}
      className="user-conversation-security" onUpdated={result=>{
@@ -147,12 +150,22 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,select
        if(result.article||result.chat)setData(previous=>({...previous,rows:previous.rows.map(item=>item.chat_id===row.chat_id
          ?{...item,article_status:result.article?.status??item.article_status,chat_status:result.chat?.status??item.chat_status}:item)}));
      }} />}
-    {purchasePending && <div className="col-span-full flex flex-wrap gap-2 px-2 text-sm">
-     <span>Responder antes de {new Date(row.purchase_request.expires_at).toLocaleString('es-CO')}</span>
-     {!suspended && (seller ? <>
-       <button type="button" className="min-h-11 font-semibold text-forest-green" onClick={()=>setDecision({row,action:'accept'})}>Aceptar</button>
-       <button type="button" className="min-h-11" onClick={()=>setDecision({row,action:'reject'})}>Rechazar</button>
-     </> : <button type="button" className="min-h-11" onClick={()=>setDecision({row,action:'cancel'})}>Cancelar solicitud</button>)}
+    {purchasePending && <div className="user-conversation-request" data-received={seller}>
+     <div className="user-conversation-deadline">
+      <Clock size={16} aria-hidden="true"/>
+      <div>
+       <strong>{seller ? 'Solicitud recibida' : 'En espera de respuesta'}</strong>
+       {hasDeadline && <span>{seller ? 'Responde antes del ' : 'Plazo hasta el '}
+        <time dateTime={new Date(requestDeadline).toISOString()}>{requestDeadlineFormat.format(requestDeadline)}</time>
+       </span>}
+      </div>
+     </div>
+     {!suspended && <div className="user-conversation-request-actions">
+      {seller ? <>
+       <button type="button" className="user-conversation-accept" onClick={()=>setDecision({row,action:'accept'})}>Aceptar</button>
+       <button type="button" onClick={()=>setDecision({row,action:'reject'})}>Rechazar</button>
+      </> : <button type="button" onClick={()=>setDecision({row,action:'cancel'})}>Cancelar solicitud</button>}
+     </div>}
     </div>}
    </li>;
   })}</ul>:!error&&<p className="user-conversations-empty"><MessageCircle size={28}/>{selectedKind!=='all'
