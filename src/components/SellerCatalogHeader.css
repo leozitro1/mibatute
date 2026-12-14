@@ -7,9 +7,14 @@
 .seller-catalog-header .user-trust-badge > button { justify-content:flex-start;text-align:left; }
 .seller-catalog-header .user-trust-explanation { left:0;right:auto;max-width:min(260px,calc(100vw - 64px)); }
 .seller-catalog-meta { display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:9px;font-size:12px;line-height:1.5; }
-.seller-catalog-rating,.seller-catalog-rating > span,.seller-catalog-location { display:inline-flex;align-items:center;gap:4px; }
-.seller-catalog-rating > span { color:#c68c13;gap:2px; }
-.seller-catalog-rating small { margin-left:3px;color:#687464;font-size:12px; }
+.seller-catalog-meta .reputation-summary {
+ padding: 0 11px;
+ border: 1px solid #cfe6d8;
+ border-radius: 9px;
+ background: #edf7f0;
+}
+.seller-catalog-meta .reputation-summary:hover { background: #e1f0e6; }
+.seller-catalog-location { display:inline-flex;align-items:center;gap:4px; }
 .seller-catalog-location { color:var(--brand-green); }
 .seller-catalog-location svg { flex-shrink:0; }
 .seller-catalog-actions { display:flex;flex-direction:column;align-items:flex-end;gap:9px; }

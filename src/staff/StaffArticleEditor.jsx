@@ -1,3 +1,4 @@
+import StaffReputationReview from './StaffReputationReview.jsx';
 import { useEffect,useRef,useState } from 'react';
 import { ArrowLeft,ArrowRight,Save,Trash2,X } from 'lucide-react';
 import { staffRpc } from './staffClient.js';
@@ -65,6 +66,7 @@ export default function StaffArticleEditor({article,onClose,onSaved,onReady}) {
       {fullReason.length>500&&<p role="alert" className="staff-error">Acorta los detalles adicionales para no superar los 500 caracteres con el motivo seleccionado.</p>}
       <button type="submit" className="staff-button staff-button-primary" disabled={busy||protectedArticle||!changed||!!contactError||!!faqError||!selectedReason||fullReason.length>500}><Save size={17} />{busy?'Guardando...':'Guardar y notificar'}</button>
     </form>}
+    {data && <StaffReputationReview articleId={article.id} />}
     {error&&<p role="alert" className="staff-error">{error}</p>}
   </dialog>;
 }

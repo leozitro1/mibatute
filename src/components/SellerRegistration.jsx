@@ -1,4 +1,6 @@
 import {useEffect,useId,useRef,useState} from 'react';
+import {Store} from 'lucide-react';
+import ProfileDisclosure from './ProfileDisclosure.jsx';
 import {supabase} from '../supabase/supabaseClient.js';
 import {SELLER_NOTICE_VERSION,SELLER_REGISTRATION_PREVIEW} from '../supabase/sellerRegistration.js';
 
@@ -63,8 +65,7 @@ export default function SellerRegistration({userId,onSaved,onCancel,disabled=fal
     finally{locked.current=false;setBusy(false);}
   };
 
-  return <section aria-labelledby={titleId} className="space-y-3 p-4 text-sm text-gray-700">
-    <h3 id={titleId} className="font-bold text-gray-900">Registro de vendedor</h3>
+  const registration = <>
     {transition&&<div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900" role="status">
       <p>{transition.state==='paused'
         ?'Tus ofertas no aparecen en el catálogo hasta que completes el registro. Las que sigan vigentes volverán a aparecer al actualizar el catálogo.'
@@ -105,5 +106,15 @@ export default function SellerRegistration({userId,onSaved,onCancel,disabled=fal
         </div>
       </form>}
     </>}
+  </>;
+
+  if (!embedded) {
+    return <ProfileDisclosure title="Registro de vendedor" icon={Store} contentClassName="space-y-3">
+      {registration}
+    </ProfileDisclosure>;
+  }
+  return <section aria-labelledby={titleId} className="space-y-3 p-4 text-sm text-gray-700">
+    <h3 id={titleId} className="font-bold text-gray-900">Registro de vendedor</h3>
+    {registration}
   </section>;
 }

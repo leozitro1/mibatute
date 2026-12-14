@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { supabase } from '../supabase/supabaseClient';
 import './AccountVerification.css';
+import ProfileDisclosure from './ProfileDisclosure.jsx';
 import UserTrustBadges from './UserTrustBadges.jsx';
 import useAccountBadges from './useAccountBadges.js';
 
@@ -24,8 +25,7 @@ export default function AccountVerification({userId,disabled=false,refreshKey}) 
    if(error)throw error;setRequest(data);setOpen(false);
   } catch(error){setError(error.message||'No se pudo enviar la solicitud.');}finally{setBusy(false);}
  };
- return <section className="account-verification" aria-labelledby="account-verification-title">
-  <h3 id="account-verification-title"><ShieldCheck size={18} aria-hidden="true" />Verificación de cuenta</h3>
+ return <ProfileDisclosure title="Verificación de cuenta" icon={ShieldCheck} contentClassName="account-verification">
   <p role="status">{request?labels[request.status]:'Consultando estado…'}</p>
   <p>Es un segundo paso opcional después del registro. El equipo revisará tu solicitud manualmente.</p>
   {error&&<p role="alert" className="verification-error">{error}</p>}
@@ -47,7 +47,7 @@ export default function AccountVerification({userId,disabled=false,refreshKey}) 
     <button className="verification-button" type="submit" disabled={busy||disabled}>{busy?'Enviando…':'Enviar a revisión'}</button>
    </form>}
   </>}
- </section>;
+ </ProfileDisclosure>;
 }
 
 export function AccountVerificationBadge({userId,refreshKey,showStatus=false,identity=null}) {

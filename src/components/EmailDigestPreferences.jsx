@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Mail } from 'lucide-react';
+import ProfileDisclosure from './ProfileDisclosure.jsx';
 import { supabase } from '../supabase/supabaseClient';
 
 const defaults = { unread_digest: true, expiry_digest: true };
@@ -34,17 +36,19 @@ export default function EmailDigestPreferences({ userId }) {
     setBusy(false);
   }
 
-  return <form className="member-data-block" onSubmit={save}>
-    <h3>Preferencias de correo</h3>
-    {draft && <fieldset disabled={busy}>
-      {fields.map(([key, label]) => <label key={key} className="block">
-        <input type="checkbox" checked={draft[key]} onChange={event => {
-          setDraft({ ...draft, [key]: event.target.checked });
-          setMessage('');
-        }}/> {label}
-      </label>)}
-      <button type="submit" className="member-data-button" disabled={fields.every(([key]) => draft[key] === saved[key])}>Guardar preferencias</button>
-    </fieldset>}
-    {message && <p role="status">{message}</p>}
-  </form>;
+  return <ProfileDisclosure title="Preferencias de correo" icon={Mail}>
+    <form onSubmit={save}>
+      {draft && <fieldset className="grid gap-2" disabled={busy}>
+        {fields.map(([key, label]) => <label key={key} className="block">
+          <input type="checkbox" checked={draft[key]} onChange={event => {
+            setDraft({ ...draft, [key]: event.target.checked });
+            setMessage('');
+          }}/> {label}
+        </label>)}
+        <button type="submit" className="member-data-button justify-self-start"
+          disabled={fields.every(([key]) => draft[key] === saved[key])}>Guardar preferencias</button>
+      </fieldset>}
+      {message && <p role="status">{message}</p>}
+    </form>
+  </ProfileDisclosure>;
 }

@@ -1,3 +1,4 @@
+import StaffReputationSettings from './StaffReputationSettings.jsx';
 import { useEffect, useState } from 'react';
 import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { staffRpc } from './staffClient';
@@ -82,6 +83,7 @@ export default function StaffSaleInventory() {
       <div className="staff-settings-actions"><button className="staff-button staff-button-primary" type="submit" disabled={!!busy}>Guardar configuración</button></div>
     </form>}
     <StaffReferrals />
+    <StaffReputationSettings />
     <details className="staff-settings-disclosure">
       <summary>Historial de inventario <ChevronDown size={16} aria-hidden="true" /></summary>
       <div className="staff-settings-stack">

@@ -1,0 +1,138 @@
+.reputation-summary { display:inline-flex; align-items:center; gap:5px; min-height:44px; max-width:100%; color:var(--brand-dark,#123d2b); font-size:13px; text-align:left; cursor:pointer; }
+.reputation-summary > svg:first-child, .reputation-star-controls { color:#a87006; }
+.reputation-summary > svg { flex:none; }
+.reputation-dialog { position:fixed; inset:0; margin:auto; width:min(470px,calc(100% - 24px)); max-height:calc(100dvh - 24px); overflow:auto; overscroll-behavior:contain; border:1px solid #e5e7eb; border-radius:14px; background:#fff; color:#20252a; }
+.reputation-dialog::backdrop { background:#15241c88; }
+.reputation-dialog-content { padding:16px; display:grid; gap:12px; }
+.reputation-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.reputation-heading h2 { min-width:0; overflow-wrap:anywhere; color:var(--brand-dark,#123d2b); font-size:20px; font-weight:700; }
+.reputation-dialog-close,.reputation-role-button {
+  border: 1px solid #cfe6d8;
+  border-radius: 9px;
+  min-height: 44px;
+  background: #edf7f0;
+  color: #123d2b;
+  cursor: pointer;
+}
+.reputation-dialog-close {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+}
+.reputation-role-button { padding: 6px 10px; font-size: 13px; font-weight: 650; }
+.reputation-dialog-close:hover,.reputation-role-button:hover { background: #e1f0e6; }
+.reputation-dialog-close:focus-visible,.reputation-role-button:focus-visible {
+  outline: 2px solid #176b40;
+  outline-offset: 2px;
+}
+.reputation-score-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #f1f7f3;
+  color: #123d2b;
+  font-size: 13px;
+}
+.reputation-score-strip strong { display: inline-flex; align-items: center; gap: 6px; font-size: 17px; }
+.reputation-score-strip svg { color: #9a6209; }
+.reputation-product { display:flex; align-items:center; gap:10px; }
+.reputation-product img { object-fit:cover; border-radius:8px; }
+.reputation-form,.reputation-breakdown { display:grid; gap:8px; }
+.reputation-criterion { margin:0; padding:4px 0; min-width:0; border-bottom:1px solid #e5e7eb; }
+.reputation-criterion legend,.reputation-breakdown dt { font-weight:650; }
+.reputation-criterion p,.reputation-muted { color:#556359; font-size:13px; }
+.reputation-star-controls { display:flex; flex-wrap:wrap; }
+.reputation-star-controls label { position:relative; display:grid; place-items:center; min-height:44px; min-width:44px; cursor:pointer; border-radius:7px; }
+.reputation-star-controls input { position:absolute; width:1px; height:1px; opacity:0; }
+.reputation-star-controls label:has(input:focus-visible),.reputation-summary:focus-visible { outline:2px solid #176b40; outline-offset:2px; }
+.reputation-roles,.reputation-badges { display:flex; flex-wrap:wrap; gap:6px; }
+.reputation-role-button[aria-pressed=true] { background:#176b40;color:#fff; }
+.reputation-breakdown > div { display:grid; gap:3px; }
+.reputation-breakdown dd { display:flex; gap:8px; align-items:center; font-variant-numeric:tabular-nums; }
+.reputation-breakdown progress { flex:1; height:8px; accent-color:#708077; }
+.reputation-breakdown [data-best=true] progress { accent-color:#176b40; }
+.reputation-best-label { margin-inline-start: 6px; }
+.reputation-breakdown small,.reputation-badges { color:#176b40; }
+.reputation-badges li { display:inline-flex; align-items:center; gap:4px; padding:4px 8px; background:#e8f3ec; border-radius:8px; font-size:13px; }
+
+.reputation-profile-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  padding: clamp(10px, 3vw, 20px);
+  border: 1px solid #cfe6d8;
+  border-radius: 12px;
+  background: #edf7f0;
+  color: #123d2b;
+}
+.reputation-profile-identity { display: flex; align-items: center; gap: clamp(8px, 2.5vw, 14px); min-width: 0; }
+.reputation-profile-identity img {
+  width: clamp(38px, 12vw, 60px);
+  aspect-ratio: 1;
+  height: auto;
+  flex: none;
+  object-fit: cover;
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+.member-reputation-detail .reputation-profile-identity h3 {
+  margin: 0;
+  font-size: clamp(16px, 3.6vw, 23px);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.reputation-profile-rating {
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.reputation-profile-rating strong {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: clamp(22px, 6vw, 34px);
+  line-height: 1;
+  white-space: nowrap;
+}
+.reputation-profile-rating strong svg { align-self: center; width: .75em; height: .75em; color: #9a6209; }
+.reputation-profile-rating strong span { font-size: 12px; font-weight: 600; }
+.reputation-breakdown.reputation-breakdown-stars { gap: 0; }
+.reputation-breakdown.reputation-breakdown-stars > div {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 10px 0;
+  column-gap: 10px;
+}
+.reputation-breakdown.reputation-breakdown-stars > div + div { border-top: 1px solid #e7eee9; }
+.reputation-breakdown.reputation-breakdown-stars dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+}
+.reputation-breakdown.reputation-breakdown-stars dd { justify-content: flex-end; }
+.reputation-criterion-stars { display: inline-flex; gap: 3px; flex: none; color: #7b837b; }
+.reputation-criterion-stars > span { position: relative; display: grid; }
+.reputation-criterion-star-fill { position: absolute; inset: 0; color: #a87006; }
+.reputation-breakdown.reputation-breakdown-stars dd > span { min-width: 3ch; text-align: right; }
+.reputation-breakdown-stars .reputation-best-label {
+  flex: none;
+  margin: 0;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #fff0cd;
+  color: #794900;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+@media (max-width:540px) { .reputation-dialog { margin:auto auto 0; width:100%; max-width:none; border-radius:14px 14px 0 0; } }

@@ -6,6 +6,7 @@ import useProfilePhoto from '../imagekit/useProfilePhoto.js';
 import { articleEditingLocked, ARTICLE_EDIT_LOCK_MESSAGE, togglePublicationPause } from '../supabase/articleEditing.js';
 import { PROFILE_PHOTO_MAX_SOURCE_MB } from '../imagekit/prepareProfilePhoto.js';
 import EmailDigestPreferences from './EmailDigestPreferences.jsx';
+import ProfileDisclosure from './ProfileDisclosure.jsx';
 import AccountVerification from './AccountVerification.jsx';
 import UserTrustBadges from './UserTrustBadges.jsx';
 import useAccountBadges from './useAccountBadges.js';
@@ -33,6 +34,7 @@ import SystemMessageDialog from './SystemMessageDialog.jsx';
 import { publicContactText } from './contactText.js';
 import {
   Camera,
+  MapPin,
   ArrowLeft,
   Package,
   ChevronDown,
@@ -71,6 +73,8 @@ import ApplicantRow from './ApplicantRow.jsx';
 import ProfileListFilters from "./ProfileListFilters";
 import RescueLimits from './RescueLimits.jsx';
 import ProfileRatingAction from './ProfileRatingAction.jsx';
+import RatingExperience from './RatingExperience.jsx';
+import { ReputationDetail } from './ReputationSummary.jsx';
 import PublicationViews from './PublicationViews.jsx';
 import PublicationCountdown from './PublicationCountdown.jsx';
 import usePublicationClock from './usePublicationClock.js';
@@ -1000,6 +1004,7 @@ export default function UserProfile({
   };
   useEffect(() => {
     if (!notificationTarget) return;
+    if (notificationTarget.tab === 'datos') setPersonalOpened(true);
     if (['publicaciones', 'rescates', 'buzon', 'creditos', 'datos'].includes(notificationTarget.tab)) setSection(notificationTarget.receiptKind === 'support' ? 'soporte' : notificationTarget.tab);
     if (notificationTarget.tab === 'buzon') {
       setInboxTab(notificationTarget.inboxView || 'system');
@@ -1034,6 +1039,11 @@ export default function UserProfile({
   const deletionRequestRef=useRef(null);
 
   const [isEditing, setIsEditing] = useState(false);
+  const [photoDraft, setPhotoDraft] = useState(null);
+  const photoPreview = photoDraft?.preview;
+  useEffect(() => () => {
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+  }, [photoPreview]);
   const originalProfileRef = useRef(null);
   const loadUnreadRef = useRef(null);
 
@@ -1064,14 +1074,10 @@ export default function UserProfile({
   const [signalRevision, setSignalRevision] = useState(0);
 
   // \u2b50 Reputación
-  const [miReputacion, setMiReputacion] = useState(null); // { promedio, total }
-  const [calificarModal, setCalificarModal] = useState(null); // { reviewedId, articuloId, rol: "vendedor"|"ganador" }
-  const [calificarEstrellas, setCalificarEstrellas] = useState(0);
-  const [calificarHover, setCalificarHover] = useState(0);
-  const [calificarLoading, setCalificarLoading] = useState(false);
+  const [reputationRevision, setReputationRevision] = useState(0);
+  const [calificarModal, setCalificarModal] = useState(null);
   const [ratingsLoaded, setRatingsLoaded] = useState(false);
   const [purchasesLoaded, setPurchasesLoaded] = useState(false);
-  const [reputationError, setReputationError] = useState(false);
   const [yaCalifique, setYaCalifique] = useState(new Set()); // articuloIds ya calificados
 
   const [previewRescateId, setPreviewRescateId] = useState(null);
@@ -1123,15 +1129,9 @@ export default function UserProfile({
   const { LOCATIONS: SAFE_LOCATIONS } = useLocations();
 
 
-  // Cargar reputación propia
+  // Cargar artículos ya calificados por este usuario
   useEffect(() => {
     if (!user?.id) return;
-    supabase.from("reputacion_promedio").select("promedio,total").eq("usuario_id", user.id).maybeSingle()
-      .then(({ data, error }) => {
-        setReputationError(Boolean(error));
-        if (!error) setMiReputacion(data ? { promedio: Number(data.promedio), total: Number(data.total) } : { promedio: 0, total: 0 });
-      });
-    // Cargar articulos ya calificados por este usuario
     supabase.from("reputacion").select("articulo_id").eq("reviewer_id", user.id)
       .then(({ data, error }) => {
         if (error) return;
@@ -1390,6 +1390,7 @@ export default function UserProfile({
       } finally {
         if (alive) {
           setIsEditing(false);
+          setPhotoDraft(null);
           setLoading(false);
         }
       }
@@ -1497,13 +1498,14 @@ export default function UserProfile({
     if (saving) return;
     const snap = originalProfileRef.current;
     if (snap) setProfile({ ...snap });
+    setPhotoDraft(null);
     setIsEditing(false);
   };
 
   const handleUpdate = async (e) => {
     e.preventDefault();
     if (!user?.id) return;
-    if (!isEditing) return;
+    if (!isEditing || saving) return;
     if (isUserBlocked) return alert(blockedUserMsg());
     if (!/^[0-9]{10}$/.test(String(profile.movil ?? ''))) {
       alert('El teléfono debe tener exactamente 10 dígitos.');
@@ -1517,7 +1519,7 @@ export default function UserProfile({
       nombre: profile.nombre,
     };
 
-    const result = await updateProfile(user.id, payload);
+    const result = await updateProfile(user.id, payload, photoDraft?.file);
 
     if (result?.success) {
       alert("Perfil actualizado");
@@ -1529,7 +1531,7 @@ export default function UserProfile({
           ciudad: d.ciudad ?? "",
           localidad: d.localidad ?? "",
           direccion: d.direccion ?? "",
-          foto_url: d.foto_url ?? "",
+          foto_url: result.foto_url ?? d.foto_url ?? profile.foto_url ?? "",
           bloqueado: d.bloqueado,
           blocked: d.blocked,
           is_blocked: d.is_blocked,
@@ -1539,8 +1541,11 @@ export default function UserProfile({
         setProfile(next);
         originalProfileRef.current = next;
       } else {
-        originalProfileRef.current = { ...profile };
+        const next = { ...profile, foto_url: result.foto_url ?? profile.foto_url };
+        setProfile(next);
+        originalProfileRef.current = next;
       }
+      setPhotoDraft(null);
       setIsEditing(false);
     } else {
       alert("No se pudo actualizar: " + (result?.error || "Error"));
@@ -1549,8 +1554,8 @@ export default function UserProfile({
     setSaving(false);
   };
 
-  const handlePhotoChange = async (file) => {
-    if (!file || !user?.id) return;
+  const handlePhotoChange = (file) => {
+    if (!file || !user?.id || !isEditing || saving) return;
     if (isUserBlocked) return alert(blockedUserMsg());
 
     // ✅ valida formato (evita HEIC/HEIF)
@@ -1575,25 +1580,11 @@ export default function UserProfile({
       return;
     }
 
-    setSaving(true);
-
-    const res = await updateProfile(user.id, profile, file);
-
-    if (res?.success) {
-      const newUrl = res?.foto_url || res?.data?.foto_url || "";
-      if (newUrl) {
-        setProfile((p) => {
-          const next = { ...p, foto_url: newUrl };
-          originalProfileRef.current = { ...(originalProfileRef.current || next), foto_url: newUrl };
-          return next;
-        });
-      }
-      alert("Foto actualizada");
-    } else {
-      alert("No se pudo actualizar foto: " + (res?.error || "Error"));
+    if (!type.startsWith('image/')) {
+      alert('Solo se permiten imágenes.');
+      return;
     }
-
-    setSaving(false);
+    setPhotoDraft({ file, preview: URL.createObjectURL(file) });
   };
 
   const safeMyProducts = useMemo(() => {
@@ -2330,28 +2321,9 @@ export default function UserProfile({
     }
   };
 
-  const enviarCalificacion = async () => {
-    if (!calificarModal || calificarEstrellas < 1) return;
-    setCalificarLoading(true);
-    try {
-      const { error } = await supabase.from("reputacion").insert({
-        reviewer_id: user.id,
-        reviewed_id: calificarModal.reviewedId,
-        articulo_id: calificarModal.articuloId,
-        estrellas: calificarEstrellas,
-      });
-      if (error) throw error;
-      setYaCalifique(prev => new Set([...prev, String(calificarModal.articuloId)]));
-      setCalificarModal(null);
-      setCalificarEstrellas(0);
-      // Refrescar mi reputación si yo fui calificado
-      supabase.from("reputacion_promedio").select("promedio,total").eq("usuario_id", user.id).maybeSingle()
-        .then(({ data, error }) => {
-          setReputationError(Boolean(error));
-          if (!error) setMiReputacion(data ? { promedio: Number(data.promedio), total: Number(data.total) } : { promedio: 0, total: 0 });
-        });
-    } catch { alert("No se pudo enviar la calificación."); }
-    finally { setCalificarLoading(false); }
+  const onRatingSubmitted = () => {
+    setYaCalifique(prev => new Set([...prev, String(calificarModal.articuloId)]));
+    setReputationRevision(previous => previous + 1);
   };
 
   const eliminarPublicacion = async (art0) => {
@@ -2417,10 +2389,9 @@ export default function UserProfile({
     return <div className="p-10 text-center font-black uppercase">Cargando perfil...</div>;
   }
 
-  const openProfileRating = (reviewedId, articuloId, rol) => {
+  const openProfileRating = (reviewedId, articuloId, article) => {
     if (!reviewedId || isUserBlocked) return;
-    setCalificarModal({ reviewedId, articuloId, rol });
-    setCalificarEstrellas(0);
+    setCalificarModal({ articuloId, article });
   };
   const pendingProfileRatings = section === 'reputacion' && ratingsLoaded ? [
     ...publications.map(getArtEffective).flatMap(article => {
@@ -2583,61 +2554,48 @@ export default function UserProfile({
               </button>
             </nav>}
             {section === 'reputacion' && <div className="member-reputation-panel">
-              <section className="member-data-block" aria-label="Calificaciones recibidas">
-                {reputationError ? <p role="alert">No se pudieron consultar tus calificaciones.</p>
-                  : !miReputacion ? <p role="status">Consultando reputación…</p>
-                  : miReputacion.total > 0 ? <div className="member-rating-score">
-                    <strong>{miReputacion.promedio.toFixed(1)} <small>de 5</small></strong>
-                    <div><span className="member-rating-stars" aria-hidden="true">
-                      {[1, 2, 3, 4, 5].map(star => <Star key={star} size={17} fill={star <= Math.round(miReputacion.promedio) ? 'currentColor' : 'none'} />)}
-                    </span><p>{miReputacion.total} {miReputacion.total === 1 ? 'calificación recibida' : 'calificaciones recibidas'}</p></div>
-                  </div> : <p>Aún no tienes calificaciones.</p>}
+              <section className="member-data-block member-reputation-detail" aria-label="Calificaciones recibidas">
+                <ReputationDetail key={user.id} userId={user.id} refreshKey={reputationRevision}
+                  identity={{ name: profile.nombre || 'Mi cuenta', photo: avatarSrc, onPhotoError: () => setAvatarBroken(true) }} />
                 {accountBadges && !accountBadges.error ? <UserTrustBadges
                   verified={accountBadges.verified} sellerRegistered={accountBadges.sellerRegistered} />
                   : <p role="status">{accountBadges?.error ? 'No se pudieron consultar los estados de la cuenta.' : 'Consultando estados de la cuenta…'}</p>}
               </section>
-              <section className="member-data-block" aria-label="Calificaciones pendientes">
-                <h3>Calificaciones pendientes</h3>
+              <details>
+                <summary className="member-data-button">
+                  Calificaciones pendientes <ChevronDown size={16} aria-hidden="true" />
+                </summary>
                 {!ratingsLoaded ? <p role="status">No hay información de calificaciones pendientes disponible todavía.</p> : <>
                   {pendingProfileRatings.length > 0 ? <ul className="member-rating-list">
                     {pendingProfileRatings.map(({ article, reviewedId, role, articleId }) => <li key={`${role}:${articleId}`}>
                       <div><strong>{article.title || article.titulo || 'Artículo'}</strong><small>{role === 'vendedor' ? 'Mis publicaciones' : 'Mis compras'}</small></div>
-                      <ProfileRatingAction rated={false} onClick={() => openProfileRating(reviewedId, articleId, role)} disabled={isUserBlocked} />
+                      <ProfileRatingAction rated={false} onClick={() => openProfileRating(reviewedId, articleId, article)} disabled={isUserBlocked} />
                     </li>)}
                   </ul> : purchasesLoaded && <p>No tienes calificaciones pendientes.</p>}
                   {!purchasesLoaded && <button type="button" className="member-data-button" onClick={() => selectSection('rescates')}>Revisar calificaciones en Mis compras</button>}
                 </>}
-              </section>
+              </details>
             </div>}
 
             <div hidden={section !== 'datos'}>
               <div className="member-personal-blocks">
-                <section className="member-data-block" aria-labelledby="member-photo-title">
-                  <h3 id="member-photo-title">Fotografía de perfil</h3>
-                  <div className="member-photo-row">
-                    <img src={avatarSrc} alt="Foto de perfil" className="member-photo-avatar" width="68" height="68"
-                      onError={() => setAvatarBroken(true)} />
-                  <label className="member-data-button member-photo-upload" aria-disabled={saving || isUserBlocked}>
-                    <Camera size={16} aria-hidden="true" /> Cambiar foto
-                    <input
-                      type="file"
-                      className="sr-only"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      aria-label="Cambiar foto de perfil; se recorta y guarda a 500 por 500 píxeles"
-                      disabled={saving || isUserBlocked}
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        e.target.value = "";
-                        handlePhotoChange(f);
-                      }}
-                    />
-                  </label>
-                  </div>
-                </section>
-                <EmailDigestPreferences key={user.id} userId={user.id}/>
-                <form id="profile-personal-form" onSubmit={handleUpdate} className="member-personal-blocks">
-                  <section className="member-data-block member-form-fields" aria-labelledby="member-person-title">
-                    <h3 id="member-person-title">Información personal</h3>
+                <ProfileDisclosure title="Información personal" icon={UserRound}>
+                  <form id="profile-personal-form" onSubmit={handleUpdate} className="member-form-fields">
+                    <h3 className="member-personal-subheading">Fotografía de perfil</h3>
+                    <div className="member-photo-row">
+                      <img src={photoPreview || avatarSrc} alt="Foto de perfil" className="member-photo-avatar" width="68" height="68"
+                        onError={() => { if (!photoPreview) setAvatarBroken(true); }} />
+                      {isEditing && <label className="member-data-button member-photo-upload" aria-disabled={saving || isUserBlocked}>
+                        <Camera size={16} aria-hidden="true" /> Cambiar foto
+                        <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp,image/gif"
+                          aria-label="Cambiar foto de perfil" disabled={saving || isUserBlocked}
+                          onChange={event => {
+                            handlePhotoChange(event.target.files?.[0]);
+                            event.target.value = '';
+                          }} />
+                      </label>}
+                      {photoDraft && <p role="status">Foto lista para guardar.</p>}
+                    </div>
                 <div>
                   <label htmlFor="member-person-name">
                     Nombre completo (no editable)
@@ -2697,9 +2655,7 @@ export default function UserProfile({
                   />
                 </div>
 
-                  </section>
-                  <section className="member-data-block member-form-fields" aria-labelledby="member-location-title">
-                    <h3 id="member-location-title">Ubicación privada</h3>
+                <h3 className="member-personal-subheading"><MapPin size={16} aria-hidden="true" /> Ubicación privada</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="member-person-city">Ciudad</label>
@@ -2773,7 +2729,6 @@ export default function UserProfile({
                   </p>
                 </div>
 
-                  </section>
                 {!isEditing ? (
                   <button
                     type="button"
@@ -2815,17 +2770,18 @@ export default function UserProfile({
                     Por seguridad, el nombre y el correo no se pueden editar.
                   </p>
                 ) : null}
-                </form>
+                  </form>
+                </ProfileDisclosure>
                 {personalOpened && <>
                   <AccountVerification key={user.id} userId={user.id} disabled={isUserBlocked} refreshKey={notificationTarget?.receiptId} />
                   <ProfileSellerRegistration key={`seller-${user.id}`} userId={user.id} disabled={isUserBlocked} />
                 </>}
-                <section className="member-data-block member-account-close" aria-labelledby="member-account-title">
-                  <h3 id="member-account-title">Gestión y cierre de cuenta</h3>
+                <EmailDigestPreferences key={user.id} userId={user.id} />
+                <ProfileDisclosure title="Gestión y cierre de cuenta" icon={LockKeyhole} className="member-account-close">
                   <p>Si ya presentaste una solicitud, consulta su radicado y estado en <a href="/datos-personales">Solicitudes de datos</a>.</p>
                   <button type="button" className="member-data-button" disabled={saving || isUserBlocked}
                     onClick={() => { setDeleteEmailInput(""); setDeleteModalOpen(true); }}>Solicitar cierre y supresión</button>
-                </section>
+                </ProfileDisclosure>
               </div>
             </div>
 
@@ -3113,7 +3069,7 @@ export default function UserProfile({
                         onOpenChat={canOpenMsgs && !isLoadingThis ? () => verMensajes(art) : undefined}
                         className={safetyIsPrimary ? 'profile-row-primary' : 'profile-row-secondary'}
                         onUpdated={result => { if (result.article) onArticuloReservado?.(result.article); }} />;
-                      const rate = () => openProfileRating(isVenta ? buyerId : ganadorId, currentId, "vendedor");
+                      const rate = () => openProfileRating(isVenta ? buyerId : ganadorId, currentId, art);
                       const rowKey = `publication-${currentId || idx}`;
                       const rowExpanded = expandedProfileRow === rowKey;
                       const actionPanelId = `${profileRowPanelId}-publication-${rowKey}`;
@@ -3291,7 +3247,7 @@ export default function UserProfile({
                         : isEntregadoRescate || rejectedRescate ? 'Quitar del historial' : 'Retirar solicitud';
                       const openRating = () => {
                         setPreviewRescateId(null);
-                        openProfileRating(art.owner_id, articuloId, "ganador");
+                        openProfileRating(art.owner_id, articuloId, art);
                       };
                       const openMessages = () => verMensajesRescate(r);
                       const chatBusy = cargandoChatRescate === articuloId;
@@ -3388,63 +3344,11 @@ export default function UserProfile({
           </section>
 
           {/* \u2b50 Modal calificación */}
-      {calificarModal && (
-        <div className="marketplace-overlay fixed inset-0 z-[200] flex items-center justify-center bg-black/50 px-4">
-          <div role="dialog" aria-modal="true" aria-label="Calificar experiencia" className="marketplace-surface marketplace-modal marketplace-rating bg-white rounded-3xl p-6 w-full max-w-sm shadow-xl">
-            {/* Título */}
-            <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-0.5">Reputación</p>
-            <h3 className="text-lg font-black text-gray-900 mb-1">Califica tu experiencia</h3>
-            <p className="text-sm text-gray-500 mb-6">
-              {calificarModal.rol === "vendedor"
-                ? "¿Cómo fue la experiencia con quien recibió el artículo?"
-                : "¿Cómo fue la experiencia con el vendedor/donante?"}
-            </p>
-            {/* Estrellas SVG planas */}
-            <div className="flex justify-center gap-2 mb-6">
-              {[1,2,3,4,5].map(s => {
-                const activa = s <= (calificarHover || calificarEstrellas);
-                return (
-                  <button key={s} type="button" aria-label={`Calificar con ${s} ${s === 1 ? "estrella" : "estrellas"}`} aria-pressed={calificarEstrellas === s}
-                    onMouseEnter={() => setCalificarHover(s)}
-                    onMouseLeave={() => setCalificarHover(0)}
-                    onClick={() => setCalificarEstrellas(s)}
-                    className="p-1 transition-transform hover:scale-110 focus:outline-none">
-                    <svg width="36" height="36" viewBox="0 0 24 24"
-                      fill={activa ? "#1a7a4a" : "none"}
-                      stroke={activa ? "#1a7a4a" : "#D1D5DB"}
-                      strokeWidth="1.5"
-                      xmlns="http://www.w3.org/2000/svg">
-                      <path strokeLinejoin="round" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                    </svg>
-                  </button>
-                );
-              })}
-            </div>
-            {/* Label selección */}
-            <p className="text-center text-xs font-black text-gray-400 uppercase tracking-wide mb-5">
-              {calificarEstrellas === 0 && "Selecciona una calificación"}
-              {calificarEstrellas === 1 && "Mala experiencia"}
-              {calificarEstrellas === 2 && "Regular"}
-              {calificarEstrellas === 3 && "Buena"}
-              {calificarEstrellas === 4 && "Muy buena"}
-              {calificarEstrellas === 5 && "Excelente"}
-            </p>
-            <div className="flex gap-3">
-              <button type="button"
-                onClick={() => { setCalificarModal(null); setCalificarEstrellas(0); }}
-                className="flex-1 py-3 rounded-2xl bg-gray-100 text-gray-600 font-black text-sm hover:bg-gray-200 transition">
-                Ahora no
-              </button>
-              <button type="button"
-                disabled={calificarEstrellas < 1 || calificarLoading}
-                onClick={enviarCalificacion}
-                className="flex-1 py-3 rounded-2xl bg-forest-green text-white font-black text-sm hover:brightness-110 transition disabled:opacity-30">
-                {calificarLoading ? "Enviando..." : "Enviar"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {calificarModal && <RatingExperience article={{
+        id: calificarModal.articuloId,
+        title: calificarModal.article?.title ?? calificarModal.article?.titulo ?? 'Artículo',
+        image: calificarModal.article?.image_url ?? calificarModal.article?.imagen_url_principal,
+      }} onClose={() => setCalificarModal(null)} onSubmitted={onRatingSubmitted} />}
 
       {typeof onOpenGestion !== "function" && (
             <ManageArticleModal
@@ -3479,7 +3383,7 @@ export default function UserProfile({
         onAfterDecision={refreshSolicitudesArticuloSeleccionado}
         onOpenChat={onOpenChat}
         yaCalifique={yaCalifique}
-        onAbrirCalificar={(data) => { setCalificarModal(data); setCalificarEstrellas(0); }}
+        onAbrirCalificar={(data) => setCalificarModal({ ...data, article: articuloSeleccionado })}
       />
 
       {/* ✅ MODAL: Confirmar eliminación de cuenta */}

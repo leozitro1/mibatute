@@ -1,3 +1,5 @@
+import RatingExperience from './RatingExperience.jsx';
+import ReputationSummary from './ReputationSummary.jsx';
 import PurchaseConfirmation from './PurchaseConfirmation.jsx';
 import {createSellerReputationReader} from './sellerReputation.js';
 import useProductTaxonomy from '../data/useProductTaxonomy.js';
@@ -183,9 +185,6 @@ export default function ProductDetail({
   const [ownerPhotoResolved, setOwnerPhotoResolved] = useState("");
   const [ownerReputacion, setOwnerReputacion] = useState(null); // { promedio, total }
   const [calificarModal, setCalificarModal] = useState(null);
-  const [calificarEstrellas, setCalificarEstrellas] = useState(0);
-  const [calificarHover, setCalificarHover] = useState(0);
-  const [calificarLoading, setCalificarLoading] = useState(false);
   const [yaCalifiqueItem, setYaCalifiqueItem] = useState(false);
 
   // Report modal
@@ -422,26 +421,12 @@ export default function ProductDetail({
     return()=>controller.abort();
   },[isOpen,staffPreview,viewerId,articuloId]);
 
-  const enviarCalificacionPD = async () => {
-    if (!calificarModal || calificarEstrellas < 1 || !user?.id) return;
-    setCalificarLoading(true);
-    try {
-      const { error } = await supabase.from("reputacion").insert({
-        reviewer_id: user.id,
-        reviewed_id: calificarModal.reviewedId,
-        articulo_id: calificarModal.articuloId,
-        estrellas: calificarEstrellas,
-      });
-      if (error) throw error;
-      setYaCalifiqueItem(true);
-      setCalificarModal(null);
-      setCalificarEstrellas(0);
-      if (ownerId) {
-        sellerReputation.invalidate(ownerId);
-        setOwnerReputacion(await sellerReputation.read(ownerId));
-      }
-    } catch { alert("No se pudo enviar la calificación."); }
-    finally { setCalificarLoading(false); }
+  const onRatingSubmitted = () => {
+    setYaCalifiqueItem(true);
+    if (ownerId) {
+      sellerReputation.invalidate(ownerId);
+      sellerReputation.read(ownerId).then(setOwnerReputacion);
+    }
   };
 
   const usarCreditoYPostular = async () => {
@@ -914,20 +899,7 @@ export default function ProductDetail({
               {item?.owner_public?.member_since && <p className="mt-1 text-xs text-gray-600">
                 En Mercaremate desde {new Intl.DateTimeFormat('es-CO', {month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(item.owner_public.member_since))}
               </p>}
-              {ownerReputacion !== null && (
-                <div className="flex items-center gap-0.5 mt-1">
-                  {[1,2,3,4,5].map(s => (
-                    <svg key={s} width="12" height="12" viewBox="0 0 24 24" fill={ownerReputacion.total > 0 && s <= Math.round(ownerReputacion.promedio) ? "#FBBF24" : "#E5E7EB"} xmlns="http://www.w3.org/2000/svg">
-                      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                    </svg>
-                  ))}
-                  {ownerReputacion.total > 0 && (
-                    <span className="text-[10px] text-gray-500 ml-1">
-                      {ownerReputacion.promedio.toFixed(1)} <span className="text-gray-400">({ownerReputacion.total})</span>
-                    </span>
-                  )}
-                </div>
-              )}
+              {ownerReputacion !== null && <ReputationSummary userId={ownerId} reputation={ownerReputacion} />}
             </div>
 
             {!staffPreview && <div className="product-detail-actions">
@@ -1144,10 +1116,10 @@ export default function ProductDetail({
               {/* Calificar al vendedor cuando entregado (comprador o ganador) */}
               {estadoNorm === "entregado" && !isOwner && !yaCalifiqueItem && ownerId && (
                 <button type="button"
-                  onClick={() => { setCalificarModal({ reviewedId: ownerId, articuloId, rol: "ganador" }); setCalificarEstrellas(0); }}
+                  onClick={() => setCalificarModal(true)}
                   className="w-full py-3 rounded-2xl bg-forest-green text-white font-black text-sm flex items-center justify-center gap-2 hover:brightness-110 transition">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                  Calificar al vendedor
+                  {isGift ? "Calificar al donante" : "Calificar al vendedor"}
                 </button>
               )}
             </div>
@@ -1155,56 +1127,8 @@ export default function ProductDetail({
           {recommendations}
         </div>
 
-        {/* MODAL CALIFICAR */}
-        {calificarModal && (
-          <div className="absolute inset-0 z-[150] flex items-center justify-center bg-black/50 px-4">
-            <div role="dialog" aria-modal="true" aria-label="Calificar experiencia" className="marketplace-surface marketplace-modal marketplace-rating bg-white rounded-3xl p-6 w-full max-w-sm shadow-xl">
-              <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-0.5">Reputación</p>
-              <h3 className="text-lg font-black text-gray-900 mb-1">Califica tu experiencia</h3>
-              <p className="text-sm text-gray-500 mb-6">
-                {calificarModal.rol === "vendedor" ? "¿Cómo fue la experiencia con el comprador?" : "¿Cómo fue la experiencia con el vendedor/donante?"}
-              </p>
-              <div className="flex justify-center gap-2 mb-4">
-                {[1,2,3,4,5].map(s => {
-                  const activa = s <= (calificarHover || calificarEstrellas);
-                  return (
-                    <button key={s} type="button" aria-label={`Calificar con ${s} ${s === 1 ? "estrella" : "estrellas"}`} aria-pressed={calificarEstrellas === s}
-                      onMouseEnter={() => setCalificarHover(s)}
-                      onMouseLeave={() => setCalificarHover(0)}
-                      onClick={() => setCalificarEstrellas(s)}
-                      className="p-1 transition-transform hover:scale-110 focus:outline-none">
-                      <svg width="36" height="36" viewBox="0 0 24 24"
-                        fill={activa ? "#1a7a4a" : "none"}
-                        stroke={activa ? "#1a7a4a" : "#D1D5DB"}
-                        strokeWidth="1.5"
-                        xmlns="http://www.w3.org/2000/svg">
-                        <path strokeLinejoin="round" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                      </svg>
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-center text-xs font-black text-gray-400 uppercase tracking-wide mb-5">
-                {calificarEstrellas === 0 && "Selecciona una calificación"}
-                {calificarEstrellas === 1 && "Mala experiencia"}
-                {calificarEstrellas === 2 && "Regular"}
-                {calificarEstrellas === 3 && "Buena"}
-                {calificarEstrellas === 4 && "Muy buena"}
-                {calificarEstrellas === 5 && "Excelente"}
-              </p>
-              <div className="flex gap-3">
-                <button type="button" onClick={() => { setCalificarModal(null); setCalificarEstrellas(0); }}
-                  className="flex-1 py-3 rounded-2xl bg-gray-100 text-gray-600 font-black text-sm hover:bg-gray-200 transition">
-                  Ahora no
-                </button>
-                <button type="button" disabled={calificarEstrellas < 1 || calificarLoading} onClick={enviarCalificacionPD}
-                  className="flex-1 py-3 rounded-2xl bg-forest-green text-white font-black text-sm hover:brightness-110 transition disabled:opacity-30">
-                  {calificarLoading ? "Enviando..." : "Enviar"}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        {calificarModal && <RatingExperience article={{ id: articuloId, title: titulo, image: images[0] }}
+          onClose={() => setCalificarModal(null)} onSubmitted={onRatingSubmitted} />}
 
         {/* MODAL REPORTAR */}
         {reportOpen && (

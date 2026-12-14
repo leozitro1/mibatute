@@ -798,10 +798,41 @@
 .member-center .member-favorites [role=alert] button { min-height: 44px; font-weight: 700; text-decoration: underline; }
 
 .member-personal-blocks, .member-reputation-panel { display: grid; gap: 10px; min-width: 0; }
-.member-data-block, .member-personal-blocks > .account-verification, .member-personal-blocks > section[aria-labelledby]:not(.member-data-block) { min-width: 0; padding: 12px; margin: 0; border: 1px solid #e5e7eb; border-radius: 9px; background: #fff; }
+.member-data-menu {
+  min-width: 0;
+  border: 1px solid var(--border-neutral, #e5e7eb);
+  border-radius: 10px;
+  background: var(--card-background, #fff);
+  color: #536159;
+  font-size: 13px;
+}
+.member-data-menu > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  color: #123d2b;
+  font-size: 14px;
+  font-weight: 680;
+  list-style: none;
+  cursor: pointer;
+}
+.member-data-menu > summary::-webkit-details-marker { display: none; }
+.member-data-menu > summary:hover,.member-data-menu[open] > summary { background: #edf7f0; }
+.member-data-menu > summary:focus-visible { outline: 2px solid #176b40; outline-offset: 2px; }
+.member-data-menu > summary svg { color: #176b40; }
+.member-data-menu[open] > summary { border-end-start-radius: 0; border-end-end-radius: 0; }
+.member-data-menu[open] > summary .member-data-menu-chevron { transform: rotate(180deg); }
+.member-data-menu-content { min-width: 0; border-top: 1px solid #dcebe1; padding: 14px; }
+.member-data-menu-content.account-verification { margin: 0; }
+
+.member-data-block { min-width: 0; padding: 12px; margin: 0; border: 1px solid #e5e7eb; border-radius: 9px; background: #fff; }
 .member-data-block h3 { margin-bottom: 6px; color: #123d2b; font-size: 15px; font-weight: 680; }
 .member-data-block p { color: #536159; font-size: 13px; line-height: 1.5; }
-.member-data-block a { color: #176b40; text-decoration: underline; }
+.member-data-block a, .member-data-menu-content a { color: #176b40; text-decoration: underline; }
 .member-photo-row, .member-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .member-photo-avatar { width: 68px; height: 68px; object-fit: cover; border-radius: 50%; }
 .member-data-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; max-width: 100%; padding: 6px 10px; border: 1px solid #d6e4db; border-radius: 8px; background: #e8f3ec; color: #123d2b; font-size: 13px; font-weight: 650; cursor: pointer; }
@@ -810,16 +841,28 @@
 .member-form-actions { justify-content: flex-start; }
 .member-edit-toggle { justify-self: start; }
 .member-data-primary { background: #176b40; color: #fff; }
-.member-form-fields { display: grid; gap: 6px; }
+.member-form-fields { display: grid; gap: 8px; }
+.member-personal-subheading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: #123d2b;
+  font-size: 14px;
+  font-weight: 680;
+}
+.member-personal-subheading:first-child { margin-top: 0; }
+.member-form-fields .member-form-actions { margin-top: 6px; }
 .member-form-fields :is(label, input, select) { min-width: 0; max-width: 100%; }
-.member-center .member-form-fields label { display: block; margin: 0 0 3px; color: #536159; font-size: 12px; font-weight: 600; text-transform: none; }
-.member-form-fields :is(input, select, .styled-select-toggle) { min-height: 44px; border-radius: 7px; }
+.member-center .member-form-fields label:not(.member-photo-upload) { display: block; margin: 0 0 3px; color: #536159; font-size: 12px; font-weight: 600; text-transform: none; }
+.member-form-fields :is(input:not([type=file]), select, .styled-select-toggle) { min-height: 44px; border-radius: 7px; }
 .member-account-close { border-color: #eddcda; }
 .member-account-close .member-data-button { margin-top: 7px; color: #963a32; background: #fff6f4; border-color: #eddcda; }
 .member-rating-score { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 8px; }
 .member-rating-score > strong { color: #123d2b; font-size: 26px; font-weight: 740; }
 .member-rating-score > strong small { font-size: 12px; }
 .member-rating-stars { display: flex; gap: 3px; color: #906c16; }
+.member-reputation-detail { display: grid; gap: 12px; }
 .member-reputation-panel .user-trust-badge button { min-height: 44px; }
 .member-rating-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #e5e7eb; font-size: 13px; }
 .member-rating-list li > div { min-width: 0; overflow-wrap: anywhere; }

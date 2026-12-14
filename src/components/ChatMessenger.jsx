@@ -2,13 +2,15 @@ import ChatSaleInventory from './ChatSaleInventory.jsx';
 import useProfilePhoto from '../imagekit/useProfilePhoto.js';
 // src/components/ChatMessenger.jsx
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { ArrowLeft, Flag, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, Flag, ShieldCheck, Star, X } from 'lucide-react';
 import { supabase } from "../supabase/supabaseClient";
 import { submitChatReport } from '../supabase/reports.js';
 import { detectarContenidoNoPermitido, enmascararContenido } from "../supabase/solicitudesService";
 import { resolveChatBuyerId, chatParticipantRole } from "../supabase/articleContext";
 import ChatPickupAgreement from "./ChatPickupAgreement";
 import ChatArticleDescription from './ChatArticleDescription.jsx';
+import ReputationDialog from './ReputationDialog.jsx';
+import { ReputationDetail } from './ReputationSummary.jsx';
 import ChatRetentionNotice from './ChatRetentionNotice.jsx';
 import useChatRetentionClock from './useChatRetentionClock.js';
 import { CHAT_MESSAGE_FIELDS, listenMarketSignals, mergeChatMessages, readChatMessages, singleFlight } from "./marketSignals.js";
@@ -322,6 +324,7 @@ export default function ChatMessenger({
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [showArticleDescription,setShowArticleDescription] = useState(false);
+  const [reputationPeerId, setReputationPeerId] = useState(null);
   const sendingRef = useRef(false);
   const [connectionStatus, setConnectionStatus] = useState("CONNECTING");
   const [peerPresence, setPeerPresence] = useState(null);
@@ -515,6 +518,7 @@ export default function ChatMessenger({
 
     setText(drafts?.get(draftKey) || "");
     setShowArticleDescription(false);
+    setReputationPeerId(null);
     setMessages([]);
     setOtherUser(null);
     setOtherUserLoading(false);
@@ -869,6 +873,7 @@ export default function ChatMessenger({
     && connectionStatus === 'SUBSCRIBED' && peerPresence?.online === true
     && peerPresence.chatId === chatRow?.id && peerPresence.peerId === resolvedOtherUserId;
   const presenceLabel = peerOnline ? 'Activo en esta conversación' : 'Sin presencia confirmada en esta conversación';
+  const canViewPeerReputation = resolvedOtherUserId && String(resolvedOtherUserId) !== String(userId) && !otherUserLoading;
 
   const price = Number(article?.price ?? article?.precio);
   const availability = Number.isInteger(article?.inventory_available)
@@ -914,7 +919,13 @@ export default function ChatMessenger({
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="font-black text-gray-900 truncate">{otherName}</p>
+            {canViewPeerReputation ? (
+              <button type="button" className="chat-peer-reputation" aria-haspopup="dialog"
+                aria-label={`Ver reputación de ${otherName}`} onClick={() => setReputationPeerId(resolvedOtherUserId)}>
+                <span className="truncate">{otherName}</span>
+                <Star size={14} aria-hidden="true" />
+              </button>
+            ) : <p className="font-black text-gray-900 truncate">{otherName}</p>}
             <p className="text-[10px] font-black uppercase text-gray-400">
               {estado} {chatClosed ? "· chat cerrado" : ""} {otherRole === 'buyer' ? '· Comprador' : otherRole === 'seller' ? '· Vendedor' : ''}
             </p>
@@ -1138,6 +1149,11 @@ export default function ChatMessenger({
         </div>
       </div>
 
+      {reputationPeerId && reputationPeerId === resolvedOtherUserId && (
+        <ReputationDialog title={`Reputación de ${otherName}`} onClose={() => setReputationPeerId(null)}>
+          <ReputationDetail userId={reputationPeerId} />
+        </ReputationDialog>
+      )}
       {showArticleDescription && <ChatArticleDescription article={article} onClose={() => setShowArticleDescription(false)} />}
 
       {/* MODAL DENUNCIA CHAT */}

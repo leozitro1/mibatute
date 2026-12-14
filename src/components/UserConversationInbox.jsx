@@ -1,3 +1,4 @@
+import ReputationSummary from './ReputationSummary.jsx';
 import PurchaseConfirmation from './PurchaseConfirmation.jsx';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {MessageCircle,RefreshCw,ArrowLeft,ArrowRight,ChevronDown,Clock} from 'lucide-react';
@@ -177,7 +178,9 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,select
     busy={deciding} onClose={()=>setDecision(null)} onConfirm={decide}
     confirmLabel={decision.action==='accept'?'Aceptar y conversar':decision.action==='reject'?'Confirmar rechazo':'Confirmar cancelación'}>
     {decision.action==='accept' ? <>
-      <p>Comprador: {decision.row.other_name}{decision.row.buyer_rating!=null ? ` · Reputación: ${Number(decision.row.buyer_rating).toFixed(1)}/5` : ''}</p>
+      <p>Comprador: {decision.row.other_name}</p>
+      {decision.row.buyer_rating!=null && <ReputationSummary userId={decision.row.buyer_id}
+        reputation={{ promedio: decision.row.buyer_rating, total: decision.row.buyer_rating_count }} />}
       <p>Las unidades se descuentan definitivamente de este ciclo. Si la negociación fracasa, no volverán a estar disponibles dentro del mismo ciclo. Aceptar no cuesta créditos y abre el chat para acordar el pago y la entrega.</p>
       {decision.row.interested_units===decision.row.inventory_available && <p className="font-bold">Al comprometer las últimas unidades se cierra el ciclo. Para volver a ofrecer el producto, renueva el ciclo. Si la publicación es gratuita, necesitas un cupo disponible y el nuevo ciclo incluye una unidad. Para mantener varias puedes desbloquear el inventario. Si la publicación es pagada, la renovación usa créditos e incluye el inventario desbloqueado.</p>}
     </> : <p>Se notificará a la otra persona y no se descontarán unidades ni créditos.</p>}
