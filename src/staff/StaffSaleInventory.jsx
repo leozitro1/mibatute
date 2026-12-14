@@ -3,6 +3,7 @@ import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { staffRpc } from './staffClient';
 import StaffPublicationPicker from './StaffPublicationPicker.jsx';
 import StaffSettingsPanel from './StaffSettingsPanel.jsx';
+import StaffReferrals from './StaffReferrals.jsx';
 
 const groups = [
  ['Créditos y publicaciones', [
@@ -80,6 +81,7 @@ export default function StaffSaleInventory() {
       </fieldset>)}
       <div className="staff-settings-actions"><button className="staff-button staff-button-primary" type="submit" disabled={!!busy}>Guardar configuración</button></div>
     </form>}
+    <StaffReferrals />
     <details className="staff-settings-disclosure">
       <summary>Historial de inventario <ChevronDown size={16} aria-hidden="true" /></summary>
       <div className="staff-settings-stack">

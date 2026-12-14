@@ -69,7 +69,7 @@ async function syncUsuariosFromAuthUser(authUser, fallbackForm = {}) {
   }
 }
 
-export default function AuthModal({ isOpen, onClose, onLogin }) {
+export default function AuthModal({ isOpen, onClose, onLogin, referralToken }) {
   const captchaRef = useRef(null);
   const { LOCATIONS } = useLocations();
   const [isRegister, setIsRegister] = useState(false);
@@ -195,6 +195,7 @@ export default function AuthModal({ isOpen, onClose, onLogin }) {
       const emailClean = email.trim();
 
       const extraData = {
+        referralToken,
         legal_acceptance:registrationAcceptance(acceptTerms,acceptPrivacy,confirmAdult),
         nombre: nombreClean,
         movil: movilClean,
@@ -411,6 +412,7 @@ export default function AuthModal({ isOpen, onClose, onLogin }) {
             </button>
           </div>
 
+          {isRegister && referralToken && <p className="mb-2 text-center text-sm text-forest-green">Te invitaron a Mercaremate.</p>}
           {isRegister && <p className="mb-4 text-center text-sm text-gray-600">Publica gratis y vende sin comisiones. Los créditos de bienvenida se abonan al confirmar el correo de tu cuenta nueva.</p>}
 
           {/* ===================== FORGOT PASSWORD ===================== */}

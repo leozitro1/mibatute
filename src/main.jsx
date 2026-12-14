@@ -8,6 +8,9 @@ import RouteMetadata from "./seo/RouteMetadata.jsx";
 
 import {readPublicPage} from './seo/readPublicPage.js';
 
+import { captureReferral } from './supabase/referralLink.js';
+
+captureReferral();
 const seoPage=readPublicPage(window.location.pathname);
 if(!seoPage?.unavailable&&!seoPage?.staticOnly)createRoot(document.getElementById("root")).render(
   <StrictMode>

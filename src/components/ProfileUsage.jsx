@@ -9,6 +9,8 @@ import './ProfileUsage.css';
 const movementLabels = {
   reversion_recarga_wompi: 'Reversión de recarga', recarga_wompi: 'Recarga', recarga: 'Recarga', bonificacion_donacion: 'Bonificación por donación',
   creditos_bienvenida: 'Créditos de bienvenida',
+  recompensa_referido: 'Recompensa por referido',
+  reversion_referido: 'Reversión de recompensa por referido',
   desbloqueo_inventario: 'Desbloqueo de inventario',
   renovacion_venta: 'Renovación de venta', publicacion_venta: 'Publicación de venta', destacado: 'Destacado',
 };

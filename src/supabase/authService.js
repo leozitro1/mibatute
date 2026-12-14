@@ -1,6 +1,7 @@
 // src/supabase/authService.js
 import {LEGAL_VERSION,registrationAcceptance} from '../legal/config.js';
 import { supabase } from "./supabaseClient";
+import { forgetReferral } from './referralLink.js';
 import { captchaOptions } from '../security/turnstile.js';
 
 /**
@@ -81,7 +82,9 @@ export const registerUser = async (email, password, extraData = {}, captchaToken
       ...captchaOptions(captchaToken),
       emailRedirectTo,
       // ✅ guardamos en user_metadata (incluye compat con localidad_es)
-      data: { nombre, movil, ciudad, localidad, localidad_es: localidad,legal_acceptance:acceptance },
+      data: { nombre, movil, ciudad, localidad, localidad_es: localidad,legal_acceptance:acceptance,
+        ...(extraData.referralToken ? { referral_token: extraData.referralToken } : {}),
+      },
     },
   });
 
@@ -97,6 +100,8 @@ export const registerUser = async (email, password, extraData = {}, captchaToken
         "El usuario se creó pero no se recibió user (revisa configuración de Auth).",
     };
   }
+
+  if (extraData.referralToken) forgetReferral();
 
   // ✅ Si NO hay sesión, significa que se requiere confirmación de email.
   // En ese caso NO podemos tocar tablas con RLS (no hay auth.uid()).

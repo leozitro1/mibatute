@@ -23,6 +23,7 @@ import { accountMarketPaused } from '../supabase/accountProfile.js';
 import './UserProfile.css';
 import './TransactionActions.css';
 import ProfileCredits from './ProfileCredits.jsx';
+import ProfileReferrals from './ProfileReferrals.jsx';
 import RescateArticleDetail from './RescateArticleDetail.jsx';
 import SupportInbox from './SupportInbox.jsx';
 import SaleSafetyButton from './SaleSafetyButton.jsx';
@@ -1423,6 +1424,12 @@ export default function UserProfile({
     return () => { alive = false; };
   }, [user?.id, activeTab, rescatesReload, signalRevision]);
 
+  const refreshReferralBalance = useCallback(balance => {
+    if (!user?.id || !Number.isFinite(balance)) return;
+    setCuposSaldo(balance);
+    notifyCreditBalance(user.id, balance);
+  }, [user?.id]);
+
   // ✅ Carga saldo de créditos del usuario
   useEffect(() => {
     if (!user?.id) return;
@@ -2433,6 +2440,7 @@ export default function UserProfile({
     ]],
     ['Mi cuenta', [
       ['creditos', 'Mis créditos', CircleDollarSign],
+      ['referidos', 'Invita y gana', Gift],
       ['reputacion', 'Mi reputación', Star],
       ['datos', 'Datos personales', UserRound],
     ]],
@@ -2804,6 +2812,8 @@ export default function UserProfile({
                 </section>
               </div>
             </div>
+
+          {section === 'referidos' && <ProfileReferrals key={user.id} onBalance={refreshReferralBalance} />}
 
           <ProfileCredits key={user.id} active={section === 'creditos'} userId={user.id} balance={cuposSaldo}
             held={donacionLimit?.heldCredits} blocked={isUserBlocked} refreshKey={rescatesReload} onReceipt={onOpenCreditReceipt}

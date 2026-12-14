@@ -20,6 +20,7 @@ import { notifyCreditBalance } from './components/creditBalance.js';
 import { publicationDeletionStatus, publicationDeletionMessage } from './supabase/publicationDeletion.js';
 import FilterSection from "./components/FilterSection";
 import ProductCard from "./components/ProductCard";
+import useReferralArrival from './supabase/useReferralArrival.js';
 import {pickImageSrc} from "./components/productCardImage.js";
 import SellerCatalogHeader from './components/SellerCatalogHeader.jsx';
 import { localSponsoredInsertionIndex } from './components/localSponsoredPreview.js';
@@ -290,6 +291,7 @@ export default function MarketplaceApp() {
   const [products, setProducts] = useState([]);
 
   const [currentUser, setCurrentUser] = useState(null);
+  const referralToken = useReferralArrival(Boolean(currentUser));
   const [loading, setLoading] = useState(true);
 
   const [isPublishOpen, setIsPublishOpen] = useState(false);
@@ -2467,6 +2469,9 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
             />
 
             <main className={`marketplace-main mx-auto ${currentView === "profile" ? "member-main" : "max-w-7xl px-4 py-8"}`}>
+              {referralToken && currentView === 'home' && <p className="mb-3 text-sm text-forest-green" role="status">
+                Te invitaron a Mercaremate. Explora el mercado o crea tu cuenta cuando quieras.
+              </p>}
               <Suspense fallback={<div role="status" className="py-12 text-center">Cargando...</div>}>
               {currentView === "home" && (
                 <div className={`animate-in fade-in duration-500${mobileApp ? ' mobile-app-catalog' : ''}`}>
@@ -2933,6 +2938,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
             <DeferredPanel active={isAuthOpen}>
             <AuthModal
               isOpen={isAuthOpen}
+              referralToken={referralToken}
               onClose={() => setIsAuthOpen(false)}
               onLogin={() => setIsAuthOpen(false)}
             />
