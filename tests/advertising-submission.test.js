@@ -50,6 +50,17 @@ test('session changes and upload failures prevent the actual submission', async 
   await assert.rejects(sendReviewedAdvertising(failure), /No upload/); assert.equal(failure.calls.length, 0);
 });
 
+test('a corrected submission can reuse the image and keeps the folio and review version', async () => {
+  const f = fixture();
+  const correction = { id: f.attempt.id, reviewedAt: '2026-12-14T15:00:00.123456+00:00', image: 'https://ik.imagekit.io/example/original.webp' };
+  Object.assign(f.review, { file: null, correction });
+  f.attempt.file = null;
+  assert.equal(await sendReviewedAdvertising(f), correction.id);
+  assert.deepEqual(f.calls, [['submit', {
+    p_id: correction.id, p_data: f.review.data, p_image_url: correction.image, p_reviewed_at: correction.reviewedAt,
+  }]]);
+});
+
 test('missing acknowledgement never reports successful submission', async () => {
   const f = fixture(); f.submit = async () => null;
   await assert.rejects(sendReviewedAdvertising(f), /confirmar el envío/);
@@ -60,7 +71,7 @@ test('form opens a review dialog first; success navigates to a persistent summar
   const page = await readFile(new URL('../src/pages/AdvertisingPage.jsx', import.meta.url), 'utf8');
   assert.ok(page.includes('onSubmit={beginReview}'));
   const prepare = page.slice(page.indexOf('const beginReview'), page.indexOf('const confirmSubmission'));
-  assert.ok(prepare.includes('setReview({ data, file, preview, userId: user.id })'));
+  assert.ok(prepare.includes('setReview({ data, file, preview, userId: user.id, correction: editing })'));
   assert.ok(!prepare.includes('uploadArticleImage(')); assert.ok(!prepare.includes("rpc('submit_advertising_request'"));
   const confirm = page.slice(page.indexOf('const confirmSubmission'), page.indexOf('const createAnother'));
   assert.ok(confirm.includes('setSearchParams({ solicitud: result }, { replace: true })'));

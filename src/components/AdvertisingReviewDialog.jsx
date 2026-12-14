@@ -14,7 +14,7 @@ export default function AdvertisingReviewDialog({ review, busy, error, onCancel,
         <p className="advertising-submission-note">El anuncio quedará pendiente de revisión del Super Admin. Este envío no activa la publicidad ni genera ningún cobro.</p>
         {error && <p className="advertising-error" role="alert">{error}</p>}
       </div>
-      <footer><button type="button" className="advertising-secondary" disabled={busy} onClick={onCancel}>Volver a editar</button><button type="submit" className="advertising-primary" disabled={busy}><Send size={16} />{busy ? 'Enviando...' : 'Confirmar y enviar'}</button></footer>
+      <footer><button type="button" className="advertising-secondary" disabled={busy} onClick={onCancel}>Volver a editar</button><button type="submit" className="advertising-primary" disabled={busy}><Send size={16} />{busy ? 'Enviando...' : review.correction ? 'Confirmar y reenviar' : 'Confirmar y enviar'}</button></footer>
     </form>
   </dialog>;
 }

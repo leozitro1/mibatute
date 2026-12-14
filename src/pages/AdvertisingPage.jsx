@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, ImagePlus, LayoutGrid, PanelLeft, RefreshCw, Send } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ImagePlus, LayoutGrid, PanelLeft, Pencil, RefreshCw, Send } from 'lucide-react';
 import Footer from '../components/Footer.jsx';
 import AdvertisingPreview from '../components/AdvertisingPreview.jsx';
 import AdvertisingReviewDialog from '../components/AdvertisingReviewDialog.jsx';
@@ -32,6 +32,7 @@ export default function AdvertisingPage() {
   const { COLOMBIA_DATA } = useLocations();
   const [user, setUser] = useState(null), [authReady, setAuthReady] = useState(false), [authOpen, setAuthOpen] = useState(false);
   const [draft, setDraft] = useState(initialDraft), [file, setFile] = useState(null), [preview, setPreview] = useState('');
+  const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [review, setReview] = useState(null);
   const [details, setDetails] = useState(null), [detailError, setDetailError] = useState(null);
   const [history, setHistory] = useState(null), [historyError, setHistoryError] = useState(''), [historyBusy, setHistoryBusy] = useState(false);
@@ -44,7 +45,13 @@ export default function AdvertisingPage() {
       if (!mounted.current) return;
       receivedAuthEvent = true;
       const nextId = session?.user?.id || null;
-      if (activeUserId.current !== nextId) { setDetails(null); setDetailError(null); setReview(null); }
+      if (activeUserId.current !== nextId) {
+        setDetails(null); setDetailError(null); setReview(null);
+        if (activeUserId.current) {
+          submission.current = null; setEditing(null); setDraft(initialDraft()); setFile(null); setPreview('');
+          if (imageUrl.current) { URL.revokeObjectURL(imageUrl.current); imageUrl.current = ''; }
+        }
+      }
       activeUserId.current = nextId; setUser(session?.user || null); setAuthReady(true);
     });
     supabase.auth.getSession().then(({ data: result }) => { if (mounted.current && !receivedAuthEvent) { activeUserId.current = result.session?.user?.id || null; setUser(result.session?.user || null); setAuthReady(true); } });
@@ -79,16 +86,23 @@ export default function AdvertisingPage() {
     if (imageUrl.current) URL.revokeObjectURL(imageUrl.current);
     imageUrl.current = URL.createObjectURL(selected); setPreview(imageUrl.current); setFile(selected); submission.current = null; setError('');
   };
+  const cancelEditing = () => {
+    const id = editing.id;
+    submission.current = null;
+    setEditing(null); setDraft(initialDraft()); setFile(null); setPreview(''); setError('');
+    if (imageUrl.current) { URL.revokeObjectURL(imageUrl.current); imageUrl.current = ''; }
+    setSearchParams({ solicitud: id });
+  };
   const refresh = () => { setHistoryBusy(true); setRevision(value => value + 1); };
   const beginReview = event => {
     event.preventDefault();
     if (inFlight.current) return;
     if (!user || activeUserId.current !== user.id) { setAuthOpen(true); return; }
     if (!user.email_confirmed_at) { setError('Confirma tu correo antes de enviar una solicitud.'); return; }
-    if (!file) { setError('Añade la imagen del anuncio.'); return; }
+    if (!file && !editing?.image) { setError('Añade la imagen del anuncio.'); return; }
     let data;
     try { data = advertisingRequestData(draft); } catch (err) { setError(err.message); return; }
-    setError(''); setReview({ data, file, preview, userId: user.id });
+    setError(''); setReview({ data, file, preview, userId: user.id, correction: editing });
   };
   const confirmSubmission = async () => {
     if (!review || inFlight.current) return;
@@ -96,19 +110,34 @@ export default function AdvertisingPage() {
     inFlight.current = true; setBusy(true); setError('');
     const userId = review.userId;
     try {
-      if (!submission.current || submission.current.userId !== userId || submission.current.file !== review.file) submission.current = { id: crypto.randomUUID(), userId, file: review.file, image: null };
+      if (!submission.current || submission.current.userId !== userId || submission.current.file !== review.file) {
+        submission.current = { id: review.correction?.id || crypto.randomUUID(), userId, file: review.file, image: null };
+      }
       const current = submission.current;
       const result = await sendReviewedAdvertising({ review, attempt: current, upload: uploadArticleImage,
-        submit: args => rpc('submit_advertising_request', args), currentUserId: () => activeUserId.current });
+        submit: args => rpc(review.correction ? 'resubmit_advertising_request' : 'submit_advertising_request', args), currentUserId: () => activeUserId.current });
       if (!mounted.current || activeUserId.current !== userId) return;
-      setReview(null); setSearchParams({ solicitud: result }, { replace: true });
+      setReview(null); setEditing(null); setDetails(null); setDetailError(null);
+      setSearchParams({ solicitud: result }, { replace: true });
     } catch (err) { if (mounted.current) setError(err.message); }
     finally { inFlight.current = false; if (mounted.current) setBusy(false); }
   };
   const createAnother = () => {
-    submission.current = null; setReview(null); setError(''); setDraft(initialDraft()); setFile(null); setPreview(''); setPage(1);
+    submission.current = null; setEditing(null); setReview(null); setError(''); setDraft(initialDraft()); setFile(null); setPreview(''); setPage(1);
     if (imageUrl.current) { URL.revokeObjectURL(imageUrl.current); imageUrl.current = ''; }
     setSearchParams({});
+  };
+  const editRequest = request => {
+    if (inFlight.current || request.owner_id !== activeUserId.current || request.status !== 'changes_requested' || !request.reviewed_at) return;
+    const start = request.data.starts_on < today() ? today() : request.data.starts_on;
+    const end = request.data.ends_on < start ? '' : request.data.ends_on;
+    if (imageUrl.current) { URL.revokeObjectURL(imageUrl.current); imageUrl.current = ''; }
+    submission.current = null;
+    setEditing({ id: request.id, reviewedAt: request.reviewed_at, image: request.image_url, reason: request.review_reason });
+    setDraft({ ...initialDraft(), ...request.data, starts_on: start, ends_on: end, price: request.data.price ?? '' });
+    setFile(null); setPreview(request.image_url); setError(''); setReview(null);
+    setSearchParams({});
+    window.scrollTo(0, 0);
   };
   const sample = async () => {
     setError('');
@@ -128,9 +157,13 @@ export default function AdvertisingPage() {
     <main className="advertising-main">
       {summaryRequested ? <AdvertisingSubmission request={ownDetails} loading={!authReady || (!!user && !ownDetails && !summaryError)} error={summaryError} signedIn={!!user}
         onLogin={() => setAuthOpen(true)} onRetry={() => { setDetails(null); setDetailError(null); setRevision(value => value + 1); }}
-        onHistory={() => { setPage(1); setSearchParams({ vista: 'solicitudes' }); }} onCreate={createAnother} /> : <>
+        onHistory={() => { setPage(1); setSearchParams({ vista: 'solicitudes' }); }} onCreate={createAnother} onEdit={editRequest} /> : <>
       {historyOnly ? <div className="advertising-heading"><h1>Mis solicitudes de publicidad</h1><div className="advertising-form-actions">{!user && authReady && <button type="button" className="advertising-secondary" onClick={() => setAuthOpen(true)}>Iniciar sesión</button>}<button type="button" className="advertising-primary" onClick={createAnother}>Crear otro anuncio</button></div></div> : <>
-      <div className="advertising-heading"><div><h1>Publicidad en Mercaremate</h1><p>Solicitudes de pauta</p></div>{authReady && !user && <button type="button" className="advertising-primary" onClick={() => setAuthOpen(true)}>Iniciar sesión</button>}</div>
+      <div className="advertising-heading"><div><h1>{editing ? 'Editar aviso para reenviar' : 'Publicidad en Mercaremate'}</h1><p>Solicitudes de pauta</p></div>{authReady && !user && <button type="button" className="advertising-primary" onClick={() => setAuthOpen(true)}>Iniciar sesión</button>}</div>
+      {editing && <section className="advertising-payment-note" aria-label="Cambios solicitados">
+        <h2>Cambios solicitados por el Super Admin</h2>
+        <p>{editing.reason}</p>
+      </section>}
       <fieldset className="advertising-formats" disabled={busy}><legend>Elige el espacio</legend>{AD_FORMATS.map(item => {
         const Icon = icons[item.icon];
         return <label key={item.id} className={draft.placement === item.id ? 'is-selected' : ''}><input type="radio" name="advertising-format" value={item.id} checked={draft.placement === item.id} onChange={() => change('placement', item.id)} /><Icon size={22} aria-hidden="true" /><span><strong>{item.label}</strong><small>{item.detail}</small></span></label>;
@@ -142,7 +175,7 @@ export default function AdvertisingPage() {
             <label>Empresa o marca<input required minLength={2} maxLength={80} value={draft.brand} onChange={event => change('brand', event.target.value)} autoComplete="organization" /></label>
             <label>Título<input required minLength={4} maxLength={100} value={draft.title} onChange={event => change('title', event.target.value)} /></label>
             <label>Descripción<textarea required minLength={10} maxLength={250} rows={3} value={draft.description} onChange={event => change('description', event.target.value)} /></label>
-            <label className="advertising-file"><ImagePlus size={18} />Imagen del anuncio<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={event => { chooseFile(event.target.files?.[0]); event.target.value = ''; }} /></label>
+            <label className="advertising-file"><ImagePlus size={18} />Imagen del anuncio<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={event => { chooseFile(event.target.files?.[0]); event.target.value = ''; }} />{editing && !file && <small className="advertising-submission-note">Puedes conservar la imagen actual o elegir otra.</small>}</label>
             <label>Enlace de destino<input type="url" placeholder="https://" required maxLength={2048} value={draft.link} onChange={event => change('link', event.target.value)} /></label>
             {draft.placement === 'listing' && <label>Precio del producto (COP)<input type="number" min="1" max="1000000000" step="1" required value={draft.price} onChange={event => change('price', event.target.value)} /><small className="advertising-submission-note">Es el precio que verán los interesados, no el valor de la pauta.</small></label>}
           </fieldset>
@@ -154,17 +187,19 @@ export default function AdvertisingPage() {
           <label className="advertising-consent"><input type="checkbox" required checked={draft.consent} disabled={busy} onChange={event => change('consent', event.target.checked)} /><span>Autorizo el uso de estos datos para gestionar mi solicitud de publicidad. <Link to="/privacidad">Privacidad</Link></span></label>
           <section className="advertising-payment-note" aria-labelledby="advertising-payment-title"><h2 id="advertising-payment-title">Activación y pago</h2><p>Después de revisar y aprobar tu anuncio, coordinaremos contigo el enlace de pago, el valor y la vigencia. La pauta se activará cuando confirmemos el pago y la programación. Crear la solicitud no genera ningún cobro.</p>{import.meta.env.DEV&&<p className="advertising-submission-note">En esta prueba local no se envían enlaces ni se procesan pagos.</p>}</section>
           {error && !review && <p className="advertising-error" role="alert">{error}</p>}
-          <div className="advertising-form-actions"><button className="advertising-primary" type="submit" disabled={busy || !authReady}><Send size={16} />{busy ? 'Enviando...' : user ? 'Revisar y enviar' : 'Iniciar sesión para enviar'}</button>{import.meta.env.DEV && <button type="button" className="advertising-secondary" disabled={busy} onClick={sample}>Usar ejemplo</button>}</div>
+          <div className="advertising-form-actions"><button className="advertising-primary" type="submit" disabled={busy || !authReady}><Send size={16} />{busy ? 'Enviando...' : user ? (editing ? 'Revisar y reenviar' : 'Revisar y enviar') : 'Iniciar sesión para enviar'}</button>{editing ? <button type="button" className="advertising-secondary" disabled={busy}
+            onClick={cancelEditing}>Cancelar edición</button>
+            : import.meta.env.DEV && <button type="button" className="advertising-secondary" disabled={busy} onClick={sample}>Usar ejemplo</button>}</div>
         </form>
         <AdvertisingPreview draft={draft} image={preview} />
       </div>
       </>}
-      <section className="advertising-history"><div className="advertising-history-heading"><h2>{historyOnly ? 'Solicitudes enviadas' : 'Mis solicitudes'}</h2>{user && <button type="button" className="advertising-icon" aria-label="Actualizar solicitudes" title="Actualizar solicitudes" disabled={historyBusy} onClick={refresh}><RefreshCw size={18} /></button>}</div>
+      {(!editing || historyOnly) && <section className="advertising-history"><div className="advertising-history-heading"><h2>{historyOnly ? 'Solicitudes enviadas' : 'Mis solicitudes'}</h2>{user && <button type="button" className="advertising-icon" aria-label="Actualizar solicitudes" title="Actualizar solicitudes" disabled={historyBusy} onClick={refresh}><RefreshCw size={18} /></button>}</div>
         {!user ? <p>Inicia sesión para enviar y consultar tus solicitudes.</p> : <>{historyError && <p className="advertising-error" role="alert">{historyError}</p>}{!ownHistory && !historyError && <p role="status">Cargando solicitudes...</p>}
-          {ownHistory && <>{ownHistory.rows.length === 0 && <p>Aún no has enviado solicitudes.</p>}<ul>{ownHistory.rows.map(row => <li key={row.id}><div><strong><Link to={`/publicidad?solicitud=${row.id}`}>{row.data.title}</Link></strong><p>{advertisingFormatLabel(row.data.placement)} · {row.data.brand}</p><small>{row.data.starts_on} — {row.data.ends_on}</small></div><div><span className={`advertising-status advertising-status--${row.status}`}>{AD_REQUEST_STATES[row.status]}</span>{row.review_reason && <p>{row.review_reason}</p>}{row.status === 'changes_requested' && <small>Envía una nueva solicitud con los ajustes indicados.</small>}</div></li>)}</ul>
+          {ownHistory && <>{ownHistory.rows.length === 0 && <p>Aún no has enviado solicitudes.</p>}<ul>{ownHistory.rows.map(row => <li key={row.id}><div><strong><Link to={`/publicidad?solicitud=${row.id}`}>{row.data.title}</Link></strong><p>{advertisingFormatLabel(row.data.placement)} · {row.data.brand}</p><small>{row.data.starts_on} — {row.data.ends_on}</small></div><div><span className={`advertising-status advertising-status--${row.status}`}>{AD_REQUEST_STATES[row.status]}</span>{row.review_reason && <p>{row.review_reason}</p>}{row.status === 'changes_requested' && <button type="button" className="advertising-secondary" onClick={() => editRequest(row)}><Pencil size={15} aria-hidden="true" />Editar y reenviar</button>}</div></li>)}</ul>
           {ownHistory.pageCount > 1 && <nav className="advertising-pagination" aria-label="Páginas de mis solicitudes"><button type="button" className="advertising-icon" title="Página anterior" aria-label="Página anterior" disabled={page <= 1 || historyBusy} onClick={() => { setHistoryBusy(true); setPage(ownHistory.page - 1); }}><ArrowLeft size={16} /></button><span>{ownHistory.page} / {ownHistory.pageCount}</span><button type="button" className="advertising-icon" title="Página siguiente" aria-label="Página siguiente" disabled={ownHistory.page >= ownHistory.pageCount || historyBusy} onClick={() => { setHistoryBusy(true); setPage(ownHistory.page + 1); }}><ArrowRight size={16} /></button></nav>}</>}
         </>}
-      </section>
+      </section>}
       </>}
     </main><Footer />
     {review && <AdvertisingReviewDialog review={review} busy={busy} error={error} onCancel={() => { if (!inFlight.current) setReview(null); }} onConfirm={confirmSubmission} />}

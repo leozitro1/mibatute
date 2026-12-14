@@ -45,6 +45,7 @@ test('advertising requests protect owner data and only Super Admin can review, n
       insert into staff_accounts values('${master}','master',true),('${admin}','admin',true);`);
     const sql = await readFile(new URL('../supabase/migrations/2026-11-27-advertising-requests.sql', import.meta.url), 'utf8');
     await db.exec(sql); await db.exec(sql);
+    await db.exec(await readFile(new URL('../supabase/migrations/2026-12-31-advertising-request-resubmission.sql', import.meta.url), 'utf8'));
     const as = async (uid, aal = 'aal1') => {
       await db.exec('reset role');
       await db.query("select set_config('request.uid',$1,false),set_config('request.aal',$2,false)", [uid, aal]);
@@ -93,6 +94,37 @@ test('advertising requests protect owner data and only Super Admin can review, n
       assert.deepEqual(new Set(rows.map(row => row.status)), new Set(['approved', 'changes_requested', 'rejected']));
       assert.ok(rows.find(row => row.status === 'changes_requested').review_reason.includes('horizontal'));
       await db.exec('reset role'); assert.equal((await db.query('select count(*)::integer as n from patrocinadores')).rows[0].n, 0);
+    });
+    await t.test('only the owner can correct and resend the same request, and staff must review the current revision', async () => {
+      await as(user);
+      const original = (await own()).rows.find(row => row.id === id(2));
+      const corrected = { ...original.data, title: 'Restauración de muebles a medida' };
+      const resend = (data = corrected, reviewedAt = original.reviewed_at, requestId = id(2)) =>
+        db.query('select public.resubmit_advertising_request($1,$2,$3,$4) as id', [requestId, data, image, reviewedAt]);
+      await as(other); await assert.rejects(resend(), /no disponible/);
+      await as(''); await assert.rejects(resend(), /permission denied/);
+      await as(user);
+      await assert.rejects(resend({ ...corrected, consent: false }), /Revisa/);
+      await assert.rejects(resend(corrected, dates.starts_on), /cambió de estado/);
+      await assert.rejects(resend(corrected, original.reviewed_at, id(1)), /cambió de estado/);
+      assert.equal((await resend()).rows[0].id, id(2));
+      assert.equal((await resend()).rows[0].id, id(2));
+      await assert.rejects(resend({ ...corrected, title: 'Otro título válido' }), /cambió de estado/);
+      const ownerRequests = await own();
+      assert.equal(ownerRequests.total, 3);
+      const pending = ownerRequests.rows.find(row => row.id === id(2));
+      assert.equal(pending.status, 'pending');
+      assert.equal(pending.request_revision, 1);
+      assert.equal(pending.data.title, corrected.title);
+      assert.equal(pending.review_reason, '');
+      await as(master, 'aal2');
+      assert.equal((await queue()).rows.find(row => row.id === id(2)).data.title, corrected.title);
+      await assert.rejects(db.query("select public.staff_review_advertising_revision($1,'approved','',0)", [id(2)]), /versión diferente/);
+      await db.query("select public.staff_review_advertising_revision($1,'approved','',1)", [id(2)]);
+      await as(user);
+      assert.equal((await own()).rows.find(row => row.id === id(2)).status, 'approved');
+      await db.exec('reset role');
+      assert.equal((await db.query('select count(*)::integer as n from public.advertising_request_resubmissions')).rows[0].n, 1);
     });
     await t.test('daily limits, owner pagination and suspended accounts are enforced by the server', async () => {
       await db.exec('reset role');

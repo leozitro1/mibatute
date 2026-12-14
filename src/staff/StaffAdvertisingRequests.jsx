@@ -27,7 +27,7 @@ export default function StaffAdvertisingRequests({ query, revision, onReady, onA
     event.preventDefault(); if (locked.current) return;
     locked.current = true; setBusy(true); setError('');
     try {
-      await staffRpc('staff_review_advertising_request', { p_id: selected.id, p_decision: decision, p_reason: reason });
+      await staffRpc('staff_review_advertising_revision', { p_id: selected.id, p_decision: decision, p_reason: reason, p_revision: selected.request_revision });
       setSelected(decision==='approved'?{...selected,status:decision,review_reason:reason}:null); onReady(); reload();
     } catch (err) { setError(err.message); setBusy(false); }
     finally { locked.current = false; }
