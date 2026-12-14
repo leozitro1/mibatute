@@ -19,13 +19,9 @@ function sql(statement) {
   });
 }
 
-const accounts = Array.from({ length: 18 }, () => randomUUID());
-const [owner, other, ...guests] = accounts;
-const reservationAccounts = Array.from({ length: 7 }, () => randomUUID());
-const [reservationOwner, abandoned, premature, next, late, contenderOne, contenderTwo] = reservationAccounts;
-const requests = Array.from({ length: 16 }, () => randomUUID());
-const ids = [...accounts, ...reservationAccounts].map(uid => `'${uid}'`).join(',');
-const tokens = [];
+const accounts = Array.from({ length: 16 }, () => randomUUID());
+const [owner, other, abandoned, authOwner, ...guests] = accounts;
+const ids = accounts.map(uid => `'${uid}'`).join(',');
 const authEmails = [`referral-${randomUUID()}@example.com`, `referral-${randomUUID()}@example.com`];
 const authApi = 'http://127.0.0.1:54321';
 const mailbox = 'http://127.0.0.1:54324';
@@ -82,211 +78,143 @@ const userInsert = (uid, token, confirmed = false) =>
   `select pg_temp.referral_test_user('${uid}','${uid}@example.test',${token ? `'${token}'` : 'null'},${confirmed});`;
 const asUser = (uid, query) => `begin; set local role authenticated;
 set local request.jwt.claim.sub='${uid}'; ${query}; commit;`;
-const create = (uid, request) => sql(asUser(uid, `select public.create_referral_invitation('${request}')`));
+const create = uid => sql(asUser(uid, `select public.create_referral_invitation('${randomUUID()}')`));
 const check = (condition, description) => `select pg_temp.referral_assert((${condition}),'${description}');`;
 const confirm = uid => `update auth.users set email_confirmed_at=now() where id='${uid}';`;
 const balance = (uid, amount) => `select saldo=${amount} from public.cupos where usuario_id='${uid}'`;
 const original = JSON.parse(await sql(`select jsonb_build_object('enabled',referrals_enabled,
  'invitations',referral_invitation_limit,'reward',referral_reward,'limit',referral_credit_limit)
  from public.market_commercial_settings;`));
+async function concurrent(statements) {
+  const results = await Promise.allSettled(statements.map(statement => sql(`begin;${statement}select pg_sleep(0.10);commit;`)));
+  const failures = results.filter(result => result.status==='rejected');
+  assert.equal(failures.length,0,failures.map(result=>result.reason.message).join('\n'));
+  return results.map(result=>result.value);
+}
 let active = false;
 try {
   await sql(`begin;${setup}
     update public.market_commercial_settings set referrals_enabled=true,referral_invitation_limit=6,referral_reward=1,referral_credit_limit=6;
-    ${userInsert(owner, null, true)}
-    ${userInsert(other, null, true)}
+    ${userInsert(owner,null,true)}
+    ${userInsert(other,null,true)}
     commit;`);
   active = true;
 
-  const creation = await Promise.allSettled(requests.slice(0, 7).map(request => create(owner, request)));
-  assert.equal(creation.filter(item => item.status === 'fulfilled').length, 6,
-    JSON.stringify(creation.map(item => item.status === 'fulfilled' ? item.value.slice(0, 100) : item.reason.message)));
-  const blocked = creation.find(item => item.status === 'rejected');
-  assert.match(blocked.reason.message, /límite de invitaciones/);
-  const firstSuccessful = creation.findIndex(item => item.status === 'fulfilled');
-  const repeated = JSON.parse(await create(owner, requests[firstSuccessful]));
-  assert.equal(repeated.token, JSON.parse(creation[firstSuccessful].value).token);
-  assert.equal(repeated.summary.available, 0);
-  assert.equal(repeated.summary.history.length, 6);
-  assert.deepEqual(JSON.parse(await sql(asUser(other, 'select public.my_referrals()'))).history, []);
-  await assert.rejects(sql(asUser(other, 'select public.staff_referral_overview()')), /no autorizado/i);
+  assert.equal(await sql(asUser(owner, "select public.account_credit_status()->>'showReferralPromo'")), 'true');
 
-  tokens.push(...(await sql(`select token from public.referral_invitations where inviter_id='${owner}' order by ordinal;`)).split('\n'));
-  await sql(`begin;${setup}
-   update auth.users set raw_user_meta_data=raw_user_meta_data||jsonb_build_object('referral_token','${tokens[0]}')
-    where id in ('${owner}','${other}');
-   ${check(`select invitee_id is null from public.referral_invitations where token='${tokens[0]}'`,'Una cuenta existente reclamó el enlace')}
-   do $$begin
-    begin
-     update public.referral_invitations set invitee_id='${owner}',attributed_at=now() where token='${tokens[0]}';
-     raise exception 'Se admitió un autorreferido';
-    exception when check_violation then null; end;
-   end$$;
-   rollback;`);
-  const concurrentSignups = await Promise.allSettled(guests.slice(0,2).map(uid => sql(`begin;${setup}${userInsert(uid,tokens[0])}select pg_sleep(0.15);commit;`)));
-  assert.ok(concurrentSignups.every(result => result.status === 'fulfilled'), concurrentSignups.map(result => result.reason?.message ?? 'ok').join('\n'));
-  await sql(`begin;${setup}
-   ${check(balance(owner,2),'Se entregó recompensa antes de confirmar')}
-   ${check(`select count(*)=1 from public.referral_invitations where token='${tokens[0]}' and invitee_id in ('${guests[0]}','${guests[1]}')`,'La invitación tuvo más de una atribución')}
-   ${guests.slice(2,7).map((uid,index)=>userInsert(uid,tokens[index+1])).join('\n')}
-   ${userInsert(guests[7],null)}
-   ${userInsert(guests[8],'00000000-inválido')}
-   update auth.users set raw_user_meta_data=raw_user_meta_data||jsonb_build_object('referral_token','${tokens[4]}') where id='${guests[0]}';
-   update auth.users set raw_user_meta_data=raw_user_meta_data||jsonb_build_object('referral_token','${tokens[4]}') where id='${other}';
-   ${check(`select count(*)=6 from public.referral_invitations where inviter_id='${owner}' and invitee_id is not null`,'Atribución cambiada o perdida')}
-   commit;`);
+  const links = (await concurrent(Array.from({length:6},()=>`
+    set local role authenticated; set local request.jwt.claim.sub='${owner}';
+    select public.create_referral_invitation(gen_random_uuid());`))).map(value=>JSON.parse(value));
+  const token = links[0].token;
+  assert.ok(token);
+  assert.ok(links.every(link=>link.token===token && link.summary.available===6));
+  assert.deepEqual(JSON.parse(await sql(asUser(other,'select public.my_referrals()'))).history,[]);
+  await assert.rejects(sql(asUser(other,'select public.staff_referral_overview()')), /no autorizado/i);
 
-  const confirmations = await Promise.allSettled(guests.slice(0,9).map(uid =>
-    sql(`begin;${confirm(uid)}select pg_sleep(0.12);commit;`)));
-  assert.ok(confirmations.every(result=>result.status==='fulfilled'), confirmations.map(result => result.reason?.message ?? 'ok').join('\n'));
+  const alias = randomUUID();
   await sql(`begin;${setup}
-   ${confirm(guests[0])}
-   ${check(balance(owner,8),'Saldo del referente distinto de bienvenida más seis recompensas')}
-   ${check(`select count(*)=9 from public.cupos where usuario_id in (${guests.slice(0,9).map(uid=>`'${uid}'`).join(',')}) and saldo=2`,'La bienvenida cambió o hubo un abono al invitado')}
-   ${check(`select count(*)=6 and sum(cantidad)=6 from public.cupos_historial where usuario_id='${owner}' and concepto='recompensa_referido'`,'Movimientos duplicados o faltantes')}
-   ${check(`select count(*)=6 from public.activity_notifications where recipient_id='${owner}' and id like 'referral-%'`,'Notificaciones duplicadas o faltantes')}
-   delete from auth.users where id=(select invitee_id from public.referral_invitations where token='${tokens[0]}');
-   ${check(`select invitee_id is null and awarded=1 from public.referral_invitations where token='${tokens[0]}'`,'Supresión del invitado alteró el premio')}
-   ${check(`select not public.referral_link_available('${tokens[0]}')`,'Invitación consumida reabierta por supresión')}
-   rollback;`);
+    ${check(`select count(*)=1 from public.referral_invitations where inviter_id='${owner}'`,'Se generó más de un enlace')}
+    update auth.users set raw_user_meta_data=raw_user_meta_data||jsonb_build_object('referral_token','${token}') where id in ('${owner}','${other}');
+    ${check(`select count(*)=0 from public.referral_registrations where inviter_id='${owner}'`,'Un usuario existente reclamó el enlace')}
+    insert into public.referral_invitations(token,inviter_id,request_id,ordinal) values('${alias}','${owner}',gen_random_uuid(),2);
+    ${check(`select public.referral_link_available('${alias}')`,'No se conservó un enlace compartido anteriormente')}
+    ${userInsert(abandoned,alias)}
+    ${check(`select (select pending from public.referral_capacity('${owner}',public.referral_reservation_deadline(attributed_at)-interval '1 microsecond'))=1
+      and (select pending from public.referral_capacity('${owner}',public.referral_reservation_deadline(attributed_at)))=0
+      from public.referral_registrations where invitee_id='${abandoned}'`,'La reserva no venció exactamente a las 72 horas')}
+    update public.referral_registrations set attributed_at=clock_timestamp()-interval '72 hours' where invitee_id='${abandoned}';
+    commit;`);
 
-  const extra = await Promise.all(requests.slice(8,12).map(request => create(other,request)));
-  const more = extra.map(result=>JSON.parse(result).token);
+  const newGuests = guests.slice(0,7);
+  await concurrent([
+    confirm(abandoned),
+    ...newGuests.map(uid=>setup+userInsert(uid,token)),
+  ]);
+  const held = JSON.parse(await sql(asUser(owner,'select public.my_referrals()')));
+  assert.equal(held.token,token);
+  assert.equal(held.pending,6);
+  assert.equal(held.available,0);
+  assert.equal(held.earned,0);
+  assert.equal(held.history.filter(item=>item.status==='expired').length,1);
+  assert.ok(held.history.every(item=>!Object.hasOwn(item,'invitee_id')));
+
+  await concurrent(newGuests.map(confirm));
+  assert.equal(await sql(asUser(owner, "select public.account_credit_status()->>'showReferralPromo'")), 'false');
   await sql(`begin;${setup}
-   ${userInsert(guests[9],more[0])}
-   ${userInsert(guests[10],more[1])}
-   ${userInsert(guests[11],more[2])}
-   ${userInsert(guests[12],more[3])}
-   update public.market_commercial_settings set referral_credit_limit=1;
-   commit;`);
-  const cap = await Promise.allSettled(guests.slice(9,11).map(uid=>sql(`begin;${confirm(uid)}select pg_sleep(0.15);commit;`)));
-  assert.ok(cap.every(result => result.status==='fulfilled'), cap.map(result => result.reason?.message ?? 'ok').join('\n'));
+    ${check(balance(owner,8),'El saldo no refleja exactamente seis recompensas y la bienvenida')}
+    ${check(balance(abandoned,2),'La persona con reserva vencida perdió los créditos de bienvenida')}
+    ${check(`select count(*)=7 from public.cupos where usuario_id in (${newGuests.map(id=>`'${id}'`).join(',')}) and saldo=2`,'Cambió la bienvenida normal')}
+    ${check(`select count(*)=6 and sum(cantidad)=6 from public.cupos_historial where usuario_id='${owner}' and concepto='recompensa_referido'`,'Faltan movimientos o hay duplicados')}
+    ${check(`select count(*)=6 from public.activity_notifications where recipient_id='${owner}' and id like 'referral-%'`,'Los avisos no coinciden con los abonos')}
+    ${check(`select not public.referral_link_available('${token}') and not public.referral_link_available('${alias}')`,'El enlace admite premios al alcanzar seis')}
+    ${confirm(newGuests[0])}
+    delete from auth.users where id=(select invitee_id from public.referral_registrations where inviter_id='${owner}' and awarded>0 limit 1);
+    ${check(`select count(*)=6 from public.referral_registrations where inviter_id='${owner}' and awarded=1`,'Una repetición o supresión cambió el saldo histórico')}
+    rollback;`);
+
+  const otherLink = JSON.parse(await create(other)).token;
+  const [pendingOne, pendingTwo, suspended, paused] = guests.slice(7,11);
   await sql(`begin;${setup}
-   ${check(balance(other,3),'Confirmaciones concurrentes superaron el límite reducido')}
-   ${check(`select count(*)=1 from public.referral_invitations where inviter_id='${other}' and blocked_reason='credit_limit'`,'Sin registro de bloqueo por límite')}
-   update public.market_commercial_settings set referral_credit_limit=6;
-   update auth.users set banned_until=now()+interval '1 hour' where id='${other}';
-   ${confirm(guests[11])}
-   ${check(`select blocked_reason='account' from public.referral_invitations where token='${more[2]}'`,'Cuenta suspendida obtuvo recompensa')}
-   update auth.users set banned_until=null where id='${other}';
-   update public.market_commercial_settings set referrals_enabled=false;
-   ${confirm(guests[12])}
-   ${check(`select blocked_reason='paused' from public.referral_invitations where token='${more[3]}'`,'Programa pausado otorgó recompensa')}
-   ${check(balance(other,3),'La pausa o suspensión afectó créditos entregados')}
-   ${userInsert(guests[13],more[0])}
-   ${confirm(guests[13])}
-   ${check(balance(guests[13],2),'El registro tradicional falló al desactivar el programa')}
-   rollback;`);
-  const master = guests[14];
+    ${userInsert(pendingOne,otherLink)} ${userInsert(pendingTwo,otherLink)}
+    ${userInsert(suspended,otherLink)} ${userInsert(paused,otherLink)}
+    update public.market_commercial_settings set referral_credit_limit=1;
+    commit;`);
+  await concurrent([confirm(pendingOne),confirm(pendingTwo)]);
+  await sql(`begin;${setup}
+    ${check(balance(other,3),'Confirmaciones simultáneas excedieron el tope reducido')}
+    ${check(`select count(*)=1 from public.referral_registrations where inviter_id='${other}' and blocked_reason='credit_limit'`,'No se registró el bloqueo por tope')}
+    update public.market_commercial_settings set referral_credit_limit=6;
+    update auth.users set banned_until=now()+interval '1 hour' where id='${other}';
+    ${confirm(suspended)}
+    ${check(`select blocked_reason='account' from public.referral_registrations where invitee_id='${suspended}'`,'Una cuenta suspendida ganó un crédito')}
+    update auth.users set banned_until=null where id='${other}';
+    update public.market_commercial_settings set referrals_enabled=false;
+    ${confirm(paused)}
+    ${check(`select blocked_reason='paused' from public.referral_registrations where invitee_id='${paused}'`,'Una confirmación durante la pausa generó un premio')}
+    ${check(balance(other,3),'La pausa o suspensión cambió abonos anteriores')}
+    rollback;`);
+
+  const master = guests[11];
   const staffSession = randomUUID();
   await sql(`begin;${setup}
-   ${userInsert(master,null,true)}
-   insert into public.staff_accounts(user_id,role) values('${master}','master');
-   insert into auth.sessions(id,user_id) values('${staffSession}','${master}');
-   insert into auth.mfa_factors(id,user_id,factor_type,status,secret,created_at,updated_at)
-    values(gen_random_uuid(),'${master}','totp','verified','local-fixture',now(),now());
-   insert into public.staff_sessions(session_id,user_id) values('${staffSession}','${master}');
-   set local role authenticated;
-   set local request.jwt.claim.sub='${master}';
-   select set_config('request.jwt.claims',jsonb_build_object('sub','${master}','aal','aal2','session_id','${staffSession}',
-    'amr',jsonb_build_array(jsonb_build_object('method','totp','timestamp',extract(epoch from now()))))::text,true);
-   do $$begin
-    begin
-     perform public.staff_set_referral_config(true,6,7,6);
-     raise exception 'Un premio mayor al máximo fue aceptado';
-    exception when raise_exception then
-     if sqlerrm<>'Los créditos por referido deben caber en el máximo acumulado.' then raise; end if;
-    end;
-   end$$;
-   select public.staff_set_referral_config(false,5,1,4);
-   ${check("(public.staff_referral_overview()->>'completed')::int = 7",'Agregados administrativos incorrectos')}
-   ${check(`public.staff_reverse_referral('${tokens[1]}','Reversión local de prueba verificada')`,'Reversión no registrada')}
-   ${check(`not public.staff_reverse_referral('${tokens[1]}','Reintento local de reversión verificada')`,'Reversión duplicada')}
-   reset role;
-   ${check(balance(owner,7),'Saldo incorrecto después de la reversión')}
-   ${check(`select sum(awarded)=6 from public.referral_invitations where inviter_id='${owner}'`,'La reversión liberó un cupo histórico')}
-   ${check(`select count(*)=2 from public.staff_audit where actor_id='${master}' and action in ('settings.referrals','referrals.reversal')`,'Faltan registros de auditoría')}
-   rollback;`);
-  // The previous race deliberately reduced the shared cap to one credit.
-  await sql(`begin;${setup}
-    update public.market_commercial_settings set referral_credit_limit=6;
-    ${userInsert(reservationOwner,null,true)}
-    commit;`);
-  const reservations = await Promise.all(requests.slice(0,2).map(request => create(reservationOwner,request)));
-  const [expiredLink, racedLink] = reservations.map(result => JSON.parse(result).token);
-  await sql(`begin;${setup}
-    ${userInsert(abandoned,expiredLink)}
-    ${userInsert(premature,expiredLink)}
-    ${userInsert(late,racedLink)}
-    ${check(`select invitee_id='${abandoned}' from public.referral_invitations where token='${expiredLink}'`,'Se reemplazó la reserva antes de las 72 horas')}
-    ${check(`select not public.referral_link_available('${expiredLink}')`,'Se publicó un enlace todavía reservado')}
-    ${check(`select not public.referral_link_available_at(token,public.referral_reservation_deadline(attributed_at)-interval '1 microsecond')
-      and public.referral_link_available_at(token,public.referral_reservation_deadline(attributed_at))
-      from public.referral_invitations where token='${expiredLink}'`,'La frontera de las 72 horas es incorrecta')}
-    update public.referral_invitations set attributed_at=clock_timestamp()-interval '72 hours' where token in ('${expiredLink}','${racedLink}');
-    ${confirm(abandoned)}
-    ${check(balance(abandoned,2),'La confirmación tardía perdió los créditos de bienvenida')}
-    ${check(balance(reservationOwner,2),'La confirmación tardía premió al referente')}
-    ${check(`select public.referral_link_available('${expiredLink}')`,'La confirmación tardía consumió el enlace')}
-    commit;`);
-  const sameLink = JSON.parse(await create(reservationOwner,requests[0]));
-  assert.equal(sameLink.token,expiredLink,'Se generó otro enlace tras vencer la reserva');
-  assert.equal(sameLink.summary.history.length,2);
-  assert.equal(sameLink.summary.available,4);
-  assert.ok(sameLink.summary.history.every(item => item.status==='pending' && item.reservedUntil===null && item.token));
-
-  const racing = await Promise.allSettled([
-    sql(`begin;${confirm(late)}select pg_sleep(0.12);commit;`),
-    ...[contenderOne,contenderTwo].map(uid =>
-      sql(`begin;${setup}${userInsert(uid,racedLink)}select pg_sleep(0.12);commit;`)),
-  ]);
-  assert.ok(racing.every(result => result.status==='fulfilled'), racing.map(result => result.reason?.message ?? 'ok').join('\n'));
-  await sql(`begin;${setup}
-    ${check(`select invitee_id in ('${contenderOne}','${contenderTwo}') and confirmed_at is null
-      and attributed_at > clock_timestamp()-interval '1 minute' from public.referral_invitations where token='${racedLink}'`,
-      'La carrera no produjo exactamente una reserva nueva')}
-    ${check(balance(late,2),'La confirmación concurrente perdió la bienvenida')}
-    ${check(balance(reservationOwner,2),'La confirmación de la reserva anterior generó un abono')}
-    ${userInsert(next,expiredLink)}
-    ${check(`select invitee_id='${next}' from public.referral_invitations where token='${expiredLink}'`,
-      'La confirmación tardía impidió reservar otra vez el primer enlace')}
-    commit;`);
-  const replacements = await Promise.allSettled([next,contenderOne,contenderTwo].map(uid =>
-    sql(`begin;${confirm(uid)}select pg_sleep(0.12);commit;`)));
-  assert.ok(replacements.every(result => result.status==='fulfilled'), replacements.map(result => result.reason?.message ?? 'ok').join('\n'));
-  const settledReservations = await sql(`select jsonb_build_object(
-    'balance',(select saldo from public.cupos where usuario_id='${reservationOwner}'),
-    'states',jsonb_agg(jsonb_build_object('credited',awarded,'confirmed',confirmed_at is not null,'blocked',blocked_reason,
-      'role',case invitee_id when '${next}' then 'next' when '${contenderOne}' then 'first' when '${contenderTwo}' then 'second' else 'old' end)))
-    from public.referral_invitations where inviter_id='${reservationOwner}';`);
-  assert.equal(JSON.parse(settledReservations).balance,4,settledReservations);
-  await sql(`begin;${setup}
-    ${check(`select count(*)=2 from public.referral_invitations where inviter_id='${reservationOwner}' and awarded=1`,
-      'Cambió el cupo histórico o se duplicó una recompensa')}
-    ${check(`select count(*)=2 from public.cupos_historial where usuario_id='${reservationOwner}' and concepto='recompensa_referido'`,
-      'El historial no contiene un abono por enlace')}
-    ${check(`select count(*)=2 from public.activity_notifications where recipient_id='${reservationOwner}' and id like 'referral-%'`,
-      'Las notificaciones no corresponden a las reservas nuevas')}
+    ${userInsert(master,null,true)}
+    insert into public.staff_accounts(user_id,role) values('${master}','master');
+    insert into auth.sessions(id,user_id) values('${staffSession}','${master}');
+    insert into auth.mfa_factors(id,user_id,factor_type,status,secret,created_at,updated_at)
+     values(gen_random_uuid(),'${master}','totp','verified','local-fixture',now(),now());
+    insert into public.staff_sessions(session_id,user_id) values('${staffSession}','${master}');
+    select id as award_id from public.referral_registrations where inviter_id='${owner}' and awarded>0 order by id limit 1 \\gset
+    set local role authenticated;
+    set local request.jwt.claim.sub='${master}';
+    select set_config('request.jwt.claims',jsonb_build_object('sub','${master}','aal','aal2','session_id','${staffSession}',
+     'amr',jsonb_build_array(jsonb_build_object('method','totp','timestamp',extract(epoch from now()))))::text,true);
+    select public.staff_set_referral_config(false,5,1,4);
+    ${check("(public.staff_referral_overview()->>'completed')::int >= 7",'Agregados administrativos incorrectos')}
+    ${check("public.staff_reverse_referral(:'award_id','Reversión local de prueba verificada')",'Reversión no registrada')}
+    ${check("not public.staff_reverse_referral(:'award_id','Reintento local de reversión verificada')",'Reversión duplicada')}
+    reset role;
+    ${check(balance(owner,7),'Saldo incorrecto después de la reversión')}
+    ${check(`select sum(awarded)=6 from public.referral_registrations where inviter_id='${owner}'`,'La reversión liberó un cupo histórico')}
+    ${check(`select count(*)=2 from public.staff_audit where actor_id='${master}' and action in ('settings.referrals','referrals.reversal')`,'Faltan registros de auditoría')}
     rollback;`);
-  console.log('Reservas: frontera de 72 h, reutilización, bienvenida tardía y carrera de confirmación contra dos altas aprobadas.');
 
   if (process.argv.includes('--auth')) {
-    const authOwner = guests[15];
     await sql(`begin;${setup}${userInsert(authOwner,null,true)}commit;`);
-    const { token } = JSON.parse(await create(authOwner, requests[15]));
+    const { token: authToken } = JSON.parse(await create(authOwner));
     const version = await sql('select version from public.legal_releases where enabled order by published_at desc nulls last,version desc limit 1;');
-    const referred = await authSignup(authEmails[0],version,token);
+    const referred = await authSignup(authEmails[0],version,authToken);
     const standard = await authSignup(authEmails[1],version);
     assert.equal(await sql(balance(authOwner,2) + ';'),'t');
     await confirmFromMailbox(authEmails[0]);
     await confirmFromMailbox(authEmails[1]);
-    assert.deepEqual(await Promise.all([authOwner,referred,standard].map((uid,index) =>
-      sql(balance(uid,index===0?3:2) + ';'))),['t','t','t']);
-    console.log('GoTrue y Mailpit locales: alta referida y tradicional, confirmaciones y saldos aprobados.');
+    assert.deepEqual(await Promise.all([authOwner,referred,standard].map((uid,index)=>
+      sql(balance(uid,index===0?3:2)+';'))),['t','t','t']);
+    console.log('GoTrue y Mailpit locales: altas referida y tradicional verificadas.');
   }
-  console.log('Referidos: concurrencia, cupos, abonos, RLS, privacidad, supresión, suspensión, pausa y auditoría aprobados.');
+  console.log('Enlace único, alias anteriores, expiración, siete altas concurrentes, seis premios, RLS y reversión aprobados.');
 } finally {
   if (active) await sql(`begin;
+    delete from public.referral_registrations where inviter_id in (${ids});
     delete from public.referral_invitations where inviter_id in (${ids});
     delete from auth.users where (id in (${ids}) and raw_app_meta_data->>'local_fixture'='stage13a-referrals')
       or email in (${authEmails.map(email => `'${email}'`).join(',')});

@@ -3,15 +3,15 @@ import { ChevronDown } from 'lucide-react';
 import { staffRpc } from './staffClient';
 
 const fields = [
-  ['invitationLimit', 'Máximo de invitaciones por cuenta'],
+  ['invitationLimit', 'Máximo de registros premiados por cuenta'],
   ['reward', 'Créditos por referido válido'],
   ['creditLimit', 'Máximo acumulado de créditos'],
 ];
 const stats = [
-  ['generated', 'Invitaciones generadas'], ['pending', 'Invitaciones pendientes'],
-  ['completed', 'Invitaciones completadas'], ['attributed', 'Registros atribuidos'],
+  ['generated', 'Enlaces generados'], ['pending', 'Registros pendientes'],
+  ['completed', 'Registros premiados'], ['attributed', 'Registros atribuidos'],
   ['awarded', 'Créditos entregados'], ['reversed', 'Créditos revertidos'], ['participants', 'Usuarios participantes'],
-  ['atLimit', 'Usuarios que alcanzaron el máximo'], ['conversion', 'Conversión de invitaciones'],
+  ['atLimit', 'Usuarios que alcanzaron el máximo'], ['conversion', 'Conversión de registros atribuidos'],
   ['blocked', 'Recompensas bloqueadas'],
 ];
 

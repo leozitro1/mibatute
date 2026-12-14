@@ -28,6 +28,8 @@ end$$;
 do $$begin
  perform pg_temp.referral_assert((select relrowsecurity from pg_class where oid='public.referral_invitations'::regclass),'Falta RLS');
  perform pg_temp.referral_assert(not has_table_privilege('authenticated','public.referral_invitations','select'),'Acceso directo a invitaciones');
+ perform pg_temp.referral_assert((select relrowsecurity from pg_class where oid='public.referral_registrations'::regclass),'Falta RLS de registros');
+ perform pg_temp.referral_assert(not has_table_privilege('authenticated','public.referral_registrations','select'),'Acceso directo a atribuciones');
  perform pg_temp.referral_assert(not has_function_privilege('anon','public.create_referral_invitation(uuid)','execute'),'Creación anónima');
  perform pg_temp.referral_assert(not has_function_privilege('authenticated','public.confirm_referral_signup()','execute'),'Trigger invocable');
  perform pg_temp.referral_assert(has_function_privilege('anon','public.referral_link_available(uuid)','execute'),'Falta validación pública');

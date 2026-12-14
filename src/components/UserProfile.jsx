@@ -1048,6 +1048,8 @@ export default function UserProfile({
   const [rescates, setRescates] = useState([]);
   const [rescatesError, setRescatesError] = useState("");
   const [rescatesReload, setRescatesReload] = useState(0);
+  const [referralPromo, setReferralPromo] = useState(null);
+  const [referralCreditRevision, setReferralCreditRevision] = useState(0);
   const [rescateExpiryClock, setRescateExpiryClock] = useState(() => Date.now());
   const [publicationExpiryClock, setPublicationExpiryClock] = useState(() => Date.now());
   const [cargandoRescates, setCargandoRescates] = useState(false);
@@ -1433,18 +1435,22 @@ export default function UserProfile({
   // ✅ Carga saldo de créditos del usuario
   useEffect(() => {
     if (!user?.id) return;
+    let active = true;
     const cargarSaldo = async () => {
       try {
         const data = await accountCreditStatus(supabase);
+        if (!active) return;
         setCuposSaldo(data.balance);
         setDonacionLimit(data.donations);
+        setReferralPromo({ userId: user.id, visible: data.showReferralPromo === true });
         notifyCreditBalance(user.id, data.balance);
       } catch {
         // Preserve the last known balance when the refresh fails.
       }
     };
     cargarSaldo();
-  }, [user?.id, rescatesReload]);
+    return () => { active = false; };
+  }, [user?.id, rescatesReload, referralCreditRevision]);
 
 
   const toggleDestacado = async (art) => {
@@ -1879,6 +1885,10 @@ export default function UserProfile({
   useEffect(() => listenMarketSignals(signal => {
     if (signal.uid !== user?.id) return;
     if (signal.kind === 'balance') setCuposSaldo(Number(signal.saldo));
+    if (signal.kind === 'activity' && signal.notice?.type === 'credits_received'
+      && signal.notice.id?.startsWith('referral-')) {
+      setReferralCreditRevision(value => value + 1);
+    }
     if (['message', 'application'].includes(signal.kind)) readCacheRef.current.clear();
     if (signal.kind === 'article' && signal.article?.id) {
       const article = signal.article;
@@ -2463,7 +2473,13 @@ export default function UserProfile({
   const navButton = ([id, label, Icon, count = 0], text = label) => (
     <button key={id} type="button" className="member-nav-link" aria-current={selectedSection === id ? 'page' : undefined}
       onClick={() => selectSection(id)}>
-      {createElement(Icon, { size: 17, "aria-hidden": true })}<span>{text}</span>
+      {createElement(Icon, { size: 17, "aria-hidden": true })}
+      {id === 'creditos' && referralPromo?.userId === user.id && referralPromo.visible ? (
+        <span className="member-nav-label">
+          {text}
+          <span className="member-referral-nav-caption">Invita y gana</span>
+        </span>
+      ) : <span>{text}</span>}
       {count > 0 && <span className="member-counter" aria-label={`${count} pendientes`}>{count > 99 ? '99+' : count}</span>}
     </button>
   );
@@ -2814,9 +2830,16 @@ export default function UserProfile({
             </div>
 
           {section === 'creditos' && (
-            <button type="button" className="member-data-button mb-3" onClick={() => selectSection('referidos', true)}>
-              <Gift size={16} aria-hidden="true" /> Invita y gana
-            </button>
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <button type="button" className="member-data-button" aria-describedby="member-referral-summary"
+                onClick={() => selectSection('referidos', true)}>
+                <Gift size={16} aria-hidden="true" /> Invita y gana
+              </button>
+              <p id="member-referral-summary" className="text-sm text-[var(--text-muted)]">
+                Gana hasta <strong>COP 15.000 en créditos de Mercaremate</strong>. Recibes un crédito por cada
+                persona que se registre con tu invitación y confirme su correo.
+              </p>
+            </div>
           )}
           {referralView && (
             <>

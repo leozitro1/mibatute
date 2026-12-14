@@ -232,3 +232,15 @@ Salida esperada: `false, 6, 1, 6, 2`, vigencia de tres días exactos y enlace de
 La verificación del primer registro nuevo, el abono de bienvenida y la confirmación del correo requieren que el operador realice el alta o autorice expresamente la creación de una cuenta en producción. Inicio de sesión, perfil y el acceso administrativo se pueden verificar con sesiones existentes de los roles correspondientes. El control para activar posteriormente está en **Super Admin → Configuración → Configuración comercial → Programa de referidos → Programa activo → Guardar referidos**.
 
 Wompi permanece desactivado. Google, Facebook y Apple siguen pospuestos.
+
+## Ajuste posterior · Un enlace por cuenta
+
+Se conserva el primer enlace de cada cuenta y se muestra como su único enlace para compartir. Los enlaces anteriores que ya circularon apuntan a la misma cuenta y quedan sujetos al mismo cupo. Generar o copiar un enlace no consume una invitación. Cada registro atribuible reserva un cupo propio durante 72 horas. Las reservas vigentes ocupan cupo y pueden coexistir. Una reserva vencida lo libera sin cambiar el enlace. La confirmación tardía conserva el registro y la bienvenida.
+
+El límite inicial sigue siendo de seis registros premiados durante la vida de la cuenta, con un crédito por registro y un tope histórico de seis créditos. La migración `supabase/migrations/2026-12-25-stage13b-shared-referral-link.sql` conserva los códigos anteriores y copia las atribuciones existentes a `referral_registrations`, con sus identificadores de historial, premios, fechas y reversiones. El servidor serializa altas y premios por referente. El historial del perfil muestra hasta los 100 registros más recientes, con métricas calculadas sobre todo el historial.
+
+La revisión legal posterior debe adaptar cualquier borrador que describa seis enlaces separados. El cambio de producto se prepara en `main` y no requiere cambiar los créditos de bienvenida, los envíos de correo ni el interruptor del programa. Para desplegar tras autorización, aplicar solo esta migración incremental antes de publicar el frontend.
+
+En el menú de perfil, **Mis créditos** muestra el subtítulo naranja **Invita y gana** mientras el programa esté activo y la cuenta pueda obtener más recompensas. Se oculta al alcanzar los seis registros premiados con la configuración inicial. El estado llega en la consulta existente de saldo y se actualiza con el aviso interno de recompensa. Para incluir este ajuste en un despliegue posterior, aplicar `2026-12-26-stage13b-credit-referral-promo.sql` después de la migración del enlace único. Las pruebas locales verificaron que el subtítulo esté visible antes de los premios y oculto tras el sexto.
+
+Las migraciones del 25 y 26 se aplicaron en Supabase de producción. La comprobación posterior confirmó el programa activo, los seis enlaces anteriores conservados, los límites 6/1/6, las 72 horas y los dos créditos de bienvenida.
