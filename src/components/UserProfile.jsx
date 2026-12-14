@@ -2440,7 +2440,6 @@ export default function UserProfile({
     ]],
     ['Mi cuenta', [
       ['creditos', 'Mis créditos', CircleDollarSign],
-      ['referidos', 'Invita y gana', Gift],
       ['reputacion', 'Mi reputación', Star],
       ['datos', 'Datos personales', UserRound],
     ]],
@@ -2449,12 +2448,13 @@ export default function UserProfile({
       ['privacidad', 'Privacidad', ShieldCheck],
     ]],
   ];
-  const selectedSection = donationView ? 'donaciones' : section;
-  const caption = navigation.flatMap(([, links]) => links).find(([id]) => id === selectedSection)?.[1];
-  const selectSection = id => {
+  const referralView = section === 'referidos';
+  const selectedSection = referralView ? 'creditos' : donationView ? 'donaciones' : section;
+  const caption = referralView ? 'Invita y gana' : navigation.flatMap(([, links]) => links).find(([id]) => id === selectedSection)?.[1];
+  const selectSection = (id, focusHeading = false) => {
     setSection(id);
     if (id === 'datos') setPersonalOpened(true);
-    if (moreOpen) requestAnimationFrame(() => sectionHeadingRef.current?.focus());
+    if (moreOpen || focusHeading) requestAnimationFrame(() => sectionHeadingRef.current?.focus());
     setMoreOpen(false);
     if (id === 'buzon') changeInboxTab('users');
     else onExitConversations?.();
@@ -2813,7 +2813,19 @@ export default function UserProfile({
               </div>
             </div>
 
-          {section === 'referidos' && <ProfileReferrals key={user.id} onBalance={refreshReferralBalance} />}
+          {section === 'creditos' && (
+            <button type="button" className="member-data-button mb-3" onClick={() => selectSection('referidos', true)}>
+              <Gift size={16} aria-hidden="true" /> Invita y gana
+            </button>
+          )}
+          {referralView && (
+            <>
+              <button type="button" className="member-data-button mb-3" onClick={() => selectSection('creditos', true)}>
+                <ArrowLeft size={16} aria-hidden="true" /> Volver a Mis créditos
+              </button>
+              <ProfileReferrals key={user.id} onBalance={refreshReferralBalance} />
+            </>
+          )}
 
           <ProfileCredits key={user.id} active={section === 'creditos'} userId={user.id} balance={cuposSaldo}
             held={donacionLimit?.heldCredits} blocked={isUserBlocked} refreshKey={rescatesReload} onReceipt={onOpenCreditReceipt}

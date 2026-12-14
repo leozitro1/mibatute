@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabase/supabaseClient';
 import { referralShareLink } from '../supabase/referralLink';
+import './ProfileReferrals.css';
 
 const dates = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' });
 const deadlines = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' });
@@ -17,6 +18,11 @@ export default function ProfileReferrals({ onBalance }) {
   const [busy, setBusy] = useState(false);
   const request = useRef(null);
   const linkInput = useRef(null);
+
+  function showLink(token) {
+    setLink(referralShareLink(window.location.origin, token));
+    requestAnimationFrame(() => linkInput.current?.focus());
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -45,7 +51,7 @@ export default function ProfileReferrals({ onBalance }) {
       request.current = null;
       setData(result.summary);
       onBalance(result.summary.balance);
-      if (result.token) setLink(referralShareLink(window.location.origin, result.token));
+      if (result.token) showLink(result.token);
     } catch (error) {
       setMessage(error.message || 'No pudimos generar la invitación. Puedes reintentar.');
     } finally {
@@ -75,56 +81,67 @@ export default function ProfileReferrals({ onBalance }) {
     }
   }
 
-  return <div className="member-data-block space-y-4">
+  return <div className="member-referral-content">
     {message && <p role="status">{message}</p>}
     {!data && (message ? <button type="button" className="member-data-button" onClick={() => setRevision(value => value + 1)}>
       Reintentar
     </button> : <p role="status">Consultando invitaciones…</p>)}
     {data && <>
-      <p>Invita a tus amigos a Mercaremate y gana {data.reward === 1 ? 'un crédito' : `${data.reward} créditos`} por cada persona que se registre y confirme su correo utilizando tu invitación. Puedes ganar hasta {data.limit} créditos gratis.</p>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <p className="member-referral-intro">
+        Gana {data.reward === 1 ? 'un crédito' : `${data.reward} créditos`} cuando alguien se registre con tu enlace y confirme su correo.
+      </p>
+
+      <dl className="member-referral-counts">
         {[
-          ['Invitaciones disponibles', data.available], ['Invitaciones pendientes', data.pending],
-          ['Registros confirmados', data.confirmed], ['Créditos ganados', data.earned],
-        ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd className="font-bold">{value}</dd></div>)}
+          ['Cupos para enlaces nuevos', data.available], ['Invitaciones pendientes', data.pending], ['Registros confirmados', data.confirmed],
+        ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
-      <label className="block">Progreso del beneficio <strong>{data.earned} de {data.limit} créditos</strong>
-        <progress className="block w-full accent-forest-green" max={data.limit} value={Math.min(data.earned, data.limit)} />
+      <label className="member-referral-progress">
+        <strong>{data.earned} de {data.limit} créditos ganados</strong>
+        <progress max={data.limit} value={Math.min(data.earned, data.limit)} />
       </label>
-      {data.earned >= data.limit && <p>Has completado tu beneficio de referidos.</p>}
+      {data.earned >= data.limit && <p>Ya alcanzaste el máximo de créditos por referidos.</p>}
       {!data.enabled && <p>El programa está pausado.</p>}
       {data.enabled && !data.eligible && <p>Tu cuenta debe estar activa y tener el correo confirmado para participar.</p>}
-      <button type="button" className="member-data-button" disabled={busy || !data.available} onClick={createInvitation}>
-        {busy ? 'Generando enlace…' : 'Invitar a un amigo'}
-      </button>
-      {link && data.eligible && <div className="space-y-2">
-        <label className="block">Enlace de invitación
-          <input className="block w-full" ref={linkInput} value={link} readOnly />
-        </label>
-        <div className="flex flex-wrap gap-2">
-          {navigator.share && <button className="member-data-button" type="button" onClick={share}>Compartir</button>}
-          <button className="member-data-button" type="button" onClick={copyLink}>Copiar enlace</button>
-        </div>
-      </div>}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3>Historial de invitaciones</h3>
-        <button type="button" className="member-data-button" disabled={busy} onClick={() => setRevision(value => value + 1)}>
-          Actualizar invitaciones
+
+      <div className="member-referral-share">
+        <button type="button" className="member-data-button member-data-primary" disabled={busy || !data.available} onClick={createInvitation}>
+          {busy ? 'Generando enlace…' : 'Invitar a un amigo'}
         </button>
+        {link && data.eligible && <div className="member-referral-link">
+          <label>Enlace de invitación
+            <input ref={linkInput} value={link} readOnly />
+          </label>
+          <div className="member-form-actions">
+            {navigator.share && <button className="member-data-button" type="button" onClick={share}>Compartir</button>}
+            <button className="member-data-button" type="button" onClick={copyLink}>Copiar enlace</button>
+          </div>
+        </div>}
       </div>
-      {data.history.length ? <ul className="space-y-2">
-        {data.history.map((item, index) => <li key={index} className="flex flex-wrap items-center gap-2">
-          <time dateTime={item.createdAt}>{dates.format(new Date(item.createdAt))}</time>
-          <span>{statuses[item.status]}</span>
-          {item.reservedUntil && <span>Reserva hasta el <time dateTime={item.reservedUntil}>
-            {deadlines.format(new Date(item.reservedUntil))}
-          </time> (hora de Bogotá)</span>}
-          {item.token && <button type="button" className="member-data-button" onClick={() => {
-            setMessage('');
-            setLink(referralShareLink(window.location.origin, item.token));
-          }}>Volver a compartir</button>}
-        </li>)}
-      </ul> : <p>Todavía no has generado invitaciones.</p>}
+
+      <section className="member-referral-history" aria-labelledby="member-referral-history-title">
+        <div className="member-referral-history-heading">
+          <h3 id="member-referral-history-title">Historial de invitaciones</h3>
+          <button type="button" className="member-data-button" disabled={busy} onClick={() => setRevision(value => value + 1)}>
+            Actualizar historial
+          </button>
+        </div>
+        {data.history.length ? <ul>
+          {data.history.map((item, index) => <li key={index}>
+            <div>
+              <strong>Invitación {index + 1}</strong>
+              <span>{statuses[item.status]} · <time dateTime={item.createdAt}>{dates.format(new Date(item.createdAt))}</time></span>
+              {item.reservedUntil && <span>Reserva hasta el <time dateTime={item.reservedUntil}>
+                {deadlines.format(new Date(item.reservedUntil))}
+              </time> (hora de Bogotá)</span>}
+            </div>
+            {item.token && <button type="button" className="member-data-button" onClick={() => {
+              setMessage('');
+              showLink(item.token);
+            }}>Volver a compartir</button>}
+          </li>)}
+        </ul> : <p>Todavía no has generado invitaciones.</p>}
+      </section>
       <details>
         <summary>Condiciones del programa</summary>
         <p>Tu cuenta debe estar activa y confirmada. Tienes hasta {data.invitationLimit} invitaciones y puedes acumular hasta {data.limit} créditos durante la vida de la cuenta. Cada enlace admite un registro nuevo elegible y los cupos se conservan al pasar de mes o año.</p>
