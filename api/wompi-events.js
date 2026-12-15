@@ -6,7 +6,7 @@ export default async function handler(req,res) {
     return sendJson(res,405,{error:'Método inválido.'});
   }
   const config=wompiConfig();
-  if (!config.localSandbox || !config.configured) return sendJson(res,503,{error:'Wompi Sandbox no está disponible en local.'});
+  if (!config.checkoutEnabled) return sendJson(res,503,{error:'Wompi Sandbox no está disponible.'});
   const event=req.body;
   if (event?.environment!=='test' || !verifyWompiEvent(event,config.eventsSecret)) {
     return sendJson(res,401,{error:'Evento no auténtico.'});

@@ -2,7 +2,7 @@ import CreditPackageCards, {PackagePrice} from './CreditPackageCards.jsx';
 import {creditLabel} from '../supabase/publicationCredits.js';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Coins,X,RefreshCw,ExternalLink} from 'lucide-react';
-import {loadWompiWidget,sandboxWidgetOptions} from './wompiWidget.js';
+import {hostedSandboxCheckoutUrl,loadWompiWidget,sandboxWidgetOptions} from './wompiWidget.js';
 import WompiTopupHistory from './WompiTopupHistory.jsx';
 import ContactButton from './ContactButton.jsx';
 import {supabase} from '../supabase/supabaseClient';
@@ -14,9 +14,9 @@ import useCreditPackageCatalog from './useCreditPackageCatalog.js';
 
 const recoveryKey=(uid,reference)=>`mercaremate:wompi:${uid}:${reference}`;
 
-export default function WompiTopupDialog({onClose,onConfirmed,reference=null,transactionId=null,accountCredits=null,managed=false,initialOffer=null,onOrderChange}) {
- const enabled=LOCAL_WOMPI_SANDBOX;
- const {offers,error:catalogError,reload:reloadCatalog}=useCreditPackageCatalog(enabled&&!managed);
+export default function WompiTopupDialog({onClose,onConfirmed,reference=null,transactionId=null,accountCredits=null,managed=false,initialOffer=null,onOrderChange,hosted=false}) {
+ const enabled=LOCAL_WOMPI_SANDBOX||hosted;
+ const {offers,error:catalogError,reload:reloadCatalog}=useCreditPackageCatalog(enabled&&!managed,hosted);
  const [selection,setSelection]=useState(()=>initialOffer?{offer:initialOffer,requestId:crypto.randomUUID()}:null);
  const [recoveryId,setRecoveryId]=useState('');
  const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -104,6 +104,7 @@ export default function WompiTopupDialog({onClose,onConfirmed,reference=null,tra
  const openSandbox=async()=>{
   setBusy(true);setError('');
   try{
+   if(hosted){window.location.assign(hostedSandboxCheckoutUrl(data.checkoutUrl));return;}
    const options=sandboxWidgetOptions(data.checkoutUrl);
    const Widget=await loadWompiWidget();
    if(!mounted.current)return;
@@ -135,6 +136,7 @@ export default function WompiTopupDialog({onClose,onConfirmed,reference=null,tra
   <section role="dialog" aria-modal="true" aria-labelledby="wompi-topup-title" className="marketplace-surface marketplace-modal relative w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-lg bg-white p-5 shadow-xl" onClick={event=>event.stopPropagation()}>
    <button type="button" aria-label="Cerrar recarga" onClick={onClose} className="site-icon-close inline-flex items-center justify-center absolute right-2 top-2 h-11 w-11 text-gray-500"><X size={20}/></button>
    <h2 id="wompi-topup-title" className="pr-9 text-lg font-black text-gray-800">{accountCredits?'Mis créditos':'Recargar créditos'}</h2>
+   {hosted&&<p role="note" className="my-3 text-sm font-semibold text-forest-green">Wompi Sandbox · Sin dinero real. El saldo y los recibos son de prueba y están separados de tu cuenta comercial.</p>}
    {accountCredits&&<div className="my-4 rounded-2xl border border-green-100 bg-green-50 p-4">
     <p className="flex items-center gap-2 text-sm font-semibold text-green-900"><Coins size={20} aria-hidden="true"/>Créditos disponibles</p>
     {balanceError?<p role="alert" className="mt-2 text-sm text-red-700">{balanceError}</p>:<p role="status" className="mt-2 text-3xl font-black text-green-900">{balance===null?'Consultando…':balance}</p>}
@@ -145,7 +147,7 @@ export default function WompiTopupDialog({onClose,onConfirmed,reference=null,tra
      <h3 className="mb-3 font-bold">Confirma la compra de {creditLabel(selection.offer.credits)}</h3>
      {selection.offer.recommended&&<p className="mb-2 text-xs font-semibold text-amber-800">Paquete recomendado</p>}
      <PackagePrice offer={selection.offer}/>
-     <p className="mt-3 text-sm">Tus créditos nunca vencen. Úsalos para publicar, renovar o destacar. Vende sin comisiones ni cobros recurrentes.</p>
+     {!hosted&&<p className="mt-3 text-sm">Tus créditos nunca vencen. Úsalos para publicar, renovar o destacar. Vende sin comisiones ni cobros recurrentes.</p>}
      <p className="mt-2 text-xs text-gray-600">Pago de prueba sin dinero real. {WOMPI_MERCHANT_NOTICE}</p>
      <div className="mt-4 flex flex-wrap gap-3">
       <button type="button" onClick={chooseAgain} disabled={busy} className="min-h-11 font-semibold text-forest-green">Volver a paquetes</button>
@@ -155,7 +157,8 @@ export default function WompiTopupDialog({onClose,onConfirmed,reference=null,tra
      <h3 role="status" className="font-bold">{status}</h3>
      <p>{creditLabel(order.credits)} · {formatCOP(order.amount_in_cents/100)} COP</p>
      {payable&&<p className="mt-2 text-xs text-gray-600">Pago de prueba sin dinero real. {WOMPI_MERCHANT_NOTICE}</p>}
-     {approved&&<p>Saldo actual: {data.balance} créditos.</p>}
+     {approved&&<p>{hosted?'Saldo de prueba':'Saldo actual'}: {data.balance} créditos.</p>}
+     {hosted&&data.receipt&&<details className="mt-2"><summary>Recibo de prueba</summary><p>{data.receipt}</p></details>}
      {order.state==='pending'&&order.transaction_id&&<p>Estamos esperando la confirmación de Wompi. No repitas el pago.</p>}
      <p className="break-all">Referencia: {order.reference}</p>
      <div className="mt-3 flex flex-wrap gap-3">
@@ -183,7 +186,7 @@ export default function WompiTopupDialog({onClose,onConfirmed,reference=null,tra
      :offers?<CreditPackageCards offers={offers} disabled={busy} onSelect={offer=>{setError('');setSelection({offer,requestId:crypto.randomUUID()});}}/>
      :<p role="status">Consultando paquetes…</p>}
    </>}
-   {!managed&&<WompiTopupHistory environment={enabled?'test':'prod'} updatedAt={order} onInspect={enabled&&!busy?inspect:null}/>}
+   {!managed&&<WompiTopupHistory hosted={hosted} environment={enabled?'test':'prod'} updatedAt={order} onInspect={enabled&&!busy?inspect:null}/>}
    {(!enabled||order)&&<ContactButton className="text-sm font-semibold text-forest-green underline" subject="Consulta sobre recargas">Ayuda con recargas</ContactButton>}
   </section>
  </div>;

@@ -1,0 +1,120 @@
+[
+  {
+    "file": "confirm-signup.html",
+    "key": "confirmation",
+    "subject": "¡Bienvenido a Mercaremate! Confirma tu cuenta",
+    "title": "Te damos la bienvenida a Mercaremate",
+    "detail": "Confirma tu correo para activar tu cuenta y empezar a comprar, vender y donar sin comisiones. Una vez confirmes, puedes consultar tus créditos de bienvenida en Mis créditos.",
+    "note": "Si no creaste esta cuenta, puedes ignorar este correo.",
+    "action": "Confirmar mi cuenta"
+  },
+  {
+    "file": "reset-password.html",
+    "key": "recovery",
+    "subject": "Recupera tu acceso a Mercaremate",
+    "title": "Restablece tu contraseña",
+    "detail": "Recibimos una solicitud para cambiar tu contraseña. Abre el enlace para elegir una nueva.",
+    "note": "Si no solicitaste este cambio, ignora el correo. Tu contraseña seguirá igual.",
+    "action": "Restablecer contraseña"
+  },
+  {
+    "file": "change-email.html",
+    "key": "email_change",
+    "subject": "Confirma tu nuevo correo de Mercaremate",
+    "title": "Confirma el cambio de correo",
+    "detail": "Se solicitó cambiar el correo de tu cuenta a {{ .NewEmail }}. Confirma el cambio con el enlace correspondiente.",
+    "note": "Si no solicitaste el cambio, ignora este correo y contacta a soporte.",
+    "action": "Confirmar cambio de correo"
+  },
+  {
+    "file": "invite-user.html",
+    "key": "invite",
+    "subject": "Te invitaron a Mercaremate",
+    "title": "Acepta tu invitación",
+    "detail": "Recibiste una invitación para unirte a Mercaremate. Usa el enlace para aceptarla.",
+    "note": "Si no esperabas esta invitación, puedes ignorar el correo.",
+    "action": "Aceptar invitación"
+  },
+  {
+    "file": "magic-link.html",
+    "key": "magic_link",
+    "subject": "Tu enlace de acceso a Mercaremate",
+    "title": "Entra a Mercaremate",
+    "detail": "Usa el enlace para iniciar sesión o ingresa el código en la pantalla donde lo solicitaste.",
+    "note": "Si no solicitaste este acceso, puedes ignorar el correo.",
+    "action": "Iniciar sesión",
+    "otp": true
+  },
+  {
+    "file": "reauthentication.html",
+    "key": "reauthentication",
+    "subject": "{{ .Token }} es tu código de Mercaremate",
+    "title": "Verifica tu identidad",
+    "detail": "Ingresa este código en la pantalla donde se te solicitó la verificación.",
+    "note": "Nunca compartas este código. Si no lo solicitaste, ignora el correo.",
+    "otp": true
+  },
+  {
+    "file": "password-changed.html",
+    "key": "password_changed",
+    "subject": "Se cambió tu contraseña de Mercaremate",
+    "title": "Se cambió tu contraseña",
+    "detail": "La contraseña de tu cuenta de Mercaremate se cambió recientemente.",
+    "note": "Si no hiciste este cambio, restablece tu contraseña desde Mercaremate y contacta a soporte.",
+    "notification": true
+  },
+  {
+    "file": "email-changed.html",
+    "key": "email_changed",
+    "subject": "Se cambió tu correo de Mercaremate",
+    "title": "Se cambió tu correo",
+    "detail": "El correo de tu cuenta cambió de {{ .OldEmail }} a {{ .Email }}.",
+    "note": "Si no hiciste este cambio, contacta a soporte.",
+    "notification": true
+  },
+  {
+    "file": "phone-changed.html",
+    "key": "phone_changed",
+    "subject": "Se cambió tu teléfono de Mercaremate",
+    "title": "Se cambió tu teléfono",
+    "detail": "El teléfono de tu cuenta cambió de {{ .OldPhone }} a {{ .Phone }}.",
+    "note": "Si no hiciste este cambio, contacta a soporte.",
+    "notification": false
+  },
+  {
+    "file": "identity-linked.html",
+    "key": "identity_linked",
+    "subject": "Se vinculó un método de acceso a Mercaremate",
+    "title": "Se vinculó un método de acceso",
+    "detail": "Se vinculó {{ .Provider }} como método de acceso para la cuenta {{ .Email }}.",
+    "note": "Si no hiciste este cambio, contacta a soporte.",
+    "notification": true
+  },
+  {
+    "file": "identity-unlinked.html",
+    "key": "identity_unlinked",
+    "subject": "Se retiró un método de acceso a Mercaremate",
+    "title": "Se retiró un método de acceso",
+    "detail": "Se retiró {{ .Provider }} como método de acceso para la cuenta {{ .Email }}.",
+    "note": "Si no hiciste este cambio, contacta a soporte.",
+    "notification": true
+  },
+  {
+    "file": "factor-enrolled.html",
+    "key": "mfa_factor_enrolled",
+    "subject": "Se añadió un método de verificación en Mercaremate",
+    "title": "Se añadió un método de verificación",
+    "detail": "Se añadió el método de verificación {{ .FactorType }} a tu cuenta.",
+    "note": "Si no hiciste este cambio, contacta a soporte.",
+    "notification": true
+  },
+  {
+    "file": "factor-unenrolled.html",
+    "key": "mfa_factor_unenrolled",
+    "subject": "Se retiró un método de verificación en Mercaremate",
+    "title": "Se retiró un método de verificación",
+    "detail": "Se retiró el método de verificación {{ .FactorType }} de tu cuenta.",
+    "note": "Si no hiciste este cambio, contacta a soporte.",
+    "notification": true
+  }
+]

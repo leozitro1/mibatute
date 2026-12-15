@@ -1,0 +1,164 @@
+import { useEffect, useRef, useState } from 'react';
+import { MessageCircle, Package } from 'lucide-react';
+import { supabase } from '../supabase/supabaseClient';
+import { formatCOP } from '../config/creditPricing.js';
+import { listenMarketSignals } from './marketSignals.js';
+import PurchaseRequestDecision from './PurchaseRequestDecision.jsx';
+import { resolvePurchaseRequest } from '../supabase/purchaseRequestDecision.js';
+import ReputationDialog from './ReputationDialog.jsx';
+import RatingExperience from './RatingExperience.jsx';
+import ChatSaleInventory from './ChatSaleInventory.jsx';
+import SaleSafetyButton from './SaleSafetyButton.jsx';
+import ProfileRatingAction from './ProfileRatingAction.jsx';
+import ProfileListFilters from './ProfileListFilters.jsx';
+import { DEFAULT_SALES_FILTERS } from './profileFilters.js';
+import './ProfileSales.css';
+
+const filters = [
+  ['all', 'Todas'], ['pending', 'Pendientes'], ['negotiating', 'En negociación'],
+  ['finished', 'Finalizadas'], ['canceled', 'Canceladas'],
+];
+const labels = { pending: 'Pendiente', negotiating: 'En negociación', finished: 'Finalizada', canceled: 'Cancelada' };
+const outcomes = { rejected: 'Solicitud rechazada', expired: 'Solicitud vencida', unavailable: 'Sin unidades disponibles',
+  price_changed: 'Precio actualizado', canceled: 'Solicitud cancelada' };
+const date = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' });
+const deadline = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' });
+const articleOf = row => ({ id: row.article_id, title: row.title, image: row.image_url });
+const saleAmount = row => row.unit_price == null ? 'Sin valor registrado' : formatCOP(row.quantity * Number(row.unit_price));
+
+export function SellerSaleRow({ row, readOnly, onDetails, onDecision, onChat, onRate }) {
+  const pending = row.state === 'pending';
+  const expires = Date.parse(row.purchase_request?.expires_at);
+  return <li className="profile-compact-row">
+    <span className="profile-row-photo">
+      {row.image_url ? <img src={row.image_url} alt="" loading="lazy" />
+        : <span className="profile-sale-placeholder"><Package size={21} aria-hidden="true" /></span>}
+    </span>
+    <div className="profile-compact-content">
+      <h4>{row.title}</h4>
+      <div className="profile-row-summary">
+        <strong className="profile-row-price">{saleAmount(row)}</strong>
+        <span className="profile-state-chip" data-state={row.state}>{labels[row.state]}</span>
+      </div>
+      <p className="profile-row-metadata">{row.other_name} · {row.quantity} {row.quantity === 1 ? 'unidad' : 'unidades'}</p>
+      {pending && Number.isFinite(expires) && <p className="profile-row-metadata">Responde antes del <time dateTime={row.purchase_request.expires_at}>
+        {deadline.format(expires)}
+      </time></p>}
+    </div>
+    <div className="profile-compact-actions" aria-label="Acciones de la venta">
+      {pending && row.purchase_request && !readOnly && <>
+        <button type="button" className="profile-row-primary" onClick={() => onDecision(row,'accept')}>Aceptar</button>
+        <button type="button" className="profile-row-message" onClick={() => onDecision(row,'reject')}>Rechazar</button>
+      </>}
+      {row.can_rate && !readOnly && <ProfileRatingAction rated={false} label="Calificar al comprador" onClick={() => onRate(row)} />}
+      <button type="button" className={row.can_rate || (pending && row.purchase_request && !readOnly) ? "profile-row-message" : "profile-row-primary"} onClick={() => onDetails(row)}>
+        {row.state === 'negotiating' && !readOnly ? 'Gestionar negociación' : 'Ver detalle'}
+      </button>
+      {row.chat_available && (!pending || (!row.purchase_request && !readOnly)) && <button type="button" className="profile-row-message"
+        aria-label={pending ? 'Abrir negociación' : 'Abrir conversación'} title={pending ? 'Abrir negociación' : 'Abrir conversación'}
+        onClick={() => onChat(row)}><MessageCircle size={17} aria-hidden="true" /></button>}
+    </div>
+  </li>;
+}
+
+export default function ProfileSales({ userId, readOnly, onOpenChat, onRefreshCount, target }) {
+  const [selection,setSelection]=useState({...DEFAULT_SALES_FILTERS,page:1});
+  const [query,setQuery]=useState('');
+  const [ignoredTarget,setIgnoredTarget]=useState(null);
+  const [data,setData]=useState(null), [error,setError]=useState(''), [revision,setRevision]=useState(0);
+  const [message,setMessage]=useState(''), [details,setDetails]=useState(null), [rating,setRating]=useState(null);
+  const [decision,setDecision]=useState(null), [busy,setBusy]=useState(false);
+  const lock=useRef(false);
+  const focusTarget=target && target!==ignoredTarget ? target : null;
+  const chatId=focusTarget?.purchaseChatId ?? null;
+  const articleId=focusTarget?.articleId ?? null;
+  const buyerId=focusTarget?.buyerId ?? null;
+  const {status,search,activity,sort,page}=selection;
+  useEffect(()=>{
+    const timer=setTimeout(()=>setQuery(search.trim()),220);
+    return ()=>clearTimeout(timer);
+  },[search]);
+  const readKey=JSON.stringify([status,page,chatId,articleId,buyerId,query,activity,sort,revision]);
+  useEffect(()=>{
+    const controller=new AbortController();
+    supabase.rpc('profile_seller_sales',{
+      p_status:status,p_page:page,p_chat:chatId,p_article:articleId,p_buyer:buyerId,p_search:query,
+      p_activity:activity,p_sort:sort,
+    })
+      .abortSignal(controller.signal).then(({data:result,error:failure})=>{
+        if(controller.signal.aborted)return;
+        setError(failure ? 'No se pudieron cargar tus ventas. Intenta actualizar.' : '');
+        setData({key:readKey,rows:result?.rows ?? [],hasMore:!!result?.hasMore,count:result?.count ?? 0,total:result?.total ?? 0});
+      });
+    return ()=>controller.abort();
+  },[status,page,chatId,articleId,buyerId,query,activity,sort,readKey]);
+  useEffect(()=>{
+    let timer;
+    const stop=listenMarketSignals(signal=>{
+      if(signal.uid!==userId || !['chat','article','sale_safety','reconnect'].includes(signal.kind))return;
+      clearTimeout(timer);timer=setTimeout(()=>setRevision(value=>value+1),250);
+    });
+    return ()=>{clearTimeout(timer);stop();};
+  },[userId]);
+
+  const refresh=()=>{setError('');setRevision(value=>value+1);onRefreshCount();};
+  const changeFilters=update=>{
+    setIgnoredTarget(target);setError('');setMessage('');
+    setSelection(previous=>({...(typeof update==='function' ? update(previous) : update),page:1}));
+  };
+  const changePage=page=>{setError('');setSelection(previous=>({...previous,page}));};
+  const openChat=row=>onOpenChat?.({
+    article:articleOf(row),buyerId:row.buyer_id,chatId:row.chat_id,fromInbox:row.state!=='pending',integrated:false,
+  });
+  async function decide() {
+    if(!decision || lock.current)return;
+    lock.current=true;setBusy(true);setMessage('');
+    try {
+      const {row,action}=decision;
+      const {accepted,message:notice}=await resolvePurchaseRequest({...row,interested_units:row.quantity},action);
+      setDecision(null);setDetails(null);setMessage(notice);refresh();
+      if(accepted)await openChat({...row,state:'negotiating'});
+    } catch(failure){setMessage(failure.message);}
+    finally{lock.current=false;setBusy(false);}
+  }
+
+  const waiting=data?.key!==readKey;
+  const current=waiting ? [] : data.rows;
+  return <>
+    <ProfileListFilters value={selection} onChange={changeFilters} salesStates={filters}
+      count={data?.count ?? 0} total={data?.total ?? 0} />
+    <section className="profile-sales" aria-label="Operaciones como vendedor">
+      {readOnly && <p role="status">Tus ventas están disponibles en modo de solo lectura.</p>}
+      {error && <p role="alert">{error} <button type="button" className="profile-row-message" onClick={refresh}>Reintentar</button></p>}
+      {message && !decision && <p role="status">{message}</p>}
+      {waiting ? <p role="status">Cargando ventas…</p> : !error && (current.length ? <ul className="profile-sales-list">
+        {current.map(row=><SellerSaleRow key={row.id} row={row} readOnly={readOnly} onDetails={setDetails}
+          onDecision={(row,action)=>{setMessage('');setDecision({row:{...row,interested_units:row.quantity},action});}}
+          onChat={openChat} onRate={setRating} />)}
+      </ul> : <p>{focusTarget ? 'La operación ya no está disponible.' : 'No hay ventas con esos filtros.'}</p>)}
+      {!focusTarget && (page>1 || data?.hasMore) && <nav className="user-conversations-pages" aria-label="Páginas de ventas">
+        <button type="button" disabled={waiting || page===1} onClick={()=>changePage(page-1)}>Anterior</button>
+        <span>Página {page}</span>
+        <button type="button" disabled={waiting || !data?.hasMore} onClick={()=>changePage(page+1)}>Siguiente</button>
+      </nav>}
+      {details && <ReputationDialog title="Detalle de la operación" onClose={()=>setDetails(null)}>
+        <p><strong>{details.title}</strong> · {details.other_name}</p>
+        <p>{details.quantity} {details.quantity===1?'unidad':'unidades'} · {saleAmount(details)}</p>
+        <p>{outcomes[details.purchase_request?.outcome] || labels[details.state]}{details.activity_at && <> · {date.format(new Date(details.activity_at))}</>}</p>
+        {details.reason && <p>{details.reason}</p>}
+        {details.state==='negotiating' && details.chat_available && <>
+          {details.direct_sale && details.reservation ? <ChatSaleInventory chat={{id:details.chat_id,seller_id:userId}}
+            article={articleOf(details)} userId={userId} canAct={!readOnly}
+            embeddedReservation={details.reservation} onInventoryChange={()=>{setDetails(null);refresh();}} />
+            : !details.direct_sale && !readOnly && <SaleSafetyButton articleId={details.article_id} chatId={details.chat_id}
+              title={details.title} canMarkDelivered onUpdated={refresh} label="Gestionar reserva" />}
+          <button type="button" className="member-data-button" onClick={()=>{setDetails(null);void openChat(details);}}>Abrir conversación</button>
+        </>}
+      </ReputationDialog>}
+      {decision && <PurchaseRequestDecision decision={decision} busy={busy} error={message}
+        onClose={()=>{setDecision(null);setMessage('');}} onConfirm={decide} />}
+      {rating && <RatingExperience article={articleOf(rating)} reservation={rating.reservation}
+        onClose={()=>setRating(null)} onSubmitted={refresh} />}
+    </section>
+  </>;
+}

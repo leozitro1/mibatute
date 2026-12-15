@@ -1,4 +1,5 @@
 import SaleInventory from './SaleInventory.jsx';
+import { isPublicationExpired } from './articleLifetime.js';
 import ProfileAvatar from './ProfileAvatar.jsx';
 // src/components/ManageArticleModal.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -60,6 +61,7 @@ export default function ManageArticleModal({
   user,
   onOpenChat, // opcional
   onAcquireCredits,
+  inventoryManagementOnly = false,
   onCancelSaleSuccess, // opcional: para refrescar lista (ej: load())
 }) {
   const dialogRef = useRef(null);
@@ -100,6 +102,9 @@ export default function ManageArticleModal({
   const isEntregado = estado === "entregado";
 
   const buyerId = article?.buyer_id || article?.buyerId || null;
+  const expiredWithoutSales = (estado === "vencido" || isPublicationExpired(article))
+    && !isReservado && !isEntregado && estado !== "en_revision"
+    && !buyerId && !(article?.inventory_reserved > 0) && !(article?.inventory_sold > 0);
 
   const winnerIdFromArticle =
     article?.ganador_id || article?.winner_id || article?.winnerUid || article?.recipient_id || null;
@@ -417,12 +422,13 @@ export default function ManageArticleModal({
   const winnerNombre = winnerVisible?.nombre || "Ganador";
   const winnerFoto = winnerVisible?.foto_url || "";
 
+  const showReservation = !inventoryManagementOnly && !expiredWithoutSales;
   const managementContent = (
-    <section className="mt-5 border-t border-gray-200 pt-5" aria-label={isVenta ? 'Reserva de la venta' : 'Postulaciones'} data-management-body>
-      {isVenta && article.inventory_limit != null && <SaleInventory key={article.id} article={article} onChange={onCancelSaleSuccess} onAcquireCredits={onAcquireCredits} />}
-      <h3 className="mb-3 text-sm font-semibold text-gray-700">{isVenta ? 'Reserva de la venta' : 'Postulaciones'}</h3>
+    <section className="mt-5 border-t border-gray-200 pt-5" aria-label={isVenta ? (showReservation ? 'Reserva de la venta' : 'Inventario de la publicación') : 'Postulaciones'} data-management-body>
+      {isVenta && article.inventory_limit != null && <SaleInventory key={article.id} article={article} allowExternalSale={inventoryManagementOnly} onChange={onCancelSaleSuccess} onAcquireCredits={onAcquireCredits} />}
+      {(!isVenta || showReservation) && <h3 className="mb-3 text-sm font-semibold text-gray-700">{isVenta ? 'Reserva de la venta' : 'Postulaciones'}</h3>}
       {!isVenta && !winnerId && <p className="mb-3 text-xs text-gray-500" aria-live="polite">{loading ? 'Cargando postulaciones…' : `${postulados.length} ${postulados.length === 1 ? 'postulación' : 'postulaciones'}`}</p>}
-          {isVenta ? (
+          {isVenta ? showReservation && (
             <div>
               {buyerId && (isReservado || isEntregado) && (
                 <div className="mb-4 flex items-center gap-3 border-b border-gray-100 pb-4">
@@ -602,6 +608,7 @@ export default function ManageArticleModal({
   return <ProductDetail item={article} user={user} isOpen={isOpen} onClose={onClose}
     managementContent={managementContent} closeDisabled={savingWinner} surfaceRef={dialogRef}
     onSurfaceKeyDown={event => {
+      if (event.target.closest('dialog[open]')) return;
       if (event.key === 'Escape' && !savingWinner) onClose?.();
       if (event.key !== 'Tab') return;
       const controls = [...event.currentTarget.querySelectorAll('button:not(:disabled), [href], input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]')];

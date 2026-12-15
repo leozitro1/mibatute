@@ -1,7 +1,6 @@
 import process from 'node:process';
 import {Buffer} from 'node:buffer';
 import {OFFICIAL_SITE_ORIGIN} from '../src/seo/publicSite.js';
-import {PAID_TOPUPS_ENABLED} from '../src/config/availability.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
@@ -9,15 +8,14 @@ export const sha256 = value => createHash('sha256').update(value).digest('hex');
 
 export function wompiConfig(env = process.env) {
   const environment = env.WOMPI_ENVIRONMENT || 'test';
-  const prefix = environment === 'prod' ? 'prod' : 'test';
   const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
   const anonKey = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY;
-  const configured = env.WOMPI_ENABLED === 'true' && ['test','prod'].includes(environment) && !!url && !!anonKey
-    && env.WOMPI_PUBLIC_KEY?.startsWith(`pub_${prefix}_`)
-    && env.WOMPI_PRIVATE_KEY?.startsWith(`prv_${prefix}_`)
-    && env.WOMPI_INTEGRITY_SECRET?.startsWith(`${prefix}_integrity_`)
-    && env.WOMPI_EVENTS_SECRET?.startsWith(`${prefix}_events_`)
-    && !!env.SUPABASE_SERVICE_ROLE_KEY;
+  const configured = env.WOMPI_ENABLED === 'true' && environment === 'test' && !!url && !!anonKey
+    && env.WOMPI_PUBLIC_KEY?.startsWith('pub_test_')
+    && env.WOMPI_PRIVATE_KEY?.startsWith('prv_test_')
+    && env.WOMPI_INTEGRITY_SECRET?.startsWith('test_integrity_')
+    && env.WOMPI_EVENTS_SECRET?.startsWith('test_events_')
+    && !!(env.SUPABASE_SERVICE_ROLE_KEY || env.WOMPI_SANDBOX_SUPABASE_SERVICE_ROLE_KEY);
   let localSandbox=false,returnOrigin=OFFICIAL_SITE_ORIGIN;
   try {
     const backend=new URL(url),origin=new URL(env.WOMPI_RETURN_ORIGIN||'http://127.0.0.1:5174');
@@ -25,11 +23,35 @@ export function wompiConfig(env = process.env) {
     localSandbox=env.WOMPI_LOCAL_SANDBOX==='true'&&environment==='test'&&loopback(backend.hostname)&&loopback(origin.hostname)&&['http:','https:'].includes(origin.protocol);
     if(localSandbox)returnOrigin=origin.origin;
   }catch { /* Missing or invalid local configuration never enables the sandbox. */ }
-  return { environment, configured: !!configured, checkoutEnabled:PAID_TOPUPS_ENABLED||localSandbox, localSandbox, returnOrigin, url, anonKey,
+  const hosted = !localSandbox && hostedSandboxConfig(env, url, anonKey);
+  const enabled = !!configured && (localSandbox ? !!env.SUPABASE_SERVICE_ROLE_KEY : !!hosted);
+  return { environment, configured: !!configured, checkoutEnabled: enabled, localSandbox, hosted, returnOrigin,
+    url: hosted ? hosted.url : url, anonKey: hosted ? hosted.anonKey : anonKey,
     publicKey: env.WOMPI_PUBLIC_KEY, privateKey: env.WOMPI_PRIVATE_KEY,
     integritySecret: env.WOMPI_INTEGRITY_SECRET, eventsSecret: env.WOMPI_EVENTS_SECRET,
-    serviceKey: env.SUPABASE_SERVICE_ROLE_KEY,
-    apiUrl: environment === 'prod' ? 'https://production.wompi.co/v1' : 'https://sandbox.wompi.co/v1' };
+    serviceKey: hosted ? hosted.serviceKey : env.SUPABASE_SERVICE_ROLE_KEY,
+    apiUrl: 'https://sandbox.wompi.co/v1' };
+}
+
+function hostedSandboxConfig(env, productionUrl, productionAnonKey) {
+  if (env.WOMPI_HOSTED_SANDBOX !== 'true' || env.WOMPI_ENVIRONMENT !== 'test') return null;
+  try {
+    const production = new URL(productionUrl);
+    const sandbox = new URL(env.WOMPI_SANDBOX_SUPABASE_URL);
+    const anonKey = env.WOMPI_SANDBOX_SUPABASE_ANON_KEY;
+    const serviceKey = env.WOMPI_SANDBOX_SUPABASE_SERVICE_ROLE_KEY;
+    const proxyToken = env.WOMPI_SANDBOX_PROXY_TOKEN;
+    const testerId = env.WOMPI_SANDBOX_TESTER_ID;
+    const email = env.WOMPI_SANDBOX_ACCOUNT_EMAIL;
+    const password = env.WOMPI_SANDBOX_ACCOUNT_PASSWORD;
+    if (production.protocol !== 'https:' || !production.hostname.endsWith('.supabase.co')
+        || sandbox.protocol !== 'https:' || !sandbox.hostname.endsWith('.trycloudflare.com')
+        || sandbox.href !== sandbox.origin + '/' || sandbox.origin === production.origin
+        || !/^[a-f0-9]{64}$/.test(proxyToken || '') || !anonKey || !serviceKey || anonKey === productionAnonKey || anonKey === serviceKey
+        || serviceKey === env.SUPABASE_SERVICE_ROLE_KEY || !email || !password
+        || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(testerId || '')) return null;
+    return { productionUrl:production.origin, productionAnonKey, url:sandbox.origin, anonKey, serviceKey, proxyToken, testerId,email,password };
+  } catch { return null; }
 }
 
 export function checkoutUrl(order, config) {
@@ -74,11 +96,32 @@ export function sendJson(res, status, body) {
 export async function authenticatedClient(req, config) {
   const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
   if (!token) return null;
-  const client = createClient(config.url,config.anonKey, {
-    global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const auth = { persistSession: false, autoRefreshToken: false };
+  const hosted = config.hosted;
+  const client = createClient(hosted ? hosted.productionUrl : config.url,
+    hosted ? hosted.productionAnonKey : config.anonKey, {
+      global: { headers: { Authorization: `Bearer ${token}` } }, auth,
+    });
   const { data,error } = await client.auth.getUser(token);
-  return !error && data?.user?.id ? client : null;
+  if (error || !data?.user?.id) return null;
+  if (!hosted) return client;
+  if (data.user.id !== hosted.testerId || !data.user.email_confirmed_at) return null;
+
+  // Production Auth identifies the tester. All package, order and ledger operations
+  // use the isolated account and its own project keys.
+  const sandbox = createClient(config.url,config.anonKey,{auth,global:{fetch:sandboxFetch(hosted)}});
+  const result = await sandbox.auth.signInWithPassword({email:hosted.email,password:hosted.password});
+  if (result.error || !result.data.session) throw new Error('Sandbox session unavailable');
+  return sandbox;
+}
+
+function sandboxFetch(hosted) {
+  return async (url, options={}) => {
+    if (new URL(url).origin!==hosted.url) throw new Error('Unexpected Sandbox destination');
+    const headers=new Headers(options.headers);
+    headers.set('x-mercaremate-sandbox-proxy',hosted.proxyToken);
+    return fetch(url,{...options,headers,redirect:'error',signal:options.signal??AbortSignal.timeout(10000)});
+  };
 }
 
 export function validWompiTransactionId(value) {
@@ -86,6 +129,9 @@ export function validWompiTransactionId(value) {
 }
 
 export async function verifySandboxPayment(config, transactionId, expectedReference=null) {
+  if (!config.checkoutEnabled || (!config.localSandbox && !config.hosted)) {
+    throw new Error('Sandbox settlement requires an isolated backend');
+  }
   const response = await fetch(`${config.apiUrl}/transactions/${encodeURIComponent(transactionId)}`, {
     headers: { Authorization: `Bearer ${config.privateKey}`, Accept: 'application/json' },
     signal: AbortSignal.timeout(10000),
@@ -93,7 +139,8 @@ export async function verifySandboxPayment(config, transactionId, expectedRefere
   if (!response.ok) throw new Error('Wompi verification failed');
   const {data:transaction} = await response.json();
   if (transaction?.id !== transactionId) throw new Error('Wompi returned another transaction');
-  const admin = createClient(config.url,config.serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
+  const admin = createClient(config.url,config.serviceKey,{auth:{persistSession:false,autoRefreshToken:false},
+    ...(config.hosted?{global:{fetch:sandboxFetch(config.hosted)}}:{})});
   const {data,error} = await admin.rpc('reconcile_wompi_sandbox',{
     p_order_reference: expectedReference ?? transaction.reference ?? null,
     p_provider_reference: transaction.reference ?? null,

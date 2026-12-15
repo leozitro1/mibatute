@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { deliverNotifications } from '../server/emailNotifications.js';
-import { EMAIL_PREVIEWS } from '../src/email/templates.js';
+import { DELIVERY_PREVIEWS } from '../src/email/templates.js';
 import { SITE_URL } from '../src/seo/publicSite.js';
 
 const mailpit = 'http://127.0.0.1:54324';
 const sample = randomUUID();
 const sender = 'stage11@example.test';
-const events = EMAIL_PREVIEWS.filter(item => ['published', 'request', 'sale'].includes(item.kind))
+const events = DELIVERY_PREVIEWS.filter(item => !['published','credits_purchase'].includes(item.kind))
   .map((item, index) => ({ ...item, id: `${sample}-${index}`, to: `stage11-${index}-${sample}@example.test` }));
 const queue = events.map(item => ({ item, state: 'pending' }));
 const deliveries = new Map();
@@ -39,7 +39,7 @@ const resendMock = async (url, init) => {
   assert.deepEqual(payload.to, [expected.to]);
   assert.equal(payload.from, sender);
   assert.equal(payload.subject, 'Mercaremate · ' + expected.title);
-  assert.ok(payload.text.includes(expected.detail));
+  if (expected.detail) assert.ok(payload.text.includes(expected.detail));
   assert.ok(payload.text.includes(new URL('/', SITE_URL).href));
   const response = await callMailpit('/api/v1/send', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -57,7 +57,7 @@ const resendMock = async (url, init) => {
 };
 try {
   const options = { client, apiKey: 'mock-local-stage11', from: sender, fetcher: resendMock };
-  const first = await deliverNotifications(options);
+  const first = await deliverNotifications({ ...options, max: events.length });
   const second = await deliverNotifications(options);
   assert.deepEqual(first, { sent: events.length, failed: 0 });
   assert.deepEqual(second, { sent: 0, failed: 0 });
@@ -68,8 +68,8 @@ try {
     const message = await response.json();
     assert.equal(message.To[0].Address, events[index].to);
     assert.equal(message.Subject, 'Mercaremate · ' + events[index].title);
-    assert.ok(message.Text.includes(events[index].detail));
-    assert.ok(message.HTML.includes('href="' + new URL('/', SITE_URL).href + '"'));
+    if (events[index].detail) assert.ok(message.Text.includes(events[index].detail));
+    assert.ok(message.HTML.includes(new URL('/', SITE_URL).href + '?aviso='));
   }
   console.log(JSON.stringify({ captured: messages.length, duplicateOnSecondDispatch: second.sent,
     subjects: events.map(item => item.title), provider: 'Resend simulado → Mailpit local' }));

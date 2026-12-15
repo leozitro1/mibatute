@@ -46,6 +46,7 @@ import {
   MessageCircle,
   MessageSquare,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   BadgeCheck,
   Gift,
@@ -69,6 +70,7 @@ import {
 } from "lucide-react";
 import useLocations from "../data/useLocations.js";
 import ManageArticleModal from "./ManageArticleModal";
+import ProfileSales from './ProfileSales.jsx';
 import ApplicantRow from './ApplicantRow.jsx';
 import ProfileListFilters from "./ProfileListFilters";
 import RescueLimits from './RescueLimits.jsx';
@@ -81,7 +83,7 @@ import usePublicationClock from './usePublicationClock.js';
 import { isPublicationUnavailable } from './articleLifetime.js';
 import ProfilePagination from "./ProfilePagination";
 import { paginateProfileItems } from "./profilePageData";
-import { DEFAULT_PROFILE_FILTERS, filterProfileItems, isProfileInventoryExhausted, canRateProfileArticle, hasPendingProfileRequest, hasPendingPurchaseRequest } from "./profileFilters";
+import { DEFAULT_PROFILE_FILTERS, filterProfileItems, isProfileInventoryExhausted, canRateProfileArticle, hasPendingProfileRequest } from "./profileFilters";
 
 // ✅ IMPORT CORRECTO
 import {
@@ -971,6 +973,29 @@ export default function UserProfile({
 }) {
   const publicationNow = usePublicationClock();
   const [section, setSection] = useState('publicaciones');
+  const [salesTarget,setSalesTarget] = useState(null);
+  const [salesCount,setSalesCount] = useState(null);
+  const [salesRevision,setSalesRevision] = useState(0);
+  const refreshSalesCount=useCallback(()=>setSalesRevision(value=>value+1),[]);
+  const salesUid=user?.id;
+  useEffect(()=>{
+    if(!salesUid)return;
+    const controller=new AbortController();
+    supabase.rpc('profile_pending_sales').abortSignal(controller.signal).then(({data,error})=>{
+      if(!controller.signal.aborted && !error)setSalesCount({uid:salesUid,total:data});
+    });
+    return ()=>controller.abort();
+  },[salesUid,salesRevision]);
+  useEffect(()=>{
+    let timer;
+    const stop=listenMarketSignals(signal=>{
+      if(signal.uid!==salesUid || !['chat','reconnect'].includes(signal.kind))return;
+      clearTimeout(timer);timer=setTimeout(refreshSalesCount,250);
+    });
+    const visible=()=>{if(!document.hidden)refreshSalesCount();};
+    document.addEventListener('visibilitychange',visible);
+    return ()=>{clearTimeout(timer);stop();document.removeEventListener('visibilitychange',visible);};
+  },[salesUid,refreshSalesCount]);
   const [personalOpened, setPersonalOpened] = useState(false);
   const accountBadges = useAccountBadges(user?.id, notificationTarget?.receiptId);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -1005,7 +1030,8 @@ export default function UserProfile({
   useEffect(() => {
     if (!notificationTarget) return;
     if (notificationTarget.tab === 'datos') setPersonalOpened(true);
-    if (['publicaciones', 'rescates', 'buzon', 'creditos', 'datos'].includes(notificationTarget.tab)) setSection(notificationTarget.receiptKind === 'support' ? 'soporte' : notificationTarget.tab);
+    if (notificationTarget.tab === 'ventas') {setSalesTarget(notificationTarget);refreshSalesCount();}
+    if (['publicaciones', 'ventas', 'donaciones', 'rescates', 'buzon', 'creditos', 'datos'].includes(notificationTarget.tab)) setSection(notificationTarget.receiptKind === 'support' ? 'soporte' : notificationTarget.tab);
     if (notificationTarget.tab === 'buzon') {
       setInboxTab(notificationTarget.inboxView || 'system');
       setSysMsgModal(null);
@@ -1014,7 +1040,7 @@ export default function UserProfile({
     if (notificationTarget.tab === 'creditos' || notificationTarget.receiptMessageId) return;
     setPublicationFilters({ ...DEFAULT_PROFILE_FILTERS });
     setRescateFilters({ ...DEFAULT_PROFILE_FILTERS });
-  }, [notificationTarget, onExitConversations]);
+  }, [notificationTarget, onExitConversations, refreshSalesCount]);
   const [publicationFilters, setPublicationFilters] = useState(() => ({ ...DEFAULT_PROFILE_FILTERS }));
   const [rescateFilters, setRescateFilters] = useState({ ...DEFAULT_PROFILE_FILTERS });
   const [donationFilters, setDonationFilters] = useState(() => ({
@@ -1720,7 +1746,7 @@ export default function UserProfile({
   const filteredPublications = useMemo(() => filterProfileItems(publications, donationView ? { ...offeredFilters, type: 'donacion' } : offeredFilters, {
     unread: unreadByArticulo, notifications: notifByArticulo, chats: hasChatOwnerByArticulo,
     posts: hasPostulacionesByArticulo, overrides: articuloOverridesById,
-    rated: yaCalifique, userId: user?.id, now: publicationNow,
+    rated: yaCalifique, userId: user?.id, now: publicationNow, publicationAdministration: !donationView,
   }), [publications, offeredFilters, donationView, unreadByArticulo, notifByArticulo, hasChatOwnerByArticulo,
     hasPostulacionesByArticulo, articuloOverridesById, yaCalifique, user?.id, publicationNow]);
 
@@ -2396,9 +2422,8 @@ export default function UserProfile({
   const pendingProfileRatings = section === 'reputacion' && ratingsLoaded ? [
     ...publications.map(getArtEffective).flatMap(article => {
       const articleId = getArticuloId(article);
-      if (!articleId || yaCalifique.has(String(articleId)) || !canRateProfileArticle(article)) return [];
-      const reviewedId = isVentaArticulo(article) ? article.buyer_id || article.buyerId
-        : article.ganador_id || article.winner_id || article.winnerUid || article.recipient_id;
+      if (!articleId || isVentaArticulo(article) || yaCalifique.has(String(articleId)) || !canRateProfileArticle(article)) return [];
+      const reviewedId = article.ganador_id || article.winner_id || article.winnerUid || article.recipient_id;
       return [{ article, articleId, reviewedId, role: 'vendedor' }];
     }),
     ...rescatesSorted.flatMap(row => {
@@ -2410,14 +2435,15 @@ export default function UserProfile({
     }),
   ] : [];
 
-  const pendingPurchaseCount = publications.filter(article => hasPendingPurchaseRequest(getArtEffective(article), publicationNow)).length;
+  const pendingPurchaseCount = salesCount?.uid === user.id ? salesCount.total : 0;
   const navigation = [
     ['Mi actividad', [
-      ['publicaciones', 'Mis publicaciones', Package, pubNotifCount + pendingPurchaseCount],
+      ['publicaciones', 'Mis publicaciones', Package],
+      ['ventas', 'Mis ventas', CircleDollarSign, pendingPurchaseCount],
       ['buzon', 'Mensajes', MessageCircle, inboxUnreadCount],
       ['rescates', 'Mis compras', ShoppingBag, rescNotifCount],
       ['favoritos', 'Favoritos', Heart],
-      ['donaciones', 'Donaciones', HandHeart],
+      ['donaciones', 'Donaciones', HandHeart, pubNotifCount],
     ]],
     ['Mi cuenta', [
       ['creditos', 'Mis créditos', CircleDollarSign],
@@ -2434,6 +2460,7 @@ export default function UserProfile({
   const caption = referralView ? 'Invita y gana' : navigation.flatMap(([, links]) => links).find(([id]) => id === selectedSection)?.[1];
   const selectSection = (id, focusHeading = false) => {
     setSection(id);
+    if (id === 'ventas') {setSalesTarget(null);refreshSalesCount();}
     if (id === 'datos') setPersonalOpened(true);
     if (moreOpen || focusHeading) requestAnimationFrame(() => sectionHeadingRef.current?.focus());
     setMoreOpen(false);
@@ -2517,9 +2544,9 @@ export default function UserProfile({
             moreButtonRef.current?.focus();
           }}>
             <div className="member-mobile-primary">
-              {navigation[0][1].slice(0, 3).map((link, index) => navButton(link, ['Publicaciones', 'Mensajes', 'Compras'][index]))}
+              {navigation[0][1].slice(0, 4).map((link, index) => navButton(link, ['Publicaciones', 'Mis ventas', 'Mensajes', 'Compras'][index]))}
               <button ref={moreButtonRef} type="button" className="member-nav-link"
-                data-secondary-active={!['publicaciones', 'buzon', 'rescates'].includes(section)} aria-expanded={moreOpen}
+                data-secondary-active={!['publicaciones', 'ventas', 'buzon', 'rescates'].includes(section)} aria-expanded={moreOpen}
                 aria-controls="member-more" onClick={() => setMoreOpen(open => !open)}>
                 <Menu size={17} aria-hidden="true" /><span>Más</span>
               </button>
@@ -2528,7 +2555,7 @@ export default function UserProfile({
               {navigation.map(([label, links], index) => (
                 <div className="member-nav-group" key={label}>
                   <p>{label}</p>
-                  {(index === 0 ? links.slice(3) : links).map(link => navButton(link))}
+                  {(index === 0 ? links.slice(4) : links).map(link => navButton(link))}
                 </div>
               ))}
               <button type="button" className="member-nav-link member-logout" onClick={onLogout}>
@@ -2561,20 +2588,22 @@ export default function UserProfile({
                   verified={accountBadges.verified} sellerRegistered={accountBadges.sellerRegistered} />
                   : <p role="status">{accountBadges?.error ? 'No se pudieron consultar los estados de la cuenta.' : 'Consultando estados de la cuenta…'}</p>}
               </section>
-              <details>
-                <summary className="member-data-button">
-                  Calificaciones pendientes <ChevronDown size={16} aria-hidden="true" />
-                </summary>
-                {!ratingsLoaded ? <p role="status">No hay información de calificaciones pendientes disponible todavía.</p> : <>
+              <ProfileDisclosure title="Calificaciones pendientes" icon={ClipboardCheck}>
+                {!ratingsLoaded ? <p className="member-rating-note" role="status">Las calificaciones pendientes aún no están disponibles.</p> : <>
                   {pendingProfileRatings.length > 0 ? <ul className="member-rating-list">
                     {pendingProfileRatings.map(({ article, reviewedId, role, articleId }) => <li key={`${role}:${articleId}`}>
                       <div><strong>{article.title || article.titulo || 'Artículo'}</strong><small>{role === 'vendedor' ? 'Mis publicaciones' : 'Mis compras'}</small></div>
-                      <ProfileRatingAction rated={false} onClick={() => openProfileRating(reviewedId, articleId, article)} disabled={isUserBlocked} />
+                      <div className="profile-compact-actions">
+                        <ProfileRatingAction rated={false} onClick={() => openProfileRating(reviewedId, articleId, article)} disabled={isUserBlocked} />
+                      </div>
                     </li>)}
-                  </ul> : purchasesLoaded && <p>No tienes calificaciones pendientes.</p>}
-                  {!purchasesLoaded && <button type="button" className="member-data-button" onClick={() => selectSection('rescates')}>Revisar calificaciones en Mis compras</button>}
+                  </ul> : purchasesLoaded && <p className="member-rating-note">
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                    Sin calificaciones pendientes.
+                  </p>}
+                  {!purchasesLoaded && <button type="button" className="profile-row-message" onClick={() => selectSection('rescates')}>Revisar calificaciones en Mis compras</button>}
                 </>}
-              </details>
+              </ProfileDisclosure>
             </div>}
 
             <div hidden={section !== 'datos'}>
@@ -2815,6 +2844,9 @@ export default function UserProfile({
             }} />
 
             <div className="profile-activity-body py-4 space-y-4">
+              {section === 'ventas' && <ProfileSales key={user.id} userId={user.id} target={salesTarget}
+                readOnly={isUserBlocked || Date.parse(user.ban_until)>publicationNow}
+                onOpenChat={onOpenChat} onRefreshCount={refreshSalesCount} />}
               {activeTab === "buzon" && (
                 <>
                   {section !== 'soporte' && <div className="profile-inbox-tabs" role="tablist" aria-label="Secciones del buzón">
@@ -2828,6 +2860,7 @@ export default function UserProfile({
                     hidden={section !== 'buzon' || selectedInboxTab !== 'users'} className="profile-inbox-panel member-message-grid">
                     <UserConversationInbox key={user.id} userId={user.id} isActive={section === 'buzon' && selectedInboxTab === 'users'}
                       onOpenChat={onOpenChat} selectedChatId={selectedChatId} notifications={chatNotifications} purchaseTarget={notificationTarget}
+                      onOpenSales={row => {selectSection('ventas',true);setSalesTarget({purchaseChatId:row.chat_id});}}
                       suspended={Date.parse(user.ban_until)>publicationNow} now={publicationNow}/>
                     <div className="member-chat-slot">
                       {section === 'buzon' && selectedInboxTab === 'users' && (integratedChat || (
@@ -2953,7 +2986,7 @@ export default function UserProfile({
               {activeTab === "publicaciones" && (
                 <>
                   <ProfileListFilters donationOnly={donationView} value={offeredFilters} onChange={donationView ? changeDonationFilters : setPublicationFilters}
-                    count={filteredPublications.length} total={publications.length} />
+                    publicationAdministration={!donationView} count={filteredPublications.length} total={publications.length} />
                   {filteredPublications.length === 0 ? (
                     <div className="text-center py-12">
                       <p className="text-gray-400 font-bold">
@@ -2987,9 +3020,6 @@ export default function UserProfile({
                         ? Number.isFinite(articlePrice) && articlePrice > 0 ? formatCOP(articlePrice) : 'Sin precio'
                         : 'Gratis';
 
-                      const buyerId = art?.buyer_id || art?.buyerId || null;
-                      const hasBuyer = !!buyerId;
-
                       const hasPosts = currentId
                         ? hasPostulacionesByArticulo.get(String(currentId)) === true
                         : false;
@@ -3006,9 +3036,9 @@ export default function UserProfile({
                       const hasWinner = !!ganadorId;
 
                       const canOpenMsgs =
-                        !isReview &&
+                        donationView && !isReview &&
                         !isUserBlocked &&
-                        (isVenta ? hasBuyer || hasChatOwner : hasChatOwner || hasWinner);
+                        (hasChatOwner || hasWinner);
 
                       const statusUI = badgeUIByStatus(isVencido ? 'vencido'
                         : accountMarketPaused(user, publicationNow) && !isEntregado && !isReservado ? 'sancionado' : estado);
@@ -3022,12 +3052,13 @@ export default function UserProfile({
                         : false;
 
                       const notif = currentId ? notifByArticulo?.[String(currentId)] : null;
-                      const hasUnreadNotifications = hasUnread || Number(notif?.total || 0) > 0;
-                      const hasSolicitudes = !isVenta && (hasPosts || Number(notif?.newSolicitudes || 0) > 0);
-                      const pendingRequest = hasPendingProfileRequest(art, { posts: hasPostulacionesByArticulo, notifications: notifByArticulo, now: publicationNow });
+                      const hasUnreadNotifications = donationView && (hasUnread || Number(notif?.total || 0) > 0);
+                      const hasSolicitudes = donationView && !isVenta && (hasPosts || Number(notif?.newSolicitudes || 0) > 0);
+                      const pendingRequest = donationView && hasPendingProfileRequest(art, { posts: hasPostulacionesByArticulo, notifications: notifByArticulo, now: publicationNow });
                       const canRate = !!currentId && canRateProfileArticle(art);
-                      const pendingRating = canRate && !yaCalifique.has(String(currentId));
-                      const activityLabel = pendingRequest ? (isVenta ? 'Solicitud de compra' : 'Solicitud de donación')
+                      const ratingDue = canRate && !yaCalifique.has(String(currentId));
+                      const pendingRating = donationView && ratingDue;
+                      const activityLabel = pendingRequest ? 'Solicitud de donación'
                         : pendingRating ? 'Calificación pendiente' : hasUnreadNotifications ? 'Actividad pendiente' : null;
                       const isFeatured = art?.is_featured ?? false;
                       const editLocked = articleEditingLocked(art, currentId && hasPostulacionesByArticulo.has(String(currentId))
@@ -3042,13 +3073,11 @@ export default function UserProfile({
                       const edit = () => abrirEditar(art, !canEditFields);
                       const canHighlight = canManage && canFeature && !isFeatured;
                       const canDelete = !isUserBlocked && !(isVenta && (isReservado || isEntregado))
-                        && !bloqueadoPorReserva && (!isEntregado || !pendingRating);
-                      const canUseSafety = !isUserBlocked && isVenta && (hasBuyer || hasChatOwner);
-                      const safetyIsPrimary = isReservado && canUseSafety;
+                        && !bloqueadoPorReserva && (!isEntregado || !ratingDue);
                       const canRenew = canManage && !isEntregado && (isVencido ||
                         (inventoryExhausted && (art.purchase_cycle_closed || art.inventory_added >= art.inventory_limit)));
                       const canReactivate = canManage && isPausado && canPause;
-                      const canViewRequests = canManage && !isVenta && !isVencido && !isEntregado;
+                      const canViewRequests = donationView && canManage && !isVenta && !isVencido && !isEntregado;
                       const editIsPrimary = isVenta && canEdit && !canRenew && !canReactivate;
                       const badgeStatus = isVencido ? 'vencido' : inventoryExhausted ? 'agotado'
                         : !isEntregado && !isReservado && accountMarketPaused(user, publicationNow) ? 'sancionado' : estado;
@@ -3064,12 +3093,7 @@ export default function UserProfile({
                         if (isVencido && !isVenta) void republicar(art);
                         else abrirGestion(art);
                       };
-                      const safety = canUseSafety && <SaleSafetyButton articleId={currentId} title={titulo}
-                        label={safetyIsPrimary ? 'Gestionar reserva' : 'Seguridad'} canMarkDelivered={!isReview}
-                        onOpenChat={canOpenMsgs && !isLoadingThis ? () => verMensajes(art) : undefined}
-                        className={safetyIsPrimary ? 'profile-row-primary' : 'profile-row-secondary'}
-                        onUpdated={result => { if (result.article) onArticuloReservado?.(result.article); }} />;
-                      const rate = () => openProfileRating(isVenta ? buyerId : ganadorId, currentId, art);
+                      const rate = () => openProfileRating(ganadorId, currentId, art);
                       const rowKey = `publication-${currentId || idx}`;
                       const rowExpanded = expandedProfileRow === rowKey;
                       const actionPanelId = `${profileRowPanelId}-publication-${rowKey}`;
@@ -3099,39 +3123,37 @@ export default function UserProfile({
                             </div>
                             <div className="profile-row-metadata">
                               {isVenta && Number.isInteger(art.inventory_available) && <span>{art.inventory_available} {art.inventory_available === 1 ? 'disponible' : 'disponibles'}</span>}
+                              {isVenta && Number.isInteger(art.inventory_reserved) && <span>{art.inventory_reserved} {art.inventory_reserved === 1 ? 'reservada' : 'reservadas'}</span>}
                               {isVenta && Number.isInteger(art.inventory_sold) && <span>{art.inventory_sold} {art.inventory_sold === 1 ? 'vendida' : 'vendidas'}</span>}
                               {art.article_view_totals?.view_count != null && <PublicationViews article={art} />}
                               <PublicationCountdown article={art} now={publicationNow} />
-                              {isVenta && hasBuyer && art.buyer_public?.nombre && (
-                                <span>{isEntregado ? 'Comprado por' : 'Reservado por'} {art.buyer_public.nombre}</span>
-                              )}
                               {pendingRating && <span data-rating-notice>Calificación pendiente</span>}
                               {pendingRequest ? <span className="profile-row-attention profile-row-request-label" data-label={activityLabel}><span>{activityLabel}</span></span>
                                 : hasSolicitudes && <span className="profile-row-attention">Tiene solicitudes</span>}
-                              {!canOpenMsgs && (hasUnread || unreadMessages > 0) && <span className="profile-row-attention">
+                              {donationView && !canOpenMsgs && (hasUnread || unreadMessages > 0) && <span className="profile-row-attention">
                                 {unreadMessages > 0 ? `${unreadMessages} ${unreadMessages === 1 ? 'mensaje' : 'mensajes'} sin leer` : 'Mensajes sin leer'}
                               </span>}
-                              {notif?.total > 0 && <span className="profile-row-attention">{notif.total} {notif.total === 1 ? 'aviso' : 'avisos'}</span>}
+                              {donationView && notif?.total > 0 && <span className="profile-row-attention">{notif.total} {notif.total === 1 ? 'aviso' : 'avisos'}</span>}
                             </div>
                           </div>
                           <div id={actionPanelId} className="profile-compact-actions" aria-label="Acciones de la publicación">
                             {isEntregado && pendingRating && !isUserBlocked && <ProfileRatingAction rated={false} onClick={rate} />}
-                            {safetyIsPrimary ? safety : canReactivate
+                            {canReactivate
                               ? <button type="button" className="profile-row-primary" onClick={() => togglePausado(art0)}>Reactivar</button>
                               : canRenew
                                 ? <button type="button" className="profile-row-primary" disabled={!isVenta && republishingId !== null}
                                     onClick={manage}>{isVenta ? 'Renovar' : republishingId === currentId ? 'Republicando…' : 'Republicar'}</button>
-                                : isReservado && canManage
+                                : donationView && isReservado && canManage
                                   ? <button type="button" className="profile-row-primary" onClick={manage}>Gestionar reserva</button>
                                   : canViewRequests
                                     ? <button type="button" className="profile-row-primary" onClick={manage}>Ver solicitudes</button>
                                     : editIsPrimary && <button type="button" className="profile-row-primary" onClick={edit}>Editar</button>}
                             {messages}
-                            {(canEdit && !editIsPrimary || canHighlight || canDelete || canUseSafety && !safetyIsPrimary
-                              || canViewRequests && canReactivate || canManage && canPause && !isPausado) && (
+                            {(canEdit && !editIsPrimary || canHighlight || canDelete
+                              || (isVenta && canManage && art.inventory_limit != null && !canRenew) || canViewRequests && canReactivate || canManage && canPause && !isPausado) && (
                               <ProfileRowActions name={profileRowPanelId} title={titulo}>
+                                {isVenta && canManage && art.inventory_limit != null && !canRenew && <button type="button" onClick={manage}>Inventario</button>}
                                 {canViewRequests && canReactivate && <button type="button" onClick={manage}>Ver solicitudes</button>}
-                                {!safetyIsPrimary && safety}
                                 {canEdit && !editIsPrimary && <button type="button" onClick={edit}>Editar</button>}
                                 {canHighlight && <button type="button" disabled={!!destacandoId} onClick={() => toggleDestacado(art)}>Destacar</button>}
                                 {canManage && canPause && !isPausado && <button type="button" onClick={() => togglePausado(art0)}>Pausar</button>}
@@ -3354,6 +3376,7 @@ export default function UserProfile({
             <ManageArticleModal
               isOpen={!!managingProduct}
               article={managingProduct}
+              inventoryManagementOnly
               user={user}
               onClose={() => setManagingProduct(null)}
             />

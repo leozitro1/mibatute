@@ -6,6 +6,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { wompiConfig, checkoutUrl, sha256, verifyWompiEvent } from '../server/wompi.js';
 import checkout from '../api/wompi-checkout.js';
 import events from '../api/wompi-events.js';
+import {hostedSandboxCheckoutUrl} from '../src/components/wompiWidget.js';
 
 const configEnv = {
   WOMPI_ENABLED:'true', WOMPI_ENVIRONMENT:'test', WOMPI_PUBLIC_KEY:'pub_test_fixture', WOMPI_PRIVATE_KEY:'prv_test_fixture',
@@ -253,4 +254,98 @@ test('package list shows only quantity and price while the review shows the full
   for(const text of ['42.000','50.000','16%','2.100','8.000']) assert.ok(breakdown.includes(text),text);
   assert.match(renderToStaticMarkup(createElement(Cards,{offers:[]})),/No hay paquetes disponibles/);
  } finally {await vite.close();}
+});
+
+const testerId='11111111-1111-4111-8111-111111111111';
+const hostedEnv={...configEnv,WOMPI_HOSTED_SANDBOX:'true',WOMPI_LOCAL_SANDBOX:'false',
+ WOMPI_SANDBOX_SUPABASE_URL:'https://isolated-fixture.trycloudflare.com',
+ WOMPI_SANDBOX_SUPABASE_ANON_KEY:'isolated-anon',WOMPI_SANDBOX_SUPABASE_SERVICE_ROLE_KEY:'isolated-service',
+ WOMPI_SANDBOX_PROXY_TOKEN:'a'.repeat(64),WOMPI_SANDBOX_TESTER_ID:testerId,
+ WOMPI_SANDBOX_ACCOUNT_EMAIL:'fixture@example.com',WOMPI_SANDBOX_ACCOUNT_PASSWORD:'fixture-password',
+};
+
+test('public Sandbox is opt-in, pins the return, and rejects production data sources and credentials',()=>{
+ const config=wompiConfig(hostedEnv);
+ assert.equal(config.checkoutEnabled,true);
+ assert.equal(config.url,hostedEnv.WOMPI_SANDBOX_SUPABASE_URL);
+ assert.equal(config.serviceKey,'isolated-service');
+ for(const changes of [
+  {WOMPI_HOSTED_SANDBOX:'false'}, {WOMPI_ENVIRONMENT:'prod'},
+  {WOMPI_SANDBOX_SUPABASE_URL:configEnv.SUPABASE_URL},
+  {WOMPI_SANDBOX_SUPABASE_URL:hostedEnv.WOMPI_SANDBOX_SUPABASE_URL+'/rest/v1'},
+  {WOMPI_SANDBOX_SUPABASE_ANON_KEY:configEnv.SUPABASE_ANON_KEY},
+  {WOMPI_SANDBOX_SUPABASE_SERVICE_ROLE_KEY:configEnv.SUPABASE_SERVICE_ROLE_KEY},
+  {WOMPI_SANDBOX_PROXY_TOKEN:''},
+ ]) assert.equal(wompiConfig({...hostedEnv,...changes}).checkoutEnabled,false);
+ const url=new URL(checkoutUrl({reference:'MB-fixture',amount_in_cents:250000,currency:'COP',expires_at:'2099-01-01T00:00:00Z'},config));
+ assert.equal(url.searchParams.get('redirect-url'),'https://mercaremate.com/?wompi_return=1&reference=MB-fixture');
+ assert.equal(url.searchParams.get('public-key'),configEnv.WOMPI_PUBLIC_KEY);
+ assert.equal(hostedSandboxCheckoutUrl(url.href),url.href);
+ url.searchParams.set('redirect-url','https://www.mibatute.com/');
+ assert.throws(()=>hostedSandboxCheckoutUrl(url.href),/retorno/);
+});
+
+test('HTTPS checkout and webhook touch Production Auth only; orders, verification and receipt use the isolated backend',async t=>{
+ const previous=Object.fromEntries(Object.keys(hostedEnv).map(key=>[key,process.env[key]]));
+ Object.assign(process.env,hostedEnv);
+ t.after(()=>{for(const [key,value] of Object.entries(previous)){if(value===undefined)delete process.env[key];else process.env[key]=value;}});
+ const isolatedId='22222222-2222-4222-8222-222222222222';
+ const reference='MB-33333333-3333-4333-8333-333333333333';
+ const order={id:'order',usuario_id:isolatedId,reference,amount_in_cents:250000,credits:1,currency:'COP',state:'pending',expires_at:'2099-01-01T00:00:00Z'};
+ const offers=[1,5,10,20,50,100].map(credits=>({credits}));
+ let authorized=false, approved=false, settlements=0;
+ const paths=[];
+ const json=(value)=>Response.json(value);
+ t.mock.method(globalThis,'fetch',async(input,options)=>{
+  const url=new URL(input);
+  paths.push(url.pathname);
+  if(url.origin===configEnv.SUPABASE_URL){
+   assert.equal(url.pathname,'/auth/v1/user');
+   assert.equal(options.method,'GET');
+   assert.equal(new Headers(options.headers).has('x-mercaremate-sandbox-proxy'),false);
+   return json({id:authorized?testerId:isolatedId,email_confirmed_at:'2026-12-04'});
+  }
+  if(url.origin==='https://sandbox.wompi.co'){
+   return json({data:{id:'transaction-1',reference,currency:'COP',amount_in_cents:250000,status:'APPROVED'}});
+  }
+  assert.equal(url.origin,hostedEnv.WOMPI_SANDBOX_SUPABASE_URL);
+  assert.equal(new Headers(options.headers).get('x-mercaremate-sandbox-proxy'),hostedEnv.WOMPI_SANDBOX_PROXY_TOKEN);
+  switch(url.pathname){
+   case '/auth/v1/token':
+    assert.equal(JSON.parse(options.body).email,hostedEnv.WOMPI_SANDBOX_ACCOUNT_EMAIL);
+    return json({access_token:'isolated-session',refresh_token:'isolated-refresh',expires_in:3600,user:{id:isolatedId}});
+   case '/rest/v1/rpc/wompi_credit_packages':return json(offers);
+   case '/rest/v1/rpc/create_wompi_package_topup':return json(order);
+   case '/rest/v1/rpc/wompi_topup_status':return json({order:{...order,state:approved?'approved':'pending',
+    ...(approved?{credited_at:'2026-12-04T00:00:00Z'}:{})},balance:approved?1:0});
+   case '/rest/v1/rpc/reconcile_wompi_sandbox':
+    assert.equal(new Headers(options.headers).get('authorization'),'Bearer isolated-service');
+    assert.equal(JSON.parse(options.body).p_order_reference,reference);
+    approved=true;
+    settlements++;
+    return json({accepted:true});
+   case '/rest/v1/rpc/notification_inbox':return json([{id:order.id,message:'Recibo Sandbox'}]);
+   case '/rest/v1/wompi_topups':return json([order]);
+   default:throw new Error('Unexpected request');
+  }
+ });
+ const api=async(path='',body)=>{
+  let status,result;
+  await checkout({method:body?'POST':'GET',body,headers:{authorization:'Bearer production-session'},url:'/api/wompi-checkout'+path},
+    {setHeader(){},end(value){status=this.statusCode;result=JSON.parse(value);}});
+  return {status,result};
+ };
+ assert.equal((await api('?view=packages')).status,401);
+ assert.deepEqual(paths,['/auth/v1/user']);
+ authorized=true;
+ assert.deepEqual((await api('?view=packages')).result.offers,offers);
+ const created=await api('',{packageId:testerId,requestId:isolatedId,revision:1,totalCop:2500,listCop:2500});
+ assert.equal(created.status,200);
+ assert.equal(new URL(new URL(created.result.checkoutUrl).searchParams.get('redirect-url')).origin,'https://mercaremate.com');
+ assert.equal((await call(events,'POST',makeEvent())).status,200);
+ const returned=(await api('?reference='+reference+'&transaction_id=transaction-1')).result;
+ assert.equal(returned.receipt,'Recibo Sandbox');
+ assert.equal(returned.balance,1);
+ assert.equal(settlements,2,'Both webhook and return invoke the same idempotent reconciliation');
+ assert.equal((await api('?view=history&page=0')).result.orders.length,1);
 });

@@ -4,8 +4,9 @@ import ChatPickupAgreement from './ChatPickupAgreement.jsx';
 import RatingExperience from './RatingExperience.jsx';
 import { supabase } from '../supabase/supabaseClient';
 
-export default function ChatSaleInventory({ chat, article, userId, canAct, pickupTarget, onActivityChange }) {
+export default function ChatSaleInventory({ chat, article, userId, canAct, pickupTarget, onActivityChange, embeddedReservation, onInventoryChange }) {
   const [state, setState] = useState(null);
+  const [readError, setReadError] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -31,10 +32,13 @@ export default function ChatSaleInventory({ chat, article, userId, canAct, picku
       try {
         const {data,error}=await supabase.rpc('sale_inventory_status',{p_chat:chatId}).abortSignal(pending.signal);
         if(active&&!error&&version===mutationVersion.current)setState(data);
-      } catch { /* Keep the most recent server-confirmed inventory. */ } finally {
+        if(active&&embeddedReservation)setReadError(Boolean(error));
+      } catch {
+        if(active&&embeddedReservation)setReadError(true);
+      } finally {
         inFlight=false;
         pending=null;
-        if(active&&!document.hidden){
+        if(active&&!document.hidden&&!embeddedReservation){
           if(dirty){dirty=false;schedule();}
           else timer=window.setTimeout(read,60000);
         }
@@ -50,11 +54,12 @@ export default function ChatSaleInventory({ chat, article, userId, canAct, picku
       if(document.hidden){clearTimeout(timer);clearTimeout(eventTimer);pending?.abort();}
       else schedule();
     };
+    readRef.current=embeddedReservation ? read : schedule;
+    void read();
+    if (embeddedReservation) return ()=>{active=false;pending?.abort();};
     const stop=listenMarketSignals(signal=>{
       if(signal.uid===userId&&(signal.kind==='reconnect'||signal.article?.id===articleId||signal.chat?.id===chatId))schedule();
     });
-    readRef.current=schedule;
-    void read();
     document.addEventListener('visibilitychange',visibility);
     window.addEventListener('online',schedule);
     return ()=>{
@@ -62,48 +67,57 @@ export default function ChatSaleInventory({ chat, article, userId, canAct, picku
       document.removeEventListener('visibilitychange',visibility);
       window.removeEventListener('online',schedule);
     };
-  },[articleId,chatId,userId]);
+  },[articleId,chatId,userId,embeddedReservation]);
   async function move(action) {
     mutationVersion.current++;
     setBusy(true);
     setMessage('');
-    const {data,error} = await supabase.rpc('sale_inventory_reservation',{
-      p_chat:chatId,p_action:action,p_quantity:action==='reserve' ? quantity : null,
-    });
+    const {data,error} = embeddedReservation
+      ? await supabase.rpc('profile_sale_reservation_action',{p_chat:chatId,p_reservation:embeddedReservation,p_action:action})
+      : await supabase.rpc('sale_inventory_reservation',{
+        p_chat:chatId,p_action:action,p_quantity:action==='reserve' ? quantity : null,
+      });
     mutationVersion.current++;
     setBusy(false);
     if (error) setMessage(error.message);
-    else setState(data);
+    else {setState(data);onInventoryChange?.();}
   }
   async function submitReason(event) {
     event.preventDefault();
     mutationVersion.current++;
     setBusy(true);
     const cancel = reasonAction === 'cancel';
-    const { data, error } = await supabase.rpc(cancel ? 'cancel_sale_inventory_reservation' : 'review_inventory_cancellation',
-      { p_chat:chatId, p_reason:reason });
+    const { data, error } = embeddedReservation
+      ? await supabase.rpc('profile_sale_reservation_action',{
+        p_chat:chatId,p_reservation:embeddedReservation,p_action:'cancel',p_reason:reason,
+      })
+      : await supabase.rpc(cancel ? 'cancel_sale_inventory_reservation' : 'review_inventory_cancellation',
+        { p_chat:chatId, p_reason:reason });
     mutationVersion.current++;
     setBusy(false);
     if (error) { setMessage(error.message); return; }
-    if (cancel) setState(data);
+    if (cancel) {setState(data);onInventoryChange?.();}
     setMessage(cancel ? 'Reserva cancelada.' : 'Solicitud de revisión enviada.');
     setReason('');
     setReasonAction(null);
   }
-  if (!state) return null;
+  if (!state) return embeddedReservation && (readError
+    ? <p role="status">No se pudo consultar la reserva. <button type="button" onClick={()=>readRef.current?.()}>Reintentar</button></p>
+    : <p role="status">Consultando la reserva…</p>);
   const reservation = state.reservation;
   const active = reservation?.id && (reservation.active ?? !reservation.ended_at);
+  const canManage = canAct && (!embeddedReservation || reservation?.id === embeddedReservation);
   return <details className="border-b border-gray-100 px-4 py-2 text-sm" open={Boolean(active || reasonAction)}>
     <summary className="cursor-pointer font-semibold">{active ? `Reserva de ${reservation.quantity} unidades` : 'Reserva y venta'}</summary>
     <div className="mt-2 flex flex-wrap items-center gap-2">
       <span>{state.interest || 1} de interés · {state.available} disponibles</span>
       <button type="button" className="font-semibold text-forest-green" onClick={()=>readRef.current?.()}>Actualizar</button>
-      {canAct && active && <>
+      {canManage && active && <>
         <button className="rounded-lg border border-gray-200 px-2 py-1 text-forest-green disabled:opacity-50" disabled={busy} onClick={()=>setReasonAction('cancel')}>Cancelar reserva</button>
         {seller && <button className="rounded-lg border border-gray-200 px-2 py-1 text-forest-green disabled:opacity-50" disabled={busy}
           onClick={()=>{if (window.confirm('¿Confirmas la venta de las unidades reservadas?')) void move('deliver');}}>Confirmar venta</button>}
       </>}
-      {canAct && seller && !active && state.available > 0 && <>
+      {canManage && !embeddedReservation && seller && !active && state.available > 0 && <>
         <label>Cantidad <input type="number" min="1" max={state.available} value={quantity}
           className="w-14 rounded border border-gray-300 px-1" onChange={event=>setQuantity(Number(event.target.value))} /></label>
         <button className="rounded-lg border border-gray-200 px-2 py-1 text-forest-green disabled:opacity-50" disabled={busy || quantity<1 || quantity>state.available} onClick={()=>move('reserve')}>Reservar</button>
@@ -125,7 +139,7 @@ export default function ChatSaleInventory({ chat, article, userId, canAct, picku
         <button type="button" className="rounded-lg border border-gray-200 px-2 py-1 text-forest-green disabled:opacity-50" onClick={()=>{setReasonAction(null);setReason('');}}>Volver</button>
       </div>
     </form>}
-    {reservation?.id && <ChatPickupAgreement key={reservation.id} target={pickupTarget} chatId={chatId} userId={userId}
+    {!embeddedReservation && reservation?.id && <ChatPickupAgreement key={reservation.id} target={pickupTarget} chatId={chatId} userId={userId}
       sellerId={chat.seller_id} canAct={canAct && Boolean(active)} onActivityChange={onActivityChange} />}
     {rating && <RatingExperience article={{ id: articleId, title: article.title ?? article.titulo ?? 'Artículo',
       image: article.image_url ?? article.imagen_url_principal }} reservation={rating} onClose={() => setRating(null)} />}

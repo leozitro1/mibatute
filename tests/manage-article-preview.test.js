@@ -10,6 +10,12 @@ test('publication management shows the public detail and keeps sale/donation con
   const {default:ManageArticleModal}=await server.ssrLoadModule('/src/components/ManageArticleModal.jsx');
   const article={id:'preview-article',owner_id:'owner',title:'Mesa de madera',description:'Descripción completa de la mesa',city:'Bogotá',locality:'Fontibón',location_reference:'Cerca a Hayuelos',status:'disponible',estado:'disponible',mode:'venta',price:25000,estado_producto:8,imagenes:['https://example.com/cover.jpg','https://example.com/second.jpg'],created_at:new Date().toISOString()};
   const render=patch=>renderToStaticMarkup(createElement(ManageArticleModal,{isOpen:true,article:{...article,...patch},user:{id:'owner'},onClose:()=>{}}));
+  const inventoryOnly=renderToStaticMarkup(createElement(ManageArticleModal,{
+   isOpen:true,inventoryManagementOnly:true,user:{id:'owner'},onClose:()=>{},
+   article:{...article,inventory_limit:5,inventory_added:1,inventory_available:1,inventory_reserved:0,inventory_sold:0},
+  }));
+  assert.match(inventoryOnly,/Registrar venta externa/);
+  assert.doesNotMatch(inventoryOnly,/Reserva de la venta|Este artículo aún no está reservado/);
   const sale=render({});
   for(const text of ['Mesa de madera','Descripción completa de la mesa','Fontibón','Cerca a Hayuelos','cover.jpg','second.jpg','Reserva de la venta','Este artículo aún no está reservado.'])assert.ok(sale.includes(text),text);
   assert.equal((sale.match(/role="dialog"/g)||[]).length,1);
@@ -25,6 +31,14 @@ test('publication management shows the public detail and keeps sale/donation con
   const unsold = render({inventory_limit:5,inventory_added:5,inventory_available:4,
    inventory_reserved:0,inventory_sold:0,inventory_withdrawn:1});
   assert.match(unsold,/aria-label="Aumentar cantidad">/);
+  const expiredInventory = {inventory_limit:5,inventory_added:1,inventory_available:1,
+   inventory_reserved:0,inventory_sold:0,publication_expires_at:'2020-01-01T00:00:00Z'};
+  const expiredUnsold = render(expiredInventory);
+  assert.match(expiredUnsold,/Renovar publicación/);
+  assert.doesNotMatch(expiredUnsold,/Reserva de la venta|Este artículo aún no está reservado/);
+  assert.match(render({...expiredInventory,status:'reservado',estado:'reservado',inventory_reserved:1}),/Reserva activa/);
+  assert.match(render({...expiredInventory,inventory_sold:1}),/Reserva de la venta/);
+
   const full = render({inventory_limit:5,inventory_added:5,inventory_available:5,
    inventory_reserved:0,inventory_sold:0,inventory_withdrawn:0});
   assert.match(full,/aria-label="Aumentar cantidad" disabled/);

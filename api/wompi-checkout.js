@@ -19,8 +19,8 @@ export default async function handler(req,res) {
     return sendJson(res,405,{error:'Método inválido.'});
   }
   const config=wompiConfig();
-  if (!config.localSandbox || !config.configured) {
-    return sendJson(res,req.method==='GET'?200:503,{configured:false,error:'Wompi Sandbox no está disponible en local.'});
+  if (!config.checkoutEnabled) {
+    return sendJson(res,req.method==='GET'?200:503,{configured:false,error:'Wompi Sandbox no está disponible.'});
   }
   try {
     const client=await authenticatedClient(req,config);
@@ -36,6 +36,21 @@ export default async function handler(req,res) {
       return sendJson(res,200,{order:data,environment:'test', checkoutUrl:signedCheckout(data,config)});
     }
     const params=new URL(req.url,'http://localhost').searchParams;
+    if (config.hosted && params.get('view')==='packages') {
+      const {data,error}=await client.rpc('wompi_credit_packages');
+      if (error) throw error;
+      return sendJson(res,200,{configured:true,offers:data});
+    }
+    if (config.hosted && params.get('view')==='history') {
+      const page=Number(params.get('page')||0);
+      if (!Number.isInteger(page)||page<0||page>100) return sendJson(res,400,{error:'Página inválida.'});
+      const {data,error}=await client.from('wompi_topups')
+        .select('id,reference,credits,amount_in_cents,currency,state,created_at,credited_at,expires_at,package_id,transaction_id')
+        .eq('environment','test').order('created_at',{ascending:false}).order('id',{ascending:false})
+        .range(page*5,(page+1)*5);
+      if (error) throw error;
+      return sendJson(res,200,{configured:true,orders:data});
+    }
     const reference=params.get('reference');
     const suppliedId=params.get('transaction_id');
     if ((reference && (!reference.startsWith('MB-') || !uuid(reference.slice(3))))
@@ -55,7 +70,14 @@ export default async function handler(req,res) {
       ({data,error}=await read());
       if (error) return sendJson(res,503,{error:'El pago se verificó. Actualiza para consultar tu saldo.'});
     }
-    return sendJson(res,200,{...data,paymentStatus,configured:true,environment:'test',checkoutUrl:signedCheckout(data.order,config)});
+    let receipt=null;
+    if (config.hosted && data.order?.credited_at) {
+      const result=await client.rpc('notification_inbox');
+      if (!result.error && Array.isArray(result.data)) {
+        receipt=result.data.find(message=>message.id===data.order.id)?.message??null;
+      }
+    }
+    return sendJson(res,200,{...data,...(config.hosted?{receipt}:{}),paymentStatus,configured:true,environment:'test',checkoutUrl:signedCheckout(data.order,config)});
   } catch {
     return sendJson(res,503,{error:'No se pudo verificar la recarga. Si ya pagaste, consulta su estado antes de reintentar.'});
   }

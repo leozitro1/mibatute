@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -15,7 +16,7 @@ test('every transactional email has matching HTML and plain text, context-specif
   const destination=new URL(urls[0]);
   assert.equal(destination.origin,'https://mercaremate.com');
   assert.ok(['cuenta','publicaciones','mensajes','buzon','creditos'].includes(destination.searchParams.get('aviso')));
-  assert.deepEqual(urls.slice(1),['mailto:info@mercaremate.com']);
+  assert.deepEqual(urls.slice(1),['https://mercaremate.com/','mailto:info@mercaremate.com']);
   assert.deepEqual([...html.matchAll(/<img[^>]+src="([^"]+)"/gi)].map(match=>match[1]),
    ['https://mercaremate.com/mercaremate-192.png']);
   assert.match(text,/info@mercaremate\.com/);
@@ -92,4 +93,22 @@ test('digest links use private destinations and expiry titles are escaped',()=>{
  assert.ok(expiry.html.includes('&lt;script&gt;contenido&lt;/script&gt;'));
  assert.doesNotMatch(expiry.html,/<script>/);
  assert.ok(expiry.html.includes('?aviso=publicaciones'));
+});
+
+test('all 30 variants use the shared email styling and stay lightweight', async()=>{
+ const directory = new URL('../supabase/email-templates/',import.meta.url);
+ const auth = JSON.parse(await readFile(new URL('manifest.json',directory),'utf8'));
+ const authHtml = await Promise.all(auth.map(item=>readFile(new URL(item.file,directory),'utf8')));
+ assert.equal(authHtml.length,13);
+ assert.equal(DELIVERY_PREVIEWS.length,17);
+ for(const html of [...authHtml,...DELIVERY_PREVIEWS.map(item=>renderActivityEmail(item).html)]){
+  assert.match(html,/Compra, vende y dona sin comisiones\./);
+  assert.match(html,/prefers-color-scheme:dark/);
+  assert.match(html,/max-width:600px/);
+  assert.match(html,/href="https:\/\/mercaremate\.com\/"/);
+  assert.match(html,/href="mailto:info@mercaremate.com"/);
+  assert.equal((html.match(/<img\b/g) || []).length,1);
+  assert.doesNotMatch(html,/MiBatute|<script|<form|@import/i);
+  assert.ok(Buffer.byteLength(html)<8000);
+ }
 });

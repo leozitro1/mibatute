@@ -1,5 +1,5 @@
-import ReputationSummary from './ReputationSummary.jsx';
-import PurchaseConfirmation from './PurchaseConfirmation.jsx';
+import PurchaseRequestDecision from './PurchaseRequestDecision.jsx';
+import { resolvePurchaseRequest } from '../supabase/purchaseRequestDecision.js';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {MessageCircle,RefreshCw,ArrowLeft,ArrowRight,ChevronDown,Clock} from 'lucide-react';
 import {supabase} from '../supabase/supabaseClient';
@@ -13,7 +13,7 @@ const requestDeadlineFormat = new Intl.DateTimeFormat('es-CO', {
  dateStyle:'medium', timeStyle:'short', timeZone:'America/Bogota',
 });
 
-export default function UserConversationInbox({userId,isActive,onOpenChat,selectedChatId,notifications=[],purchaseTarget,suspended=false,now}){
+export default function UserConversationInbox({userId,isActive,onOpenChat,selectedChatId,notifications=[],purchaseTarget,onOpenSales,suspended=false,now}){
  const [page,setPage]=useState(1),[data,setData]=useState({rows:[],hasMore:false}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[opening,setOpening]=useState(null);
  const [onlyOpen,setOnlyOpen]=useState(true);
  const [kind,setKind]=useState('all');
@@ -78,18 +78,11 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,select
   const {row, action} = decision;
   setDeciding(true);
   try {
-   const {data,error:failure}=await supabase.rpc('resolve_purchase_request',{
-    p_chat:row.chat_id,p_action:action,p_request:row.purchase_request.id,
-    p_price:row.purchase_request.price,p_quantity:row.interested_units,p_available:row.inventory_available,
-   });
-   if(failure)throw failure;
+   const {accepted,message}=await resolvePurchaseRequest(row,action);
    setDecision(null);
    await load();
-   if(data.conditionsChanged)setError('Cambió el inventario disponible. Revisa y confirma nuevamente.');
-   if(data.priceChanged)setError('Cambió el precio. El comprador debe confirmar una nueva solicitud.');
-   if(data.unavailable)setError('La solicitud se cerró porque ya no quedan unidades suficientes.');
-   if(data.expired)setError('La solicitud venció sin respuesta.');
-   if(data.accepted)await open(row);
+   if(message)setError(message);
+   if(accepted)await open(row);
   }catch(failure){setError(failure.message);}
   finally{setDeciding(false);}
  };
@@ -102,12 +95,12 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,select
    <summary>Cómo funcionan los chats <ChevronDown size={14} aria-hidden="true"/></summary>
    <p>Chats de compras, ventas y donaciones. Desmarca el filtro para ver también pendientes y cerrados. Los cerrados son de solo lectura y se eliminan 30 días después de su cierre o entrega. Una revisión temporal o solicitud pendiente no inicia ese contador. También pueden desaparecer al eliminar el artículo.</p>
   </details>
-  <div className="user-chat-type-filters" role="group" aria-label="Tipo de conversación">
-   {USER_CHAT_FILTERS.map(filter=><button key={filter.key} type="button" aria-pressed={selectedKind===filter.key} onClick={()=>{
-    if(kind===filter.key)return;
-    sequence.current++;loaded.current=null;setError('');setKind(filter.key);setPage(1);
-   }}>{filter.label}</button>)}
-  </div>
+  <select className="user-chat-type-filter" aria-label="Tipo de conversación" value={selectedKind}
+   onChange={event=>{
+    sequence.current++;loaded.current=null;setError('');setKind(event.target.value);setPage(1);
+   }}>
+   {USER_CHAT_FILTERS.map(({key,label})=><option key={key} value={key}>{label}</option>)}
+  </select>
   {suspended&&<p role="status">Durante la suspensión puedes consultar tus conversaciones en modo de solo lectura.</p>}
   {error&&<p role="alert" className="text-red-700">{error}</p>}
   {waiting?<p role="status">Cargando conversaciones…</p>:rows.length? <ul className="user-conversations-list">{rows.map(row=>{
@@ -121,9 +114,8 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,select
    const stateLabel=outcomes[row.purchase_request?.outcome] || (closed?'Solo lectura':pending?'Pendiente':row.article_status==='en_revision'?'En revisión':'Abierta');
    const notice = notifications.find(item => item.type === 'chat' && String(item.chat_id) === String(row.chat_id) && !item.read);
    const unread = Number(notice?.unreadCount || 0);
-   const needsReply = !closed && seller && purchasePending?.outcome === 'pending' && requestDeadline > now;
-   const badgeCount = unread + Number(needsReply);
-   const badgeLabel = [unread > 0 && `${unread} mensajes sin leer`, needsReply && '1 solicitud pendiente'].filter(Boolean).join(', ');
+   const badgeCount = unread;
+   const badgeLabel = `${unread} mensajes sin leer`;
    const selected = row.chat_id === selectedChatId;
    const timestamp = Date.parse(row.activity_at);
    return <li key={row.chat_id} className="user-conversation-card" data-selected={selected} data-unread={unread > 0} data-purchase-pending={!!purchasePending}>
@@ -161,29 +153,17 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,select
        </span>}
       </div>
      </div>
-     {!suspended && <div className="user-conversation-request-actions">
-      {seller ? <>
-       <button type="button" className="user-conversation-accept" onClick={()=>setDecision({row,action:'accept'})}>Aceptar</button>
-       <button type="button" onClick={()=>setDecision({row,action:'reject'})}>Rechazar</button>
-      </> : <button type="button" onClick={()=>setDecision({row,action:'cancel'})}>Cancelar solicitud</button>}
-     </div>}
+     <div className="user-conversation-request-actions">
+      {seller ? <button type="button" onClick={() => onOpenSales?.(row)}>Ver en Mis ventas</button>
+       : !suspended && <button type="button" onClick={()=>setDecision({row,action:'cancel'})}>Cancelar solicitud</button>}
+     </div>
     </div>}
    </li>;
   })}</ul>:!error&&<p className="user-conversations-empty"><MessageCircle size={28}/>{selectedKind!=='all'
    ? `No tienes chats${onlyOpen?' abiertos':''} en ${USER_CHAT_FILTERS.find(filter=>filter.key===selectedKind)?.label.toLowerCase()}.${onlyOpen?' Desmarca «Abiertos» para ver también pendientes y cerrados.':''}`
    :onlyOpen?'No tienes chats abiertos. Desmarca el filtro para consultar los demás.':'Aún no tienes conversaciones con otros usuarios.'}</p>}
   {(page>1||currentData.hasMore)&&<div className="user-conversations-pages"><button type="button" disabled={waiting||page===1} onClick={()=>setPage(value=>value-1)} aria-label="Conversaciones anteriores"><ArrowLeft size={16}/></button><span>Página {page}</span><button type="button" disabled={waiting||!currentData.hasMore} onClick={()=>setPage(value=>value+1)} aria-label="Más conversaciones"><ArrowRight size={16}/></button></div>}
-  {decision && <PurchaseConfirmation title={decision.action==='accept'?'Aceptar compra':decision.action==='reject'?'Rechazar solicitud':'Cancelar solicitud'}
-    product={decision.row.title} quantity={decision.row.interested_units} price={decision.row.purchase_request.price}
-    busy={deciding} onClose={()=>setDecision(null)} onConfirm={decide}
-    confirmLabel={decision.action==='accept'?'Aceptar y conversar':decision.action==='reject'?'Confirmar rechazo':'Confirmar cancelación'}>
-    {decision.action==='accept' ? <>
-      <p>Comprador: {decision.row.other_name}</p>
-      {decision.row.buyer_rating!=null && <ReputationSummary userId={decision.row.buyer_id}
-        reputation={{ promedio: decision.row.buyer_rating, total: decision.row.buyer_rating_count }} />}
-      <p>Las unidades se descuentan definitivamente de este ciclo. Si la negociación fracasa, no volverán a estar disponibles dentro del mismo ciclo. Aceptar no cuesta créditos y abre el chat para acordar el pago y la entrega.</p>
-      {decision.row.interested_units===decision.row.inventory_available && <p className="font-bold">Al comprometer las últimas unidades se cierra el ciclo. Para volver a ofrecer el producto, renueva el ciclo. Si la publicación es gratuita, necesitas un cupo disponible y el nuevo ciclo incluye una unidad. Para mantener varias puedes desbloquear el inventario. Si la publicación es pagada, la renovación usa créditos e incluye el inventario desbloqueado.</p>}
-    </> : <p>Se notificará a la otra persona y no se descontarán unidades ni créditos.</p>}
-  </PurchaseConfirmation>}
+  {decision && <PurchaseRequestDecision decision={decision} busy={deciding}
+    onClose={()=>setDecision(null)} onConfirm={decide} />}
  </section>;
 }

@@ -221,10 +221,19 @@
 }
 .user-conversations-tools > button,.user-conversations-pages button {display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex-shrink:0;border:1px solid var(--border-neutral);border-radius:10px;background:white;color:var(--brand-green);}
 .user-conversations-list {display:grid;gap:10px;}
-.user-chat-type-filters {display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:12px;}
-.user-chat-type-filters button {flex-shrink:0;min-height:44px;padding:9px 14px;border:1px solid var(--border-neutral);border-radius:999px;background:var(--card-background);color:var(--text-muted);font-size:13px;font-weight:600;}
-.user-chat-type-filters button[aria-pressed="true"] {background:var(--brand-green);border-color:var(--brand-green);color:var(--card-background);}
-.user-chat-type-filters button:focus-visible {outline:2px solid var(--brand-green);outline-offset:2px;}
+.user-chat-type-filter {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 8px 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-neutral);
+  border-radius: var(--radius-control, 8px);
+  background: var(--card-background);
+  color: var(--brand-dark);
+  font-size: 13px;
+}
+.user-chat-type-filter:focus-visible { outline: 2px solid var(--brand-green); outline-offset: 2px; }
 .user-conversations-list .user-conversation-card {display:flex;align-items:center;gap:12px;border:1px solid var(--border-neutral);border-radius:14px;padding:14px;background:white;}
 .user-conversations-list .user-conversation-main {display:flex;align-items:center;gap:14px;text-align:left;min-width:0;flex:1;padding:0;background:transparent;border:0;}
 .user-conversation-status-button {flex-shrink:0;padding:0;border:0;background:transparent;}
@@ -387,15 +396,6 @@
 .user-profile [data-profile-article-id]:has(> .profile-transaction-copy) { flex-wrap:wrap; }
 .user-profile [data-profile-article-id] > .profile-transaction-copy { grid-column:1 / -1;flex-basis:100%;width:100%;margin:0; }
 .user-profile [data-profile-content] > .profile-rescue-message { margin:3px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
-
-@media(max-width:639px) {
- .user-chat-type-filters { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;min-width:0;overflow:visible; }
- .user-chat-type-filters button { min-width:0;padding:8px 4px;font-size:11px;line-height:1.4;white-space:normal;overflow-wrap:anywhere; }
-}
-@media(max-width:399px) {
- .user-chat-type-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
- .user-chat-type-filters button { font-size:12px; }
-}
 
 .user-profile .profile-transaction-copy > .profile-buyer-name { color:#34483a; }
 
@@ -575,8 +575,8 @@
 .member-mobile-nav, .member-mobile-identity { display: none; }
 .navbar-profile-identity .member-mobile-identity { display: block; font-size: 14px; font-weight: 700; color: var(--brand-dark); }
 .member-donation-nav { display: flex; flex-wrap: wrap; gap: 6px; }
-.member-donation-nav button, .member-privacy-links a { min-height: 44px; padding: 8px 12px; border: 1px solid var(--member-border); border-radius: 8px; }
-.member-donation-nav button[aria-pressed=true] { background: var(--brand-light); color: var(--brand-dark); font-weight: 650; }
+.member-donation-nav button, .member-reputation-detail .reputation-roles button, .member-privacy-links a { min-height: 44px; padding: 8px 12px; border: 1px solid var(--member-border); border-radius: 8px; }
+.member-donation-nav button[aria-pressed=true], .member-reputation-detail .reputation-roles button[aria-pressed=true] { background: var(--brand-light); color: var(--brand-dark); font-weight: 650; }
 .member-privacy-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .member-privacy-links a { display: inline-flex; align-items: center; }
 .member-reputation { display: flex; align-items: center; gap: 8px; }
@@ -589,7 +589,7 @@
   .member-layout { display: block; }
   .member-sidebar { display: none; }
   .member-mobile-nav { display: block; margin-bottom: 10px; }
-  .member-mobile-primary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px; }
+  .member-mobile-primary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 3px; }
   .member-mobile-primary .member-nav-link { position: relative; flex-direction: column; justify-content: center; gap: 3px; min-height: 52px; padding: 4px 1px; font-size: clamp(10px, 2.65vw, 12px); text-align: center; }
   .member-mobile-primary .member-nav-link[aria-current=page] { border: 1px solid transparent; border-bottom: 2px solid var(--brand-green); }
   .member-mobile-primary .member-counter { position: absolute; top: 2px; right: 3px; }
@@ -715,8 +715,6 @@
 .member-message-grid > .user-conversations { min-width: 0; overflow: auto; overscroll-behavior: contain; padding: 10px; border-inline-end: 1px solid #e5e7eb; }
 .member-message-grid .user-conversations-heading h3 { font-size: 14px; }
 .member-message-grid .user-conversations-tools { margin: 0; flex-wrap: wrap; }
-.member-message-grid .user-chat-type-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-block: 8px; }
-.member-message-grid .user-chat-type-filters button { min-height: 44px; }
 .member-message-grid .user-conversations-list { gap: 6px; }
 .member-message-grid .user-conversation-card {
   display: grid;
@@ -863,9 +861,25 @@
 .member-rating-score > strong small { font-size: 12px; }
 .member-rating-stars { display: flex; gap: 3px; color: #906c16; }
 .member-reputation-detail { display: grid; gap: 12px; }
+.member-reputation-detail .reputation-roles button:not([aria-pressed=true], :hover) { background: var(--card-background); }
+.member-rating-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control, 8px);
+  background: var(--page-background);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.member-rating-note svg { flex: none; color: var(--brand-green); }
 .member-reputation-panel .user-trust-badge button { min-height: 44px; }
 .member-rating-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #e5e7eb; font-size: 13px; }
 .member-rating-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.member-rating-list + .profile-row-message { margin-top: 8px; }
+.member-rating-list .profile-rating-action { width: auto; min-width: 44px; animation: none; }
+.member-rating-list .profile-rating-action:disabled { opacity: .55; cursor: not-allowed; }
 .member-rating-list small, .member-privacy-cards small { display: block; color: #536159; font-size: 12px; font-weight: 400; }
 .member-privacy-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .member-privacy-cards > :is(a, button) { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; text-align: left; color: #123d2b; font-size: 13px; font-weight: 650; }

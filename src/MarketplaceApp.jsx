@@ -1,7 +1,7 @@
 import { productCondition } from './components/productCondition.js';
 import { formatCOP } from './config/creditPricing.js';
 import {createFavoriteRefresh,FAVORITES_CHANGE_KEY} from './components/favoriteRefresh.js';
-import { ALL_CITIES } from './seo/publicSite.js';
+import { ALL_CITIES, OFFICIAL_SITE_ORIGIN } from './seo/publicSite.js';
 import { initialArticleFaq, readPublicPage } from './seo/readPublicPage.js';
 import { CATALOG_ORDER, EMPTY_PRICE_RANGE, rememberSearch } from './components/catalogSearch.js';
 import { assertArticleEditable } from './supabase/articleEditing.js';
@@ -563,7 +563,11 @@ export default function MarketplaceApp() {
   const [mobileCreditsUser, setMobileCreditsUser] = useState(null);
   const [wompiReturn,setWompiReturn]=useState(()=>{
     const query=new URLSearchParams(window.location.search);
-    return query.get('wompi_return')==='1'?{reference:query.get('reference'),transactionId:query.get('id')}:null;
+    const fromCheckout = query.get('wompi_return')==='1';
+    const hosted = window.location.origin===OFFICIAL_SITE_ORIGIN
+      && import.meta.env.VITE_WOMPI_HOSTED_SANDBOX==='true'
+      && (fromCheckout||query.get('wompi_sandbox')==='1');
+    return fromCheckout||hosted ? {hosted,reference:query.get('reference'),transactionId:query.get('id')} : null;
   });
   // chatOpen = { article, chat, otherUserId, role, errorMessage? }
 
@@ -1143,37 +1147,7 @@ export default function MarketplaceApp() {
     [openChatByArticleAndBuyer]
   );
 
-  // =========================================================
-  // ✅ helper: abrir gestión desde notificación (postulación/venta)
-  // =========================================================
-  const openManageFromNotif = useCallback(
-    async (articuloId) => {
-      if (!currentUser) {
-        setIsAuthOpen(true);
-        return;
-      }
-      if (!articuloId) return;
 
-      // ✅ usa productsRef para no crear dependencia innecesaria
-      let art;
-      try { art = await readArticleContext(supabase, articuloId); }
-      catch (error) { alert(error.message); return; }
-      if (isInReview(art)) return alert("Este artículo está en revisión. No puedes gestionarlo por ahora.");
-      if (!art) {
-        setCurrentView("profile");
-        return;
-      }
-
-      markSolicitudesSeenForArticulo(getArticuloId(art));
-
-      setManageArticle(art);
-      setIsManageOpen(true);
-      setCurrentView("profile");
-      return art;
-
-    },
-    [currentUser, markSolicitudesSeenForArticulo]
-  );
 
   // =========================================================
   // ✅ Sesión Supabase + merge con tabla usuarios
@@ -1209,8 +1183,8 @@ export default function MarketplaceApp() {
       setMobileCreditsUser(null);
       setWompiReturn(null);
       const url = new URL(window.location.href);
-      if (url.searchParams.get('wompi_return') === '1') {
-        ['wompi_return', 'reference', 'id'].forEach(key => url.searchParams.delete(key));
+      if (url.searchParams.get('wompi_return') === '1' || url.searchParams.get('wompi_sandbox') === '1') {
+        ['wompi_return', 'wompi_sandbox', 'reference', 'id'].forEach(key => url.searchParams.delete(key));
         window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
       }
       setSelectedProduct(null);
@@ -1963,6 +1937,9 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     historyUidRef.current === currentUser?.id ? notifications : [], currentUser?.id, myProducts
   ), [notifications, currentUser?.id, myProducts]);
 
+  const donationPublicationBadge = useMemo(() => profileNotificationBadges(
+    historyUidRef.current === currentUser?.id ? notifications.filter(item=>item.type==='postulacion') : [], currentUser?.id,
+  ).publicaciones,[notifications,currentUser?.id]);
   const inboxCategoryCounts=useMemo(()=>profileInboxBadges(historyUidRef.current===currentUser?.id?notifications:[],currentUser?.id),[notifications,currentUser?.id]);
 
   const savedSearchFilters = {
@@ -2384,7 +2361,10 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                 }
 
                 if (item?.type === 'purchase_request') {
-                  setProfileNotificationTarget({ tab: 'buzon', inboxView: 'users', purchaseChatId: item.chat_id });
+                  const received = item.buyer_id && String(item.buyer_id)!==String(uid);
+                  setProfileNotificationTarget(received
+                    ? {tab:'ventas',purchaseChatId:item.chat_id,articleId:item.articulo_id,buyerId:item.buyer_id}
+                    : {tab:'buzon',inboxView:'users',purchaseChatId:item.chat_id});
                   setCurrentView('profile');
                   return;
                 }
@@ -2414,7 +2394,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                     const target = await donationNotificationTarget(supabase, { articleId: item.articulo_id, userId: uid, notificationId: item.id });
                     setIsManageOpen(false);
                     setManageArticle(null);
-                    setProfileNotificationTarget(target);
+                    setProfileNotificationTarget({...target,tab:'donaciones'});
                     setCurrentView("profile");
                   } catch (error) { alert(error.message); }
                   return;
@@ -2435,16 +2415,8 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                 }
 
                 if (item?.type === "venta") {
-                  const art = await openManageFromNotif(item?.articulo_id);
-
-                  if (art && item?.buyer_id) {
-                    // ✅ BLOQUEO REVISIÓN (VENTA -> CHAT)
-                    if (isInReview(art)) {
-                      alert("Este artículo está en revisión. El chat está deshabilitado temporalmente.");
-                      return;
-                    }
-                    await openChatByArticleAndBuyer({ article: art, buyerId: item?.buyer_id });
-                  }
+                  setProfileNotificationTarget({tab:'ventas',purchaseChatId:item.chat_id,articleId:item.articulo_id,buyerId:item.buyer_id});
+                  setCurrentView('profile');
                   return;
                 }
 
@@ -2858,7 +2830,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                   user={currentUser}
                   myProducts={myProducts}
                   notifByArticulo={notifByArticulo}
-                  notificationBadges={profileBadges}
+                  notificationBadges={{...profileBadges,publicaciones:donationPublicationBadge}}
                   inboxCategoryCounts={inboxCategoryCounts}
                   onInboxNotifications={syncInboxNotifications}
                   onInboxReceiptChange={syncInboxReceipt}
@@ -2892,8 +2864,8 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                       setIsManageOpen(true);
                     } catch (error) { alert(error.message); }
                   }}
-                  onOpenChat={async ({ article, buyerId, chatId, fromInbox }) => {
-                    if(chatId){await openChatByArticleAndBuyer({article,buyerId,expectedChatId:chatId,fromInbox,integrated:fromInbox});return;}
+                  onOpenChat={async ({ article, buyerId, chatId, fromInbox, integrated = fromInbox }) => {
+                    if(chatId){await openChatByArticleAndBuyer({article,buyerId,expectedChatId:chatId,fromInbox,integrated});return;}
                     // ✅ BLOQUEO REVISIÓN (perfil)
                     if (isInReview(article)) {
                       alert("Este artículo está en revisión. El chat está deshabilitado temporalmente.");
@@ -2961,6 +2933,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
             <ManageArticleModal
               isOpen={isManageOpen}
               article={manageArticle}
+              inventoryManagementOnly
               user={currentUser}
               onClose={() => {
                 setIsManageOpen(false);
@@ -3029,9 +3002,9 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       {mobileCreditsUser && mobileCreditsUser.id === currentUser?.id && !isUserBlocked && !wompiReturn &&
         <WompiReturnDialog key={`mobile-credits-${mobileCreditsUser.id}`} accountCredits={mobileCreditsUser} onClose={() => setMobileCreditsUser(null)}
           onConfirmed={balance => notifyCreditBalance(currentUser.id,balance)} />}
-      {wompiReturn&&currentUser?.id&&<WompiReturnDialog key={`wompi-return-${currentUser.id}`} reference={wompiReturn.reference} transactionId={wompiReturn.transactionId}
-        onConfirmed={balance=>notifyCreditBalance(currentUser?.id,balance)} onClose={()=>{
-          const url=new URL(window.location.href);for(const key of ['wompi_return','reference','id'])url.searchParams.delete(key);
+      {wompiReturn&&currentUser?.id&&<WompiReturnDialog key={`wompi-return-${currentUser.id}`} reference={wompiReturn.reference} transactionId={wompiReturn.transactionId} hosted={wompiReturn.hosted}
+        onConfirmed={wompiReturn.hosted?undefined:balance=>notifyCreditBalance(currentUser?.id,balance)} onClose={()=>{
+          const url=new URL(window.location.href);for(const key of ['wompi_return','wompi_sandbox','reference','id'])url.searchParams.delete(key);
           window.history.replaceState(null,'',url.pathname+url.search+url.hash);setWompiReturn(null);
         }}/>}
       <LegalConsentDialog key={currentUser?.id||'anonymous'} userId={currentUser?.id} onLogout={handleLogout}/>

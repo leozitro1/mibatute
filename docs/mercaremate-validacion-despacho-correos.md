@@ -1,0 +1,31 @@
+# Mercaremate · Validación final de correos
+
+> Registro histórico del candidato inmediato. Para instalar, sigue el [procedimiento vigente por cron](mercaremate-publicacion-correos.md). Esta versión ya no utiliza el activador HTTP ni secretos en Vault.
+
+Validación en el Supabase local del proyecto, rama `main`. Se usaron cuentas ficticias, un transporte simulado y un proveedor simulado. Producción y Wompi quedaron intactos.
+
+## Resultados y correcciones
+
+| Comprobación | Resultado |
+| --- | --- |
+| Migración y regresión SQL | La migración se instaló localmente y `check-email-delivery-local.sql` pasó con resúmenes habilitados en la transacción de prueba. Se corrigió la ambigüedad PL/pgSQL. Los fixtures ahora respetan la vigencia protegida de publicaciones y el presupuesto de intentos. |
+| Commit y rollback | Una segunda conexión vio **0** peticiones antes del commit, **1** petición tras confirmar cinco avisos y **0** tras revertir la otra transacción. Se observó la cola PostgreSQL real. Un consumidor simulado de esa cola entregó la petición autenticada al endpoint local. |
+| Concurrencia y duplicados | El cron compitió con el endpoint inmediato mientras el proveedor simulado procesaba el primer correo. El cron reclamó **0** durante el lote activo. El lote envió tres y conservó dos pendientes. El cron recuperó esos dos y otro pendiente tras simular un HTTP 503. **Cero intentos duplicados**. |
+| Fallidos e inciertos | Un error definitivo y una respuesta ambigua quedaron en sus respectivos estados. Las ejecuciones posteriores no los reclamaron. El fallo del transporte dejó el evento comercial confirmado y el aviso pendiente. |
+| Resúmenes diarios | La prueba SQL con reloj controlado pasó **08:59/09:00 y 18:59/19:00, Bogotá**. Validó un resumen por tipo, usuario y día, privacidad, lecturas, mensajes ya notificados y conversaciones ajenas. El caso de vencimientos agrupó un próximo a vencer y un vencido y excluyó un renovado, un retirado, uno moderado, uno vendido y una negociación abierta. Pasaron preferencias, prioridad y presupuesto. El aplazamiento dentro del mismo día se comprobó con el trabajador. |
+| Pruebas de aplicación | 16 pruebas de correo, lint, compilación y generación SEO. |
+
+La migración ahora falla si clientes pueden acceder a tablas de transporte de `pg_net`, que pueden contener cabeceras de autorización. Se protegió esa cola en local con su propietario. Se dejan apagadas las **categorías nuevas durante la transición de despliegue** para que la versión anterior del trabajador no procese asuntos nuevos con el diseño genérico. El modo inmediato, los resúmenes y las categorías aprobadas se habilitan en Super Admin al finalizar el procedimiento.
+
+**Impedimento pendiente para la activación inmediata.** El worker nativo de `pg_net` local no consumió la cola en dos intentos. El preflight mostró cero workers nativos visibles en el contenedor. Se verificó el commit real de las solicitudes y su procesamiento con transporte simulado, pero falta demostrar que el worker nativo del entorno de despliegue las consume. Este resultado impide dar por validada la activación inmediata de extremo a extremo.
+
+## Archivos y orden de despliegue manual
+
+1. Ejecutar el [diagnóstico de solo lectura](../scripts/diagnostico-despacho-correos-produccion.sql). Confirmar `pg_net` y Vault instalados, firma HTTP disponible, acceso del propietario del trigger a Vault y `permisos_clientes_pg_net = []`. Comprobar que el worker nativo está activo con las herramientas autorizadas del proyecto. Si los permisos de clientes aparecen, el propietario de las tablas de `net` debe retirarlos de `PUBLIC`, `anon` y `authenticated`, incluso a nivel de columna, y repetir el diagnóstico. Si el editor carece de esos permisos o no se confirma el worker, detener la activación inmediata. La migración rechaza una cola expuesta.
+2. Con los secretos de despertar aún sin configurar, guardar los ajustes vigentes y aplicar [2026-12-22-email-delivery-digests.sql](../supabase/migrations/2026-12-22-email-delivery-digests.sql) cuando esté autorizado. Los eventos nuevos empiezan pausados. El cron anterior puede seguir atendiendo los tipos existentes. El endpoint anterior interpreta el POST como acción de personal y no autentica la activación de PostgreSQL con el secreto del cron.
+3. Desplegar la nueva revisión de Vercel. En **Dirección → Administración de la página → Correos de actividad**, usar **Comprobar configuración de envío**. Esa acción comprueba disponibilidad sin consumir la cola. Mantener los pagos Wompi y «Publicación creada» apagados.
+4. En **Supabase → Vault → Secrets**, crear `mercaremate_email_worker_url` con `https://mercaremate.com/api/email-dispatch?wake=1` y `mercaremate_email_worker_token` con el **mismo valor existente** de `CRON_SECRET` en Vercel. Recuperar el valor únicamente del gestor privado autorizado donde se guardó originalmente y pegarlo directamente en Vault. Si Vercel oculta el valor y no hay copia autorizada, dejar el modo inmediato apagado. Una eventual rotación coordinada requiere autorización aparte. Evitar pegar el valor en SQL Editor, terminal, chats, archivos o logs.
+5. Tras comprobar el worker nativo y la ruta nueva, activar **envío inmediato** y las categorías aprobadas. Ajustar **mensajes a 19:00**, **vencimientos a 09:00**, zona **America/Bogota**, **3 días** y **50 intentos por 24 horas**. Habilitar ambos resúmenes y verificar el interruptor general. Si falla el despertar, apagar solo el modo inmediato y conservar el cron cada 15 minutos. Si es necesario impedir cualquier envío, apagar el interruptor general teniendo en cuenta que guardar ese cambio descarta pendientes. Los fallidos e inciertos requieren revisión individual.
+6. En **Supabase → Authentication → Email Templates**, aplicar los [asuntos y HTML definitivos](../supabase/email-templates/README.md) a los tipos ya habilitados. Mantener SMTP, variables y rutas de verificación. Las pruebas de Auth y cualquier envío real deben autorizarse aparte.
+
+[Regresión SQL principal](../scripts/check-email-delivery-local.sql) · [Horarios y vencimientos](../scripts/check-email-digest-schedule-local.sql) · [Commit y concurrencia con transporte simulado](../scripts/check-email-dispatch-commit-local.mjs)

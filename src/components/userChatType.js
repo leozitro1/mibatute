@@ -1,5 +1,5 @@
 export const USER_CHAT_FILTERS = Object.freeze([
-  {key:'all',label:'Todos'}, {key:'purchases',label:'Compras'},
+  {key:'all',label:'Todo'}, {key:'purchases',label:'Compras'},
   {key:'sales',label:'Ventas'}, {key:'donations',label:'Donaciones'},
 ]);
 

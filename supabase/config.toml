@@ -288,7 +288,7 @@ otp_expiry = 3600
 
 # Uncomment to customize email template
 [auth.email.template.confirmation]
-subject = "Confirma tu cuenta en Mercaremate"
+subject = "¡Bienvenido a Mercaremate! Confirma tu cuenta"
 content_path = "./supabase/email-templates/confirm-signup.html"
 
 [auth.email.template.recovery]
