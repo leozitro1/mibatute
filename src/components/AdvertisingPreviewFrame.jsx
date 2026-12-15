@@ -1,3 +1,4 @@
+import { advertisingCopyLayout } from '../sponsors/advertisingCopy.js';
 import { useEffect, useRef, useState } from 'react';
 import LocalSponsoredCard from './LocalSponsoredCard.jsx';
 import SponsorCarouselCreative, { SponsorCarouselHeading } from './SponsorCarouselCreative.jsx';
@@ -31,15 +32,20 @@ export default function AdvertisingPreviewFrame() {
       cancelAnimationFrame(animation);
       animation = requestAnimationFrame(() => {
         const rect = root.current?.getBoundingClientRect();
-        if (rect) window.parent.postMessage({ type: 'mb:ad-preview-size', bounds: { width: rect.width, height: rect.height, left: rect.left, top: rect.top } }, window.location.origin);
+        if (rect) window.parent.postMessage({ type: 'mb:ad-preview-size', placement: content.placement, copy: advertisingCopyLayout(root.current, content.placement, mobile), bounds: { width: rect.width, height: rect.height, left: rect.left, top: rect.top } }, window.location.origin);
       });
     };
     const observer = new ResizeObserver(measure);
-    if (root.current) observer.observe(root.current);
+    if (root.current) {
+      observer.observe(root.current);
+      root.current.querySelectorAll('.sponsor-carousel-copy h4, .product-card-description, .local-sponsored-brand strong')
+        .forEach(node => observer.observe(node));
+    }
+    document.fonts.addEventListener('loadingdone', measure);
     measure();
-    return () => { observer.disconnect(); cancelAnimationFrame(animation); };
-  }, [content.placement]);
-  const sponsor = { imagen_url: content.image, texto: content.title, descripcion: content.description, badge: mobile ? content.brand : 'Publicidad' };
+    return () => { document.fonts.removeEventListener('loadingdone', measure); observer.disconnect(); cancelAnimationFrame(animation); };
+  }, [content.placement, mobile]);
+  const sponsor = { imagen_url: content.image, mobile_image_url: content.mobile_image, texto: content.title, descripcion: content.description, badge: mobile ? content.brand : 'Publicidad' };
   return <div inert className={`mb-design-preview catalog-proposal advertising-frame-page${mobile ? ' advertising-frame-mobile mobile-app-catalog' : ' advertising-frame-web'}`}
     style={mobile ? undefined : { '--ad-sidebar-width': `${AD_WEB_PREVIEW_WIDTHS.sidebar}px`, '--ad-listing-width': `${AD_WEB_PREVIEW_WIDTHS.listing}px` }}>
     <main className="marketplace-main max-w-7xl mx-auto px-4 py-8">

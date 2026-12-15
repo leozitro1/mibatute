@@ -1,8 +1,8 @@
 import { safeSponsorUrl } from './model.js';
 
 export const AD_FORMATS = [
-  { id: 'sidebar', label: 'Menú lateral', detail: 'Espacio junto a los filtros', icon: 'sidebar', explanation: 'Tu aviso aparecerá en el bloque publicitario del menú lateral de la página principal, junto a los filtros. Rotará con otros anuncios y podrá mostrarse en la categoría, ciudad y localidad que elijas. No es una publicación destacada ni garantiza una posición fija.' },
-  { id: 'listing', label: 'Lista de productos', detail: 'Tarjeta dentro del catálogo', icon: 'listing', explanation: 'Tu aviso aparecerá como una tarjeta identificada con Publicidad, entre los artículos de la página principal y los resultados relacionados con la categoría y ubicación que elijas. Habrá como máximo una publicidad por página, con posición aleatoria que permanece fija durante la lectura. El botón abrirá tu enlace en otra pestaña; no creará una compra ni un chat en Mercaremate.' },
+  { id: 'sidebar', label: 'Menú lateral', detail: 'Espacio junto a los filtros', icon: 'sidebar', explanation: 'Tu aviso aparecerá en el bloque publicitario del menú lateral, junto a los filtros. Rotará con otros anuncios en la categoría y ubicación que elijas. No es una publicación destacada ni garantiza una posición fija.' },
+  { id: 'listing', label: 'Lista de productos', detail: 'Tarjeta dentro del catálogo', icon: 'listing', explanation: 'Tu aviso aparecerá como una tarjeta identificada con Publicidad, entre los artículos de la categoría y ubicación que elijas. Su posición se mantiene mientras lees la página. El botón abrirá tu enlace en otra pestaña; no creará una compra ni un chat en Mercaremate.' },
 ];
 export const AD_REQUEST_STATES = { pending: 'Pendiente de revisión', approved: 'Aprobada', changes_requested: 'Cambios solicitados', rejected: 'Rechazada' };
 export function advertisingFormatLabel(id) {
@@ -15,6 +15,7 @@ export function isAdvertisingRequestId(value) {
 
 export function advertisingRequestData(draft) {
   const data = Object.fromEntries(['placement','brand','title','description','link','city','locality','category','starts_on','ends_on'].map(key => [key, String(draft[key] || '').trim()]));
+  data.show_on_home = draft.show_on_home === true;
   data.price = data.placement === 'listing' ? Number(draft.price) : null;
   data.consent = draft.consent === true;
   if (!data.consent) throw new Error('Confirma el uso de los datos para gestionar tu solicitud.');
@@ -23,8 +24,21 @@ export function advertisingRequestData(draft) {
   data.link = safeSponsorUrl(data.link);
   if (!data.link) throw new Error('El enlace de destino debe usar HTTPS y no contener credenciales.');
   if (!data.city || !data.category || [data.city,data.locality,data.category].some(value => value.length > 100)) throw new Error('Selecciona la ciudad y la categoría.');
+  if (data.placement === 'listing' && (!Number.isSafeInteger(data.price) || data.price <= 0 || data.price > 1_000_000_000)) throw new Error('Ingresa el precio del producto en pesos, sin decimales.');
+  if (draft.duration_days !== undefined) {
+    const days = Number(draft.duration_days);
+    if (!Number.isInteger(days) || days < 1 || days > 90) throw new Error('Selecciona entre 1 y 90 días de pauta.');
+    delete data.starts_on;
+    delete data.ends_on;
+    return { ...data, duration_days: days };
+  }
   const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
   if (!validDate(data.starts_on) || !validDate(data.ends_on) || data.ends_on < data.starts_on || (Date.parse(data.ends_on) - Date.parse(data.starts_on)) / 86400000 > 90) throw new Error('Selecciona una vigencia válida de hasta 90 días.');
-  if (data.placement === 'listing' && (!Number.isSafeInteger(data.price) || data.price <= 0 || data.price > 1_000_000_000)) throw new Error('Ingresa el precio del producto en pesos, sin decimales.');
   return data;
+}
+
+export function advertisingDuration(data) {
+  if (data.duration_days != null) return data.duration_days;
+  const days = 1 + (Date.parse(data.ends_on) - Date.parse(data.starts_on)) / 86400000;
+  return Number.isInteger(days) && days > 0 ? Math.min(90, days) : 30;
 }

@@ -523,7 +523,7 @@ export default function MarketplaceApp() {
     city: selectedCity, locality: selectedLocality, kind: quickTipo, onlyActive: false, onlyVerified, minCondition,
     hideOwn: !!currentUser?.id && hiddenAdsOwnerId === currentUser.id, sort: sortOrder, featuredSeed,
     layout: mobileListing ? 'mobile' : 'desktop',
-    desktopPageSize: mobileListing ? 12 - sponsorSlotCount : 18, mobilePageRows: mobileApp ? 10 : 4, mobileUniformGrid: true,
+    desktopPageSize: mobileListing ? 12 - sponsorSlotCount : 20 - sponsorSlotCount, mobilePageRows: mobileApp ? 10 : 4, mobileUniformGrid: true,
   }), [debouncedSearch, selectedCategory, selectedSubcategory, selectedCity, selectedLocality,
     quickTipo, onlyVerified, minCondition, hiddenAdsOwnerId, sortOrder, priceRange, featuredSeed, currentUser?.id, mobileListing, mobileApp, sponsorSlotCount, selectedSeller]);
   const homeFilterKey = JSON.stringify([homeFilters, currentUser?.id]);

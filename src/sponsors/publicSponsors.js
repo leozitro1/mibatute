@@ -30,8 +30,10 @@ export function useSponsorSlots(placement,filters,enabled=true) {
     if(!enabled)return;
     let active=true;
     const load=()=>slots(JSON.parse(key)).then(items=>{if(active)setResult({key,items:items.filter(item=>item.placement===placement)});}).catch(()=>{});
-    const timer=setTimeout(load,200);window.addEventListener('focus',load);
-    return()=>{active=false;clearTimeout(timer);window.removeEventListener('focus',load);};
+    const timer=setTimeout(load,200);
+    const refresh=setInterval(()=>{if(!document.hidden)load();},60_000);
+    window.addEventListener('focus',load);
+    return()=>{active=false;clearTimeout(timer);clearInterval(refresh);window.removeEventListener('focus',load);};
   },[placement,key,enabled]);
   return enabled&&result.key===key?result.items:[];
 }

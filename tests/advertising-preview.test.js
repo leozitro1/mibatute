@@ -88,3 +88,26 @@ test('web preview preserves the filter sibling so the sponsor never inherits fil
   assert.ok(placeholder > 0 && placeholder < sponsor);
   assert.match(source, /!mobile && <div data-preview-filter-placeholder aria-hidden="true" style=\{\{ display: 'none' \}\}/);
 });
+
+test('advertising editor checks actual wrapped height and width for each preview', async () => {
+  const { copyFits } = await import('../src/sponsors/advertisingCopy.js');
+  const layout = { width: 180, lineHeight: '16px', lines: 2 };
+  const mirror = { scrollHeight: 32, scrollWidth: 180 };
+  assert.equal(copyFits(mirror, layout, '  Mesas y sillas  '), true);
+  assert.equal(mirror.textContent, 'Mesas y sillas');
+  assert.equal(copyFits(mirror, { ...layout, lines: 1 }, 'Mesas y sillas'), false);
+  assert.equal(copyFits({ ...mirror, scrollHeight: 48 }, layout, 'Tres líneas'), false);
+  assert.equal(copyFits({ ...mirror, scrollWidth: 190 }, layout, 'Palabra larga'), false);
+});
+
+test('listing copy uses the full desktop space and wraps onto a third mobile line', async () => {
+  const { advertisingLineLimit, copyFits } = await import('../src/sponsors/advertisingCopy.js');
+  const css = { whiteSpace: 'normal', webkitLineClamp: 'none' };
+  assert.equal(advertisingLineLimit(css, 'listing', false), 2);
+  assert.equal(advertisingLineLimit(css, 'listing', true), 3);
+  assert.equal(advertisingLineLimit(css, 'sidebar', true), 2);
+  const lines = advertisingLineLimit({ ...css, webkitLineClamp: '3' }, 'listing', true);
+  const layout = { lines, width: 140, lineHeight: '16px' };
+  assert.ok(copyFits({scrollWidth:140,scrollHeight:48}, layout, 'Tres líneas'));
+  assert.equal(copyFits({scrollWidth:140,scrollHeight:64}, layout, 'Cuatro líneas'), false);
+});

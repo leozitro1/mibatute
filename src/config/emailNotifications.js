@@ -1,4 +1,5 @@
 export const EMAIL_EVENTS = [
+  ['advertising_approved', 'Pauta aprobada', 'Aviso al anunciante cuando se aprueba su solicitud.'],
   ['account_verified', 'Cuenta verificada', 'Confirmación después de aprobar manualmente la verificación de cuenta.'],
   ['published', 'Publicación creada', 'Confirmación para quien publica.'],
   ['purchase_accepted', 'Compra aceptada', 'Aviso al comprador al aceptar su solicitud.'],

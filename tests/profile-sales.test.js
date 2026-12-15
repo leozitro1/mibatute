@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 test('sales cards keep separate operations and only show actions valid for the state',async()=>{
  const server=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'silent'});
  try {
-  const {default:ProfileSales,SellerSaleRow}=await server.ssrLoadModule('/src/components/ProfileSales.jsx');
+  const {default:ProfileSales,SellerSaleRow,SaleSummary}=await server.ssrLoadModule('/src/components/ProfileSales.jsx');
   const panel=renderToStaticMarkup(createElement(ProfileSales,{userId:'seller'}));
   assert.equal((panel.match(/aria-label="Filtros de mis ventas"/g)||[]).length,1);
   assert.match(panel,/^<section aria-label="Filtros de mis ventas" class="profile-list-filters" data-has-featured="false">/);
@@ -24,6 +24,12 @@ test('sales cards keep separate operations and only show actions valid for the s
   ]);
   assert.doesNotMatch(panel,/profile-sales-toolbar|profile-sales-filters/);
   const sale={id:'one',title:'Mesa',other_name:'Compradora Alba',quantity:2,unit_price:20000,image_url:'/mesa.jpg'};
+  const summary=patch=>renderToStaticMarkup(createElement(SaleSummary,{row:{...sale,...patch}}));
+  const detail=summary({state:'finished',activity_at:'2026-01-01T15:00:00Z'});
+  assert.match(detail,/mesa.jpg.*Mesa.*Finalizada.*Compradora Alba.*Última actividad.*2 unidades.*Precio unitario.*20[.,]000.*Total.*40[.,]000/s);
+  const canceled=summary({state:'canceled',purchase_request:{outcome:'expired'},quantity:1,unit_price:null,image_url:null,reason:'Sin respuesta'});
+  assert.match(canceled,/profile-sale-placeholder.*Solicitud vencida.*1 unidad<.*Sin valor registrado.*Sin respuesta/s);
+  assert.doesNotMatch(canceled,/Precio unitario|Última actividad/);
   const render=(patch,readOnly=false)=>renderToStaticMarkup(createElement(SellerSaleRow,{row:{...sale,...patch},readOnly}));
   const pending=render({state:'pending',purchase_request:{id:'request'},chat_available:true});
   assert.match(pending,/mesa.jpg/);

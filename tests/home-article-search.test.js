@@ -280,6 +280,26 @@ test('desktop ad slot pages eleven real articles without gaps and keeps mobile a
     await db.query("update articulos set title = 'Private' where id = $1", [id(1)]);
     await db.exec('set role anon');
     assert.equal((await page({ desktopPageSize: 11 })).total, 15);
+    await db.exec('reset role');
+    const fullDesktopGrid = await migration('2027-01-07-catalog-desktop-20');
+    await db.exec(fullDesktopGrid);
+    await db.exec(fullDesktopGrid);
+    await db.exec(`insert into public.articulos(id,owner_id,title,category,estado_producto)
+      select ('00000000-0000-0000-0000-'||lpad(n::text,12,'0'))::uuid,'${owner}','Sillón','Hogar',8
+      from generate_series(100,123) n;`);
+    await db.exec('set role anon');
+    const mobileResult = await page({ layout: 'mobile', mobileUniformGrid: true, mobilePageRows: 10 });
+    for (const ads of [0,1,2]) {
+      const size = 20 - ads;
+      const filters = { desktopPageSize: size, sort: 'newest' };
+      const first = await page(filters);
+      const second = await page(filters, 2);
+      assert.equal(first.ids.length + ads, 20);
+      assert.equal(first.pageCount, Math.ceil(first.total / size));
+      assert.equal(new Set([...first.ids, ...second.ids]).size, first.ids.length + second.ids.length);
+      assert.deepEqual(await page({ ...filters, sort: undefined, layout: 'mobile', mobileUniformGrid: true, mobilePageRows: 10 }), mobileResult);
+    }
+
   } finally { await db.close(); }
 });
 

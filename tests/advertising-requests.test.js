@@ -20,6 +20,8 @@ test('advertising form offers only sidebar and listing, validating consent, dest
   assert.equal(isAdvertisingRequestId(id(1)), true);
   for (const invalid of [null, '', 'invalid', '../another-user']) assert.equal(isAdvertisingRequestId(invalid), false);
   assert.ok(AD_FORMATS.every(format => format.explanation.includes('categoría')));
+  assert.equal(advertisingRequestData(draft).show_on_home, false);
+  assert.equal(advertisingRequestData({...draft,show_on_home:true}).show_on_home, true);
   assert.equal(advertisingRequestData(draft).price, 80000);
   assert.equal(advertisingRequestData({ ...draft, placement: 'sidebar', price: 'invalid' }).price, null);
   assert.throws(() => advertisingRequestData({ ...draft, placement: 'banner' }));

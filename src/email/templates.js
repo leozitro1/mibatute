@@ -52,6 +52,11 @@ const content = {
   tip:'No debes pagar, transferir dinero ni compartir claves para recibir estos créditos. Comprueba siempre tu saldo entrando directamente a Mercaremate.',
  },
 
+ advertising_approved: {
+  label:'Publicidad', action:'Ver mis anuncios',
+  next:'Tu pauta comienza cuando el equipo confirma el pago y activa la campaña. Cada día contratado corresponde a 24 horas de publicación activa. Si la campaña se pausa, conservarás el tiempo pendiente.',
+  tip:'Entra desde el sitio oficial para consultar el estado de tu solicitud. Nunca compartas códigos de verificación por correo.',
+ },
  deleted: {
   label:'Actualización de tu publicación', action:'Consultar el motivo en mi buzón',
   next:'Consulta el motivo y el detalle en tu buzón. Si consideras que hubo un error, contacta al equipo desde Mercaremate para solicitar una revisión.',
@@ -70,6 +75,7 @@ export function renderActivityEmail(item) {
   donation_credit:'creditos',unread_digest:'mensajes',expiry_digest:'publicaciones',
  };
  const destination=new URL(SITE);
+ if(item.kind==='advertising_approved') { destination.pathname='/publicidad'; destination.searchParams.set('vista','solicitudes'); }
  if(sections[item.kind])destination.searchParams.set('aviso',sections[item.kind]);
  const digest=item.digest;
  const groups=item.kind==='expiry_digest'&&digest?[

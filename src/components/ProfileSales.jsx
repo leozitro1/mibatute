@@ -26,14 +26,43 @@ const deadline = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeSty
 const articleOf = row => ({ id: row.article_id, title: row.title, image: row.image_url });
 const saleAmount = row => row.unit_price == null ? 'Sin valor registrado' : formatCOP(row.quantity * Number(row.unit_price));
 
+function SalePhoto({ src }) {
+  return <span className="profile-row-photo">
+      {src ? <img src={src} alt="" loading="lazy" />
+        : <span className="profile-sale-placeholder"><Package size={21} aria-hidden="true" /></span>}
+    </span>;
+}
+
+export function SaleSummary({ row }) {
+  const activity = Date.parse(row.activity_at);
+  return <div className="sale-summary">
+    <div className="sale-summary-product">
+      <SalePhoto src={row.image_url} />
+      <div>
+        <h3>{row.title}</h3>
+        <span className="profile-state-chip" data-state={row.state}>
+          {outcomes[row.purchase_request?.outcome] || labels[row.state]}
+        </span>
+      </div>
+    </div>
+    <dl>
+      <div><dt>Comprador</dt><dd>{row.other_name || 'Sin registrar'}</dd></div>
+      {Number.isFinite(activity) && <div><dt>Última actividad</dt><dd>
+        <time dateTime={row.activity_at}>{date.format(activity)}</time>
+      </dd></div>}
+      <div><dt>Cantidad</dt><dd>{row.quantity} {row.quantity === 1 ? 'unidad' : 'unidades'}</dd></div>
+      {row.unit_price != null && <div><dt>Precio unitario</dt><dd>{formatCOP(Number(row.unit_price))}</dd></div>}
+      <div className="sale-summary-total"><dt>Total</dt><dd>{saleAmount(row)}</dd></div>
+    </dl>
+    {row.reason && <p><strong>Motivo</strong> {row.reason}</p>}
+  </div>;
+}
+
 export function SellerSaleRow({ row, readOnly, onDetails, onDecision, onChat, onRate }) {
   const pending = row.state === 'pending';
   const expires = Date.parse(row.purchase_request?.expires_at);
   return <li className="profile-compact-row">
-    <span className="profile-row-photo">
-      {row.image_url ? <img src={row.image_url} alt="" loading="lazy" />
-        : <span className="profile-sale-placeholder"><Package size={21} aria-hidden="true" /></span>}
-    </span>
+    <SalePhoto src={row.image_url} />
     <div className="profile-compact-content">
       <h4>{row.title}</h4>
       <div className="profile-row-summary">
@@ -142,17 +171,16 @@ export default function ProfileSales({ userId, readOnly, onOpenChat, onRefreshCo
         <button type="button" disabled={waiting || !data?.hasMore} onClick={()=>changePage(page+1)}>Siguiente</button>
       </nav>}
       {details && <ReputationDialog title="Detalle de la operación" onClose={()=>setDetails(null)}>
-        <p><strong>{details.title}</strong> · {details.other_name}</p>
-        <p>{details.quantity} {details.quantity===1?'unidad':'unidades'} · {saleAmount(details)}</p>
-        <p>{outcomes[details.purchase_request?.outcome] || labels[details.state]}{details.activity_at && <> · {date.format(new Date(details.activity_at))}</>}</p>
-        {details.reason && <p>{details.reason}</p>}
+        <SaleSummary row={details} />
         {details.state==='negotiating' && details.chat_available && <>
           {details.direct_sale && details.reservation ? <ChatSaleInventory chat={{id:details.chat_id,seller_id:userId}}
             article={articleOf(details)} userId={userId} canAct={!readOnly}
             embeddedReservation={details.reservation} onInventoryChange={()=>{setDetails(null);refresh();}} />
             : !details.direct_sale && !readOnly && <SaleSafetyButton articleId={details.article_id} chatId={details.chat_id}
               title={details.title} canMarkDelivered onUpdated={refresh} label="Gestionar reserva" />}
-          <button type="button" className="member-data-button" onClick={()=>{setDetails(null);void openChat(details);}}>Abrir conversación</button>
+          <button type="button" className="member-data-button" onClick={()=>{setDetails(null);void openChat(details);}}>
+            <MessageCircle size={17} aria-hidden="true" /> Abrir conversación
+          </button>
         </>}
       </ReputationDialog>}
       {decision && <PurchaseRequestDecision decision={decision} busy={busy} error={message}

@@ -10,7 +10,8 @@ export function advertisingPreviewContent(draft = {}, image = '') {
     description: String(draft.description || 'La descripción de tu producto o servicio.').slice(0, 250),
     brand: String(draft.brand || 'Tu empresa').slice(0, 80),
     city: String(draft.city || 'Bogotá').slice(0, 100), locality: String(draft.locality || '').slice(0, 100),
-    image: typeof image === 'string' && image.startsWith('blob:') ? image : '/demo-furniture-sponsor.jpg',
+    image: typeof image === 'string' && image.startsWith('blob:') ? image : safeSponsorUrl(image, import.meta.env?.DEV) || '/demo-furniture-sponsor.jpg',
+    mobile_image: safeSponsorUrl(draft.mobile_image, import.meta.env?.DEV),
     link: safeSponsorUrl(draft.link), price: Math.min(1_000_000_000, Math.max(0, Number(draft.price) || 0)),
   };
 }
