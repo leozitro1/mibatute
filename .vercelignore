@@ -6,3 +6,10 @@ dist/
 *.local
 *.log
 *.local.html
+
+# Graphify local
+graphify-out/
+.graphify/
+.graphify-cache/
+.graphify_*
+.graphifyignore

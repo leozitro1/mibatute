@@ -289,3 +289,6 @@
 .staff-rule-list li > div { display:flex;align-items:center;gap:8px;min-width:0; }
 .staff-rule-list strong { overflow-wrap:anywhere;font-size:13px; }
 @media(max-width:639px){.staff-rule-list li {align-items:stretch;flex-direction:column;}.staff-rule-list li > div:last-child {justify-content:flex-end;}.staff-rule-form input {width:100%;flex-basis:100%;}}
+
+.staff-list-avatar { width:44px; height:44px; flex-shrink:0; display:grid; place-items:center; overflow:hidden; border-radius:12px; background:#edf3e9; color:#41633b; font-weight:700; }
+.staff-list-avatar img { width:100%; height:100%; border-radius:inherit; }

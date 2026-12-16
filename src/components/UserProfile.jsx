@@ -81,7 +81,7 @@ import { ReputationDetail } from './ReputationSummary.jsx';
 import PublicationViews from './PublicationViews.jsx';
 import PublicationCountdown from './PublicationCountdown.jsx';
 import usePublicationClock from './usePublicationClock.js';
-import { isPublicationUnavailable } from './articleLifetime.js';
+import { isPublicationUnavailable, publicationExpiresAt } from './articleLifetime.js';
 import ProfilePagination from "./ProfilePagination";
 import { paginateProfileItems } from "./profilePageData";
 import { DEFAULT_PROFILE_FILTERS, filterProfileItems, isProfileInventoryExhausted, canRateProfileArticle, hasPendingProfileRequest } from "./profileFilters";
@@ -185,10 +185,12 @@ function blockedUserMsg() {
   );
 }
 
-function canArchivePublication(article) {
+function canArchivePublication(article, now = Date.now()) {
   const closed = [article.estado, article.status].some(value =>
     ['entregado','delivered','vendido','sold','finalizado','finalizada','completed'].includes(String(value || '').toLowerCase().trim()));
-  return closed || (isVentaArticulo(article) && article.inventory_available === 0
+  const status = String(article.estado || article.status || '').toLowerCase().trim();
+  const expired = ['vencido','vencida','expired'].includes(status) || isPublicationUnavailable(article, now);
+  return closed || expired || (isVentaArticulo(article) && article.inventory_available === 0
     && article.inventory_reserved === 0 && article.inventory_sold > 0);
 }
 
@@ -1686,9 +1688,9 @@ export default function UserProfile({
 
   useEffect(() => {
     const now = Date.now();
-    const expirations = (safeMyProducts || []).flatMap(article => [articleHistoryExpiresAt(article), Date.parse(article.delivered_at || '') + PURCHASE_ARCHIVE_MS]).filter(time => time !== null && time > now);
+    const expirations = (safeMyProducts || []).flatMap(article => [publicationExpiresAt(article), articleHistoryExpiresAt(article), Date.parse(article.delivered_at || '') + PURCHASE_ARCHIVE_MS]).filter(time => time !== null && time > now);
     if (!expirations.length) return;
-    const timeout = setTimeout(() => setPublicationExpiryClock(Date.now()), Math.min(...expirations) - now + 50);
+    const timeout = setTimeout(() => setPublicationExpiryClock(Date.now()), Math.min(2_147_483_647, Math.min(...expirations) - now + 50));
     return () => clearTimeout(timeout);
   }, [safeMyProducts, publicationExpiryClock]);
 
@@ -1699,7 +1701,7 @@ export default function UserProfile({
     if (!user?.id || publicationArchiveChoices?.userId !== user.id) return null;
     const now = Math.max(publicationExpiryClock, Date.now());
     return new Set(safeMyProducts.filter(article => {
-      if (!canArchivePublication(article)) return false;
+      if (!canArchivePublication(article, now)) return false;
       const choice=publicationArchiveChoices.choices.get(String(getArticuloId(article)));
       const deliveredAt=Date.parse(article.delivered_at || '');
       return choice ?? (!isVentaArticulo(article) && Number.isFinite(deliveredAt) && now >= deliveredAt + PURCHASE_ARCHIVE_MS);
@@ -1759,7 +1761,7 @@ export default function UserProfile({
     const expirations = (rescates || []).flatMap(row => [saleCancellation(row)?.expiresAt, donationRejection(row)?.expiresAt, articleHistoryExpiresAt(row.articulo), ((closedPurchase(row,user?.id) || closedDonation(row,user?.id))?.closedAt ?? NaN) + PURCHASE_ARCHIVE_MS])
       .filter(time => Number.isFinite(time) && time > now);
     if (!expirations.length) return;
-    const timeout = setTimeout(() => setRescateExpiryClock(Date.now()), Math.min(...expirations) - now + 50);
+    const timeout = setTimeout(() => setRescateExpiryClock(Date.now()), Math.min(2_147_483_647, Math.min(...expirations) - now + 50));
     return () => clearTimeout(timeout);
   }, [rescates, rescateExpiryClock, user?.id]);
 
@@ -3234,7 +3236,7 @@ export default function UserProfile({
                                     ? <button type="button" className="profile-row-primary" onClick={manage}>Ver solicitudes</button>
                                     : editIsPrimary && <button type="button" className="profile-row-primary" onClick={edit}>Editar</button>}
                             {messages}
-                            {!isUserBlocked && currentId && canArchivePublication(art) && <button type="button" className="profile-row-message profile-sale-archive-action"
+                            {!isUserBlocked && currentId && canArchivePublication(art, publicationNow) && <button type="button" className="profile-row-message profile-sale-archive-action"
                               onClick={()=>{
                                 setPurchaseArchiveError('');
                                 setPurchaseArchive({publication:true,donation:donationView,userId:user.id,key:String(currentId),archived:!archivedPublications?.has(String(currentId))});
@@ -3462,7 +3464,7 @@ export default function UserProfile({
         title={`${purchaseArchive.archived ? 'Archivar' : 'Desarchivar'} ${purchaseArchive.donation ? (purchaseArchive.publication ? 'donación' : 'postulación') : purchaseArchive.publication ? 'publicación' : 'compra'}`}
         onClose={()=>{if(!purchaseArchiveBusy)setPurchaseArchive(null);}}>
         <p>{purchaseArchive.publication
-          ? purchaseArchive.archived ? 'Podrás consultar la publicación finalizada en Archivadas.' : 'La publicación volverá a la lista principal.'
+          ? purchaseArchive.archived ? 'Podrás consultar esta publicación en Archivadas.' : 'La publicación volverá a la lista principal.'
           : purchaseArchive.archived ? 'Podrás consultar esta operación en Archivadas.' : 'La operación volverá a la lista principal.'}</p>
         {purchaseArchiveError && <p role="alert">{purchaseArchiveError}</p>}
         <div className="profile-compact-actions profile-sale-archive-footer">

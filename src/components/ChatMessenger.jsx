@@ -1,4 +1,3 @@
-import ChatSaleInventory from './ChatSaleInventory.jsx';
 import useProfilePhoto from '../imagekit/useProfilePhoto.js';
 // src/components/ChatMessenger.jsx
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
@@ -1109,8 +1108,6 @@ export default function ChatMessenger({
 
         {isOpen && !['CONNECTING', 'SUBSCRIBED'].includes(connectionStatus) && <p role="status" className="shrink-0 bg-amber-50 px-4 py-2 text-xs text-amber-800">Reconectando el chat. Los mensajes guardados se recuperarán al volver la conexión.</p>}
         <div className="chat-bottom-panel border-t border-gray-100 bg-white">
-          {chatRow?.direct_sale && !meBlocked && <ChatSaleInventory key={chatRow.id} chat={chatRow} article={article} userId={userId}
-            canAct={!readOnly} pickupTarget={pickupTarget} onActivityChange={onActivityChange} />}
         <div data-chat-composer className="px-4 py-3">
           {readOnly ? (
             <div className="text-center text-xs font-bold text-gray-500">

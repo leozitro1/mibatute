@@ -8,7 +8,7 @@ import './StaffLocations.css';
 export default function StaffLocations({ onReady, onAccessExpired }) {
   const [cities, setCities] = useState([]), [busy, setBusy] = useState(true);
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
-  const [cityName, setCityName] = useState(''), [firstLocality, setFirstLocality] = useState('');
+  const [cityName, setCityName] = useState(''), [cityLocalities, setCityLocalities] = useState('');
   const [selected, setSelected] = useState(''), [locality, setLocality] = useState('');
   const [editingCity, setEditingCity] = useState(''), [editName, setEditName] = useState('');
   const [newZone, setNewZone] = useState(''), [editingZone, setEditingZone] = useState(null);
@@ -43,7 +43,7 @@ export default function StaffLocations({ onReady, onAccessExpired }) {
     try {
       setCities(await staffRpc(rpc, args));
       setNotice(success); onReady();
-      if (args.p_action === 'add_city') { setCityName(''); setFirstLocality(''); }
+      if (rpc === 'staff_location_add_city') { setCityName(''); setCityLocalities(''); }
       if (args.p_action === 'add_locality') setLocality('');
       try { await refreshLocations(true); }
       catch { setNotice(`${success} Recarga la página para actualizar los selectores.`); }
@@ -60,14 +60,14 @@ export default function StaffLocations({ onReady, onAccessExpired }) {
     {error && !editCity && <p role="alert" className="staff-location-error">{error}</p>}
     {notice && !editCity && <p role="status" className="staff-location-notice">{notice}</p>}
     <div className="staff-location-forms">
-      <form onSubmit={event => { event.preventDefault(); save({ p_action: 'add_city', p_name: cityName, p_locality: firstLocality }, 'Ciudad creada y activa para publicar.'); }}>
+      <form onSubmit={event => { event.preventDefault(); save({ p_name: cityName, p_localities: cityLocalities.split(',').map(name => name.trim()).filter(Boolean) }, 'Ciudad y localidades creadas.', 'staff_location_add_city'); }}>
         <h2><MapPin size={18} />Añadir ciudad</h2>
-        <p className="staff-item-detail">Se activará con su primera localidad al guardar.</p>
+        <p className="staff-item-detail">Escribe las localidades separadas por comas. La ciudad se activará al guardar.</p>
         <label htmlFor="new-market-city">Nombre de la ciudad</label>
         <input id="new-market-city" value={cityName} onChange={event => setCityName(event.target.value)} minLength={2} maxLength={80} required disabled={busy} placeholder="Ej.: Bucaramanga" />
-        <label htmlFor="first-market-locality">Primera localidad o zona</label>
-        <input id="first-market-locality" value={firstLocality} onChange={event => setFirstLocality(event.target.value)} minLength={2} maxLength={80} required disabled={busy} placeholder="Ej.: Cabecera" />
-        <button className="staff-button staff-button-primary" disabled={busy || !cityName.trim() || !firstLocality.trim()}><Plus size={16} />Añadir y activar ciudad</button>
+        <label htmlFor="first-market-locality">Localidades o zonas</label>
+        <input id="first-market-locality" value={cityLocalities} onChange={event => setCityLocalities(event.target.value)} required disabled={busy} placeholder="Ej.: Cabecera, Centro, Norte" />
+        <button className="staff-button staff-button-primary" disabled={busy || !cityName.trim() || !cityLocalities.split(',').some(name => name.trim())}><Plus size={16} />Añadir y activar ciudad</button>
       </form>
       <form onSubmit={event => { event.preventDefault(); save({ p_action: 'add_locality', p_city_id: selected, p_name: locality }, 'Localidad añadida.'); }}>
         <h2><Plus size={18} />Añadir localidad</h2>

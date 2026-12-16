@@ -29,3 +29,9 @@ dist-ssr
 
 # Temporary local deployment transfer documents
 *.local.html
+
+# Graphify local
+graphify-out/
+.graphify/
+.graphify-cache/
+.graphify_*
