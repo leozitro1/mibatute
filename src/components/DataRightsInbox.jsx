@@ -1,3 +1,4 @@
+import { PUBLIC_OPERATOR as operator } from '../legal/publicOperator.js';
 import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import {RefreshCw,Send} from 'lucide-react';
 import {supabase} from '../supabase/supabaseClient';
@@ -65,7 +66,7 @@ export default function DataRightsInbox({client=supabase,isStaff=false,canEraseA
   catch(err){report(err);if(alive.current)setCaseFeedback({id:row.id,scope:'answer',type:'error',message:err.message||'No se pudo guardar la respuesta. El texto se conserva para reintentar.'});}finally{flight.current=false;if(alive.current)setSending(false);}
  };
  return <section className="support-inbox" aria-label="Solicitudes de datos personales">
-  <div className="support-heading"><div><h2>{isStaff?'Solicitudes de datos personales':'Consulta, corrección y supresión de datos'}</h2><p>{isStaff?'Revisar el radicado no ejecuta una eliminación. Documenta las acciones y el fundamento de cualquier conservación.':'Este canal es independiente del soporte común y no tiene el límite de una conversación cada 24 horas.'}</p></div>{uid&&<button className="support-icon-button" type="button" aria-label="Actualizar solicitudes de datos" disabled={loading||sending} onClick={()=>setRevision(value=>value+1)}><RefreshCw size={16}/></button>}</div>
+  <div className="support-heading"><div><h2>{isStaff?'Solicitudes de datos personales':'Consulta, corrección y supresión de datos'}</h2><p>{isStaff?'Revisar el radicado no ejecuta una eliminación. Documenta las acciones y el fundamento de cualquier conservación.':operator.name+' es responsable del tratamiento. Este canal es independiente del soporte común y no tiene el límite de una conversación cada 24 horas.'}</p></div>{uid&&<button className="support-icon-button" type="button" aria-label="Actualizar solicitudes de datos" disabled={loading||sending} onClick={()=>setRevision(value=>value+1)}><RefreshCw size={16}/></button>}</div>
   {isStaff&&<p className="legal-notice">Responsable de atención: {LEGAL_ATTENTION.lead}. Apoyo: {LEGAL_ATTENTION.backup}. <ContactButton className="underline">Contactar al equipo por correo</ContactButton>. Revisión: {LEGAL_ATTENTION.frequency}. El panel avisa de solicitudes pendientes; la revisión del correo es manual y estos avisos no calculan vencimientos legales.</p>}
   <p className="support-hint">Consultas: plazo general de 10 días hábiles. Reclamos: 15 días hábiles, según el trámite legal aplicable. No publiques contraseñas, datos bancarios ni documentos completos.</p>
   {isStaff&&<RetentionPreview client={client} onActivity={onActivity} onAccessExpired={onAccessExpired}/>}

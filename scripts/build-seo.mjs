@@ -1,6 +1,6 @@
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { metadataFor, SITE_URL, LEGAL_PATHS, PRIVATE_PATHS, organization } from '../src/seo/metadata.js';
+import { metadataFor, SITE_URL, LEGAL_PATHS, PRIVATE_PATHS, siteStructuredData } from '../src/seo/metadata.js';
 
 export const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 export function renderHead(page) {
@@ -18,7 +18,7 @@ export function renderHead(page) {
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="${title}" />
     <meta name="twitter:description" content="${description}" />
-    ${page.path === '/' ? `<script id="site-structured-data" type="application/ld+json">${JSON.stringify(organization).replace(/</g, '\\u003c')}</script>` : ''}`;
+    ${(page.path === '/' || LEGAL_PATHS.includes(page.path)) ? `<script id="site-structured-data" type="application/ld+json">${JSON.stringify(siteStructuredData).replace(/</g, '\\u003c')}</script>` : ''}`;
 }
 export async function buildSeo(directory = new URL('../dist/', import.meta.url)) {
   await Promise.all(['robots.txt','sitemap.xml'].map(file => rm(new URL(file,directory),{force:true})));

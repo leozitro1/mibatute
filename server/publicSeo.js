@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { ARTICLE_ID, SITE_URL, PUBLIC_INDEX_ENABLED, productPath } from '../src/seo/publicSite.js';
-import { metadataFor } from '../src/seo/metadata.js';
+import { metadataFor, organization } from '../src/seo/metadata.js';
 import { articleImage } from '../src/seo/articleImage.js';
 
 const text = value => String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -132,8 +132,8 @@ export function makePublicSeo({url,key,template,indexEnabled=PUBLIC_INDEX_ENABLE
    } else if(path==='/' || path.startsWith('/categoria/')||path.startsWith('/ciudad/')){
     if(path==='/'){
      const {paths}=await rpc('seo_sitemap',{p_page:0});
-     page={...metadataFor('/'),index:true,links:paths.filter(item=>item.split('/').length===3),content:`<h1>Mercaremate</h1><p>${text(metadataFor('/').description)}</p><nav aria-label="Explorar catálogo">${paths.filter(item=>item.split('/').length===3).map(item=>`<p><a href="${text(item)}">${text(item.split('/').at(-1).replaceAll('-',' '))}</a></p>`).join('')}</nav>`,
-      graph:[{'@context':'https://schema.org','@type':'Organization',name:'Mercaremate',url:SITE_URL,logo:SITE_URL+'/mercaremate-512.png'},
+     page={...metadataFor('/'),index:true,links:paths.filter(item=>item.split('/').length===3),content:`<h1>Mercaremate</h1><p>${text(organization.legalName)} · NIT ${text(organization.taxID)}</p><p>${text(metadataFor('/').description)}</p><nav aria-label="Explorar catálogo">${paths.filter(item=>item.split('/').length===3).map(item=>`<p><a href="${text(item)}">${text(item.split('/').at(-1).replaceAll('-',' '))}</a></p>`).join('')}</nav>`,
+      graph:[organization,
        {'@context':'https://schema.org','@type':'WebSite',name:'Mercaremate',url:SITE_URL,inLanguage:'es-CO'}]};
     } else {
      const route=await rpc('seo_landing',{p_path:path});

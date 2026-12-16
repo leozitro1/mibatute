@@ -1,3 +1,4 @@
+import { PUBLIC_OPERATOR as operator } from '../legal/publicOperator.js';
 import { LEGAL_READY } from '../legal/config.js';
 import { policies } from '../legal/policies.js';
 
@@ -17,6 +18,15 @@ export function metadataFor(pathname) {
   return { title: 'Acceso privado | Mercaremate', description: 'Área de acceso de Mercaremate.', path: pathname, index: false };
 }
 export const organization = {
-  '@context': 'https://schema.org', '@type': 'WebSite', name: 'Mercaremate',
-  alternateName: 'Mercaremate.com', url: SITE_URL, inLanguage: 'es-CO', description: HOME_DESCRIPTION,
+  '@context': 'https://schema.org', '@type': 'Organization', '@id': SITE_URL + '/#organization',
+  name: operator.brand, legalName: operator.name, taxID: operator.nit,
+  url: SITE_URL, email: operator.email, logo: SITE_URL + '/mercaremate-512.png',
+  address: { '@type': 'PostalAddress', addressLocality: 'Bogotá D.C.', addressCountry: 'CO' },
 };
+
+export const siteStructuredData = [
+  organization,
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: operator.brand,
+    alternateName: 'Mercaremate.com', url: SITE_URL, inLanguage: 'es-CO',
+    publisher: { '@id': organization['@id'] } },
+];

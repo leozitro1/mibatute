@@ -78,8 +78,7 @@ test('loader shares one official script, removes a failed load, and allows a man
   scripts[1].onload(); assert.equal(await next, api);
 });
 
-test('operator identity endpoint only offers the contact channel, without disclosing identity', async t => {
-  const verify = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected network request'); });
+test('operator identity endpoint exposes only the current public company identity', async () => {
   for (const method of ['GET', 'POST']) {
     const response = {
       headers: {},
@@ -87,11 +86,14 @@ test('operator identity endpoint only offers the contact channel, without disclo
       status(code) { this.code = code; return this; },
       json(body) { this.body = body; },
     };
-    await legalOperator({ method, body: { token: 'test-token' } }, response);
-    assert.equal(response.code, 410);
-    assert.equal(response.headers['Cache-Control'], 'private, no-store');
-    assert.deepEqual(Object.keys(response.body).sort(), ['email', 'message']);
-    assert.equal(response.body.email, 'info@mercaremate.com');
+    await legalOperator({ method }, response);
+    assert.equal(response.code, method === 'GET' ? 200 : 405);
+    assert.equal(response.headers['Cache-Control'], 'no-store');
+    if (method === 'GET') {
+      assert.equal(response.body.name, 'MERCAREMATE S.A.S.');
+      assert.equal(response.body.nit, '902135666-7');
+      assert.equal(response.body.email, 'info@mercaremate.com');
+      assert.ok(!('phone' in response.body) && !('address' in response.body));
+    }
   }
-  assert.equal(verify.mock.callCount(), 0);
 });

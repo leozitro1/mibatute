@@ -1,3 +1,4 @@
+import { PUBLIC_OPERATOR as operator } from '../legal/publicOperator.js';
 import { Link } from 'react-router-dom';
 import ContactButton from './ContactButton.jsx';
 import './Footer.css';
@@ -38,7 +39,7 @@ export default function Footer({ onHowItWorks, hideBrand = false }) {
           </nav>
         </div>
         <div className="mt-2 flex flex-wrap items-center justify-center gap-x-6 gap-y-1 border-t border-gray-100 pt-3 text-center text-xs text-gray-500">
-          <span>© {today.getFullYear()} Mercaremate</span>
+          <span>© {today.getFullYear()} {operator.name}</span>
           <time dateTime={today.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })}>{date}</time>
         </div>
       </div>

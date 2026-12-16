@@ -135,12 +135,12 @@ test('the production SEO flag indexes the catalog independently of legal review'
       routes:['/','/privacidad','/datos-personales','/gestion/direccion','/auth/callback','/reset-password','/mensajes']
         .map(path=>metadataFor(path).index),
       publicFields:Object.keys(PUBLIC_OPERATOR).sort(),
-      matches:['name','address','phone','email'].every(key=>PUBLIC_OPERATOR[key]===LEGAL_OPERATOR[key]),
+      matches:['name','nit','domicile','email'].every(key=>PUBLIC_OPERATOR[key]===LEGAL_OPERATOR[key]),
     }));
   `],{cwd:new URL('..',import.meta.url),env:{...process.env,VITE_PUBLIC_INDEX_ENABLED:'true'},encoding:'utf8'}));
   assert.deepEqual(result,{
     legal:false,reviewed:false,routes:[true,false,false,false,false,false,false],
-    publicFields:['address','domicile','email','name','phone'],matches:true,
+    publicFields:['brand','commercialRegistration','domicile','economicActivity','email','entityType','incorporationDate','legalRepresentative','name','nit','registry','website'],matches:true,
   });
 });
 

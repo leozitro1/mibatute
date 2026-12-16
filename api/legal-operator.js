@@ -1,9 +1,10 @@
-import { CONTACT_EMAIL } from '../src/config/availability.js';
+import { LEGAL_OPERATOR } from '../server/legalOperator.js';
 
 export default function legalOperator(req, res) {
-  res.setHeader('Cache-Control', 'private, no-store');
-  return res.status(410).json({
-    message: 'Solicita la información del responsable por el canal de atención.',
-    email: CONTACT_EMAIL,
-  });
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return res.status(405).json({ error: 'Método no permitido.' });
+  }
+  return res.status(200).json(LEGAL_OPERATOR);
 }

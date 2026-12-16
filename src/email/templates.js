@@ -1,3 +1,4 @@
+import { PUBLIC_OPERATOR as operator } from '../legal/publicOperator.js';
 import {WOMPI_MERCHANT_NOTICE} from '../config/paymentMerchant.js';
 import { CONTACT_EMAIL } from '../config/availability.js';
 import { SITE_URL } from '../seo/publicSite.js';
@@ -88,7 +89,7 @@ export function renderActivityEmail(item) {
   : String(item.detail||'Hay una actualización en tu cuenta.').slice(0,500);
  const subject=`Mercaremate · ${title}`;
  const promotion=item.kind==='published'?'Consulta en Mercaremate el costo vigente en créditos para destacar este anuncio hasta su vencimiento. Destacar es opcional y no garantiza una venta ni solicitudes.':null;
- const text=`${title}\n\n${detail}${digestText?'\n\n'+digestText:''}\n\n${design.next}${promotion?'\n\n'+promotion:''}\n\n${design.action}: ${destination.href}\nAccede con tu cuenta y abre el apartado correspondiente.\n\nTu seguridad primero\n${design.tip}\n\nMercaremate no comparte automáticamente tus datos de contacto con la contraparte. Tú decides qué compartir por el chat.\n\nAviso automático de actividad de Mercaremate. Si necesitas ayuda, responde a este correo o escribe a ${CONTACT_EMAIL}.\n\n${SLOGAN}\n${SITE}`;
+ const text=`${title}\n\n${detail}${digestText?'\n\n'+digestText:''}\n\n${design.next}${promotion?'\n\n'+promotion:''}\n\n${design.action}: ${destination.href}\nAccede con tu cuenta y abre el apartado correspondiente.\n\nTu seguridad primero\n${design.tip}\n\nMercaremate no comparte automáticamente tus datos de contacto con la contraparte. Tú decides qué compartir por el chat.\n\nAviso automático de actividad de Mercaremate. Si necesitas ayuda, responde a este correo o escribe a ${CONTACT_EMAIL}.\n\n${SLOGAN}\n${operator.name} · NIT ${operator.nit}\n${SITE}`;
  const html=renderEmailLayout({
   subject, title, label:design.label, preheader:detail,
   body:[

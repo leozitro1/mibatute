@@ -1,3 +1,4 @@
+import { PUBLIC_OPERATOR as operator } from '../legal/publicOperator.js';
 import { CONTACT_EMAIL } from '../config/availability.js';
 import { OFFICIAL_SITE_ORIGIN } from '../seo/publicSite.js';
 
@@ -41,6 +42,7 @@ ${body}
 </td></tr>
 <tr><td class="email-pad email-foot email-border" style="padding:18px 32px;border-top:1px solid #d6e4d8;background:#f7faf7;color:#35493b;border-radius:0 0 14px 14px;font-size:13px;line-height:1.6">
 ${footer ? `<p style="margin:0 0 8px">${escapeHTML(footer)}</p>` : ''}
+<p style="margin:0 0 6px">${escapeHTML(operator.name)} · NIT ${escapeHTML(operator.nit)}</p>
 <a class="email-link" href="${BRAND_SITE}" style="color:#176b40">mercaremate.com</a> &nbsp;·&nbsp; <a class="email-link" href="mailto:${CONTACT_EMAIL}" style="color:#176b40">${CONTACT_EMAIL}</a>
 </td></tr></table>
 <!--[if mso]></td></tr></table><![endif]-->

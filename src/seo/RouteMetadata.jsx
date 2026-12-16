@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { readPublicPage } from './readPublicPage.js';
-import { metadataFor, SITE_URL, organization } from './metadata.js';
+import { metadataFor, SITE_URL, siteStructuredData, LEGAL_PATHS } from './metadata.js';
 
 const seoFields='meta[name="description"],meta[name="robots"],meta[property^="og:"],meta[name^="twitter:"],link[rel="canonical"],script[data-public-seo-graph],#site-structured-data';
 const initialSeo=globalThis.document?.getElementById('public-seo-page') ? {
@@ -37,10 +37,10 @@ export default function RouteMetadata() {
     document.getElementById('site-structured-data')?.remove();
     document.querySelectorAll('script[data-public-seo-graph],meta[property="og:image"], meta[name="twitter:image"]').forEach(element=>element.remove());
     setMeta('name','twitter:card','summary');
-    if (pathname === '/') {
+    if (pathname === '/' || LEGAL_PATHS.includes(pathname)) {
       const structured = document.createElement('script');
       structured.id = 'site-structured-data'; structured.type = 'application/ld+json';
-      structured.textContent = JSON.stringify(organization); document.head.append(structured);
+      structured.textContent = JSON.stringify(siteStructuredData); document.head.append(structured);
     }
   }, [pathname, search]);
   return null;
