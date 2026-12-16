@@ -223,6 +223,27 @@ test('location database preserves seeds, requires a live master MFA session and 
       const updated = (await db.query('select staff_location_add_localities($1,$2) r', [city.id, ['Sur', 'Oeste']])).rows[0].r;
       assert.equal(updated.find(row => row.id === city.id).localities.length, 4);
     });
+    await t.test('eliminar borra localidades activas y retiradas sin borrar registros históricos', async () => {
+      await db.exec('reset role');
+      await db.exec(await readFile(new URL('../supabase/migrations/2027-01-21-delete-localities.sql', import.meta.url), 'utf8'));
+      await asUser(1);
+      const rows = await save('add_city', null, 'Ciudad borrado', 'Centro');
+      const city = rows.find(row => row.city === 'Ciudad borrado');
+      await save('add_locality', city.id, 'Norte');
+      const zones = (await staff()).find(row => row.id === city.id).locality_details;
+      await db.exec('reset role');
+      await db.query('insert into articulos values($1,$2,$3,$4)', [id(550), city.city, 'Centro', 'Histórica']);
+      await db.query('update market_localities set active=false where id=$1', [zones.find(z => z.name === 'Norte').id]);
+      await asUser(1);
+      await edit(city.id, 'remove_locality', zones.find(z => z.name === 'Norte').id);
+      await assert.rejects(edit(city.id, 'restore_locality', zones[0].id), /Acción no válida/);
+      await assert.rejects(edit(city.id, 'remove_locality', zones.find(z => z.name === 'Centro').id), /Debe quedar/);
+      await save('deactivate_city', city.id);
+      await edit(city.id, 'remove_locality', zones.find(z => z.name === 'Centro').id);
+      await db.exec('reset role');
+      assert.equal((await db.query('select count(*)::int n from market_localities where city_id=$1', [city.id])).rows[0].n, 0);
+      assert.equal((await db.query('select locality from articulos where id=$1', [id(550)])).rows[0].locality, 'Centro');
+    });
     await t.test('expired and revoked master sessions cannot add cities', async () => {
       await db.exec("reset role;update staff_sessions set expires_at=now()-interval '1 second' where user_id='" + id(1) + "'");
       await asUser(1); await assert.rejects(save('add_city', null, 'Otra ciudad', 'Centro'), /Acceso no autorizado/);

@@ -1,6 +1,6 @@
 import StyledSelect from "../components/StyledSelect.jsx";
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MapPin, Plus, Check, Pause, RefreshCw, Pencil, X, RotateCcw, Save } from 'lucide-react';
+import { MapPin, Plus, Check, Pause, RefreshCw, Pencil, X, Save } from 'lucide-react';
 import { staffRpc } from './staffClient.js';
 import { refreshLocations } from '../data/useLocations.js';
 import './StaffLocations.css';
@@ -56,7 +56,7 @@ export default function StaffLocations({ onReady, onAccessExpired }) {
   const activeCount = cities.filter(city => city.active).length;
   const editCity = cities.find(city => city.id === editingCity);
   const edit = (action, zone, name) => save({ p_city_id: editCity.id, p_action: action, p_locality_id: zone?.id || null, p_name: name || null },
-    action === 'remove_locality' ? 'Localidad retirada. Sus usuarios y publicaciones se conservan.' : action === 'restore_locality' ? 'Localidad recuperada.' : 'Nombre actualizado.', 'staff_location_edit');
+    action === 'remove_locality' ? 'Localidad eliminada del catálogo.' : 'Nombre actualizado.', 'staff_location_edit');
   return <section className="staff-locations" aria-label="Administrar ciudades y localidades">
     <p className="staff-item-detail">Las ciudades activas aparecen en registro, perfiles, publicaciones y búsquedas. Añade localidades antes de activar una ciudad. Al desactivar se retira la ciudad de esos selectores; sus usuarios y publicaciones se conservan. Siempre debe quedar una ciudad activa.</p>
     {error && !editCity && <p role="alert" className="staff-location-error">{error}</p>}
@@ -90,7 +90,7 @@ export default function StaffLocations({ onReady, onAccessExpired }) {
       <header className="staff-location-list-heading"><h2>Editar {editCity.city}</h2><button type="button" className="staff-button" onClick={() => { setEditingCity(''); setEditingZone(null); }} disabled={busy}><X size={15} />Cerrar edición</button></header>
       {error && <p role="alert" className="staff-location-error">{error}</p>}
       {notice && <p role="status" className="staff-location-notice">{notice}</p>}
-      <p className="staff-item-detail">Quitar una localidad la retira de los selectores; puedes recuperarla después. Los nombres con publicaciones, usuarios, campañas o estadísticas se conservan para mantener el historial.</p>
+      <p className="staff-item-detail">Eliminar borra la localidad del catálogo de forma permanente. Los usuarios, publicaciones y estadísticas existentes se conservan.</p>
       <form className="staff-location-inline-form" onSubmit={event => { event.preventDefault(); edit('rename_city', null, editName); }}>
         <div><label htmlFor="edit-city-name">Nombre de la ciudad</label><input id="edit-city-name" value={editName} minLength={2} maxLength={80} required disabled={busy || editCity.active} onChange={event => setEditName(event.target.value)} /></div>
         <button className="staff-button" disabled={busy || editCity.active || !editName.trim() || editName === editCity.city}><Save size={15} />Guardar nombre</button>
@@ -107,7 +107,7 @@ export default function StaffLocations({ onReady, onAccessExpired }) {
           <button type="button" className="staff-button" onClick={() => setEditingZone(null)} disabled={busy}>Cancelar</button>
         </form> : <><span>{zone.name}{!zone.active && <small>Retirada</small>}</span><div className="staff-actions">
           <button type="button" className="staff-icon-button" aria-label={`Editar localidad ${zone.name}`} onClick={() => setEditingZone({ id: zone.id, name: zone.name })} disabled={busy}><Pencil size={15} /></button>
-          <button type="button" className="staff-button" disabled={busy || (zone.active && editCity.active && editCity.localities.length <= 1)} title={zone.active && editCity.active && editCity.localities.length <= 1 ? 'Debe quedar una localidad disponible en una ciudad activa' : undefined} aria-label={`${zone.active ? 'Quitar' : 'Recuperar'} localidad ${zone.name}`} onClick={() => edit(zone.active ? 'remove_locality' : 'restore_locality', zone)}>{zone.active ? <X size={15} /> : <RotateCcw size={15} />}{zone.active ? 'Quitar' : 'Recuperar'}</button>
+          <button type="button" className="staff-button" disabled={busy || (zone.active && editCity.active && editCity.localities.length <= 1)} title={zone.active && editCity.active && editCity.localities.length <= 1 ? 'Debe quedar una localidad disponible en una ciudad activa' : undefined} aria-label={`Eliminar localidad ${zone.name}`} onClick={() => { if (window.confirm(`¿Eliminar definitivamente ${zone.name} del catálogo?`)) edit('remove_locality', zone); }}><X size={15} />Eliminar</button>
         </div></>}
       </li>)}</ul>
       {editCity.active && editCity.localities.length === 1 && <p className="staff-item-detail">La última localidad disponible se conserva mientras la ciudad esté activa.</p>}
