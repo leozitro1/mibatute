@@ -76,6 +76,9 @@ test('location database preserves seeds, requires a live master MFA session and 
     await db.exec(migration); await db.exec(migration);
     const editing = await readFile(new URL('../supabase/migrations/2026-10-21-location-editing.sql', import.meta.url), 'utf8');
     await db.exec(editing); await db.exec(editing);
+    for (const file of ['2027-01-19-staff-city-localities.sql', '2027-01-20-staff-locality-batch.sql']) {
+      await db.exec(await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'));
+    }
     const asUser = async (n, aal = 'aal2') => {
       await db.exec(n ? 'reset role;set role authenticated' : 'reset role;set role anon');
       await db.query("select set_config('request.jwt.claim.sub',$1,false)", [n ? id(n) : '']);
@@ -209,6 +212,16 @@ test('location database preserves seeds, requires a live master MFA session and 
       await asUser(2); await assert.rejects(edit(bogota.id, 'remove_locality', bogota.locality_details[0].id), /Acceso no autorizado/);
       await asUser(null); await assert.rejects(edit(bogota.id, 'restore_locality', bogota.locality_details[0].id), /permission denied/);
       await asUser(1, 'aal1'); await assert.rejects(edit(bogota.id, 'rename_city', null, 'No cambiar'), /Acceso no autorizado/);
+    });
+    await t.test('crea ciudades y añade localidades en lote de forma atómica', async () => {
+      await asUser(1);
+      const rows = (await db.query('select staff_location_add_city($1,$2) r', ['Ciudad lote', ['Centro', 'Norte']])).rows[0].r;
+      const city = rows.find(row => row.city === 'Ciudad lote');
+      assert.deepEqual([...city.localities].sort(), ['Centro', 'Norte']);
+      await assert.rejects(db.query('select staff_location_add_localities($1,$2)', [city.id, ['Sur', 'Centro']]), /Ya existe/);
+      assert.equal((await staff()).find(row => row.id === city.id).localities.includes('Sur'), false);
+      const updated = (await db.query('select staff_location_add_localities($1,$2) r', [city.id, ['Sur', 'Oeste']])).rows[0].r;
+      assert.equal(updated.find(row => row.id === city.id).localities.length, 4);
     });
     await t.test('expired and revoked master sessions cannot add cities', async () => {
       await db.exec("reset role;update staff_sessions set expires_at=now()-interval '1 second' where user_id='" + id(1) + "'");
