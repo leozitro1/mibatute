@@ -18,7 +18,7 @@ test('sales cards keep separate operations and only show actions valid for the s
   assert.deepEqual([...panel.matchAll(/<span class="mb-1 block text-xs font-semibold text-gray-600">([^<]+)<\/span>/g)]
     .map(match=>match[1]), ['Estado','Actividad','Orden']);
   assert.deepEqual([...panel.matchAll(/<option [^>]*>([^<]+)<\/option>/g)].map(match=>match[1]), [
-    'Todas','Pendientes','En negociación','Finalizadas','Canceladas',
+    'Todas','Pendientes','Finalizadas','Canceladas','Archivadas',
     'Toda la actividad','Con chat','Sin chat',
     'Prioridad','Más recientes','Más antiguos',
   ]);
@@ -30,6 +30,11 @@ test('sales cards keep separate operations and only show actions valid for the s
   const canceled=summary({state:'canceled',purchase_request:{outcome:'expired'},quantity:1,unit_price:null,image_url:null,reason:'Sin respuesta'});
   assert.match(canceled,/profile-sale-placeholder.*Solicitud vencida.*1 unidad<.*Sin valor registrado.*Sin respuesta/s);
   assert.doesNotMatch(canceled,/Precio unitario|Última actividad/);
+  const fallback = {unit_price:null,publication_price:18000,state:'finished'};
+  assert.match(summary(fallback),/Precio.*18[.,]000/s);
+  const rowWithPublicationPrice=renderToStaticMarkup(createElement(SellerSaleRow,{row:{...sale,...fallback}}));
+  assert.match(rowWithPublicationPrice,/18[.,]000.*Precio publicado/s);
+  assert.doesNotMatch(rowWithPublicationPrice,/Sin valor registrado/);
   const render=(patch,readOnly=false)=>renderToStaticMarkup(createElement(SellerSaleRow,{row:{...sale,...patch},readOnly}));
   const pending=render({state:'pending',purchase_request:{id:'request'},chat_available:true});
   assert.match(pending,/mesa.jpg/);
@@ -41,7 +46,7 @@ test('sales cards keep separate operations and only show actions valid for the s
   assert.match(pending,/Rechazar/);
   assert.doesNotMatch(pending,/Abrir conversación|Calificar/);
   assert.doesNotMatch(render({state:'pending',purchase_request:{}},true),/Aceptar|Rechazar/);
-  assert.match(render({id:'two',other_name:'Comprador Luis',state:'negotiating',chat_available:true}),/Comprador Luis.*Gestionar negociación/);
+  assert.match(render({id:'two',other_name:'Comprador Luis',state:'negotiating',chat_available:true}),/Comprador Luis.*Acciones/);
   assert.match(render({state:'finished',can_rate:true}),/data-rating-action="true".*aria-label="Calificar al comprador"/);
   assert.doesNotMatch(render({state:'canceled',chat_available:false}),/Abrir conversación|Calificar|Aceptar/);
  } finally {

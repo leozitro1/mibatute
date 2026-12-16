@@ -3,7 +3,7 @@ import { Search, X, RotateCcw, SlidersHorizontal, ChevronDown } from 'lucide-rea
 import { DEFAULT_PROFILE_FILTERS, DEFAULT_SALES_FILTERS } from './profileFilters.js';
 import './ProfileListFilters.css';
 
-export default function ProfileListFilters({ value, onChange, rescates = false, donationOnly = false, count, total, publicationAdministration = false, salesStates }) {
+export default function ProfileListFilters({ value, onChange, rescates = false, donationOnly = false, count, total, publicationAdministration = false, archiveFilter = false, salesStates }) {
   const [open, setOpen] = useState(false);
   const optionsId = useId();
   const update = (key, next) => onChange(previous => ({ ...previous, [key]: next }));
@@ -53,6 +53,7 @@ export default function ProfileListFilters({ value, onChange, rescates = false, 
             <option value="entregado">Entregados</option>
             <option value="vencido">Vencidos</option>
             {rescates && <option value="cancelado">No aprobadas</option>}
+            {(archiveFilter || publicationAdministration || rescates && !donationOnly) && <option value="archived">Archivadas</option>}
             {!rescates && <><option value="agotado">Agotadas</option><option value="pausado">Pausados</option><option value="en_revision">En revisión</option></>}
             </>}
           </select>

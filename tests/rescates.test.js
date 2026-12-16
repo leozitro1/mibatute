@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { queryMisRescates, isRescateVisible, canOpenRescateChat, saleCancellation, isRescateSaleLocked, donationRejection } from "../src/supabase/rescatesQuery.js";
+import { closedDonation, closedPurchase, queryMisRescates, isRescateVisible, canOpenRescateChat, saleCancellation, isRescateSaleLocked, donationRejection } from "../src/supabase/rescatesQuery.js";
 
 function mockClient(results, calls = []) {
   return {
@@ -105,8 +105,9 @@ test("chat metadata survives merging an application, chat and purchase", async (
 
 test("approved buyer chats and delivered history remain accessible", () => {
   for (const estado of ["reservado", "entregado"]) {
-    assert.equal(canOpenRescateChat({ articulo: { mode: "venta", buyer_id: "u1", estado } }, "u1"), true);
-    assert.equal(canOpenRescateChat({ articulo: { mode: "donacion", ganador_id: "u1", estado } }, "u1"), true);
+    assert.equal(canOpenRescateChat({ _chatId: "c1", articulo: { mode: "venta", buyer_id: "u1", estado } }, "u1"), true);
+    assert.equal(canOpenRescateChat({ articulo: { mode: "venta", buyer_id: "u1", estado } }, "u1"), false);
+    assert.equal(canOpenRescateChat({ _chatId: "c2", articulo: { mode: "donacion", ganador_id: "u1", estado } }, "u1"), true);
   }
   assert.equal(canOpenRescateChat({ _source: "chats", _chatId: "c1",
     articulo: { mode: "venta", estado: "disponible" } }, "u1"), true);
@@ -164,4 +165,33 @@ test("cancellation metadata survives source merges without confusing deliveries 
   assert.equal(result.data[0]._canceledAt, at);
   assert.equal(result.data[0]._canceledBy, 'seller');
   assert.equal(saleCancellation({ _chatStatus: 'closed', articulo: { ...article, estado: 'entregado', buyer_id: 'u1' } }), null);
+});
+
+test('purchase archive retains old cancellations and distinguishes deliveries from pending orders', async () => {
+  const at = '2026-09-01T12:00:00Z';
+  const article = { id:'s1', mode:'venta', owner_id:'seller', estado:'disponible' };
+  const fixtures = {
+    articulos:{data:[article]},
+    chats:{data:[{id:'c1',articulo_id:article.id,status:'closed',purchase_request:{outcome:'expired',resolved_at:at}}]},
+  };
+  const {data} = await queryMisRescates(mockClient(fixtures), 'u1', {includeClosedPurchases:true});
+  assert.equal(canOpenRescateChat(data[0],'u1',true),false);
+  assert.deepEqual(closedPurchase(data[0],'u1'), {closedAt:Date.parse(at),canceled:true,key:'c1:'+Date.parse(at)});
+  assert.equal(closedPurchase({...data[0],_chatStatus:'pending'},'u1'),null);
+  const delivered = {articulo_id:article.id,articulo:{...article,estado:'entregado',buyer_id:'u1',delivered_at:at}};
+  assert.equal(closedPurchase(delivered,'u1').canceled,false);
+  assert.equal(closedPurchase(delivered,'other'),null);
+});
+
+test('an archived donation application stays separate from a newer application to the same article', async () => {
+  const articulo={id:'d1',mode:'donacion',status:'disponible'};
+  const closedAt='2026-09-01T12:00:00Z';
+  const result=await queryMisRescates(mockClient({postulaciones:{data:[
+    {id:'old',articulo_id:'d1',articulo,_source:'rechazadas',_rejectedAt:closedAt},
+    {id:'new',articulo_id:'d1',articulo},
+  ]}}),'u1',{includeClosedPurchases:true});
+  assert.equal(result.data.length,2);
+  const closed=closedDonation(result.data.find(row=>row.id==='old'),'u1');
+  assert.equal(closed.closedAt,Date.parse(closedAt));
+  assert.equal(closedDonation(result.data.find(row=>row.id==='new'),'u1'),null);
 });

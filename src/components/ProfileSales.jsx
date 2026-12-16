@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MessageCircle, Package } from 'lucide-react';
+import { Archive, ArchiveRestore, MessageCircle, Package } from 'lucide-react';
 import { supabase } from '../supabase/supabaseClient';
 import { formatCOP } from '../config/creditPricing.js';
 import { listenMarketSignals } from './marketSignals.js';
@@ -8,17 +8,17 @@ import { resolvePurchaseRequest } from '../supabase/purchaseRequestDecision.js';
 import ReputationDialog from './ReputationDialog.jsx';
 import RatingExperience from './RatingExperience.jsx';
 import ChatSaleInventory from './ChatSaleInventory.jsx';
-import SaleSafetyButton from './SaleSafetyButton.jsx';
+import SaleSafetyPanel from './SaleSafetyPanel.jsx';
 import ProfileRatingAction from './ProfileRatingAction.jsx';
 import ProfileListFilters from './ProfileListFilters.jsx';
 import { DEFAULT_SALES_FILTERS } from './profileFilters.js';
 import './ProfileSales.css';
 
 const filters = [
-  ['all', 'Todas'], ['pending', 'Pendientes'], ['negotiating', 'En negociación'],
-  ['finished', 'Finalizadas'], ['canceled', 'Canceladas'],
+  ['all', 'Todas'], ['pending', 'Pendientes'],
+  ['finished', 'Finalizadas'], ['canceled', 'Canceladas'], ['archived', 'Archivadas'],
 ];
-const labels = { pending: 'Pendiente', negotiating: 'En negociación', finished: 'Finalizada', canceled: 'Cancelada' };
+const labels = { pending: 'Pendiente', finished: 'Finalizada', canceled: 'Cancelada' };
 const outcomes = { rejected: 'Solicitud rechazada', expired: 'Solicitud vencida', unavailable: 'Sin unidades disponibles',
   price_changed: 'Precio actualizado', canceled: 'Solicitud cancelada' };
 const date = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' });
@@ -35,14 +35,13 @@ function SalePhoto({ src }) {
 
 export function SaleSummary({ row }) {
   const activity = Date.parse(row.activity_at);
+  const status = outcomes[row.purchase_request?.outcome] || labels[row.state];
   return <div className="sale-summary">
     <div className="sale-summary-product">
       <SalePhoto src={row.image_url} />
       <div>
         <h3>{row.title}</h3>
-        <span className="profile-state-chip" data-state={row.state}>
-          {outcomes[row.purchase_request?.outcome] || labels[row.state]}
-        </span>
+        {status && <span className="profile-state-chip" data-state={row.state}>{status}</span>}
       </div>
     </div>
     <dl>
@@ -52,13 +51,15 @@ export function SaleSummary({ row }) {
       </dd></div>}
       <div><dt>Cantidad</dt><dd>{row.quantity} {row.quantity === 1 ? 'unidad' : 'unidades'}</dd></div>
       {row.unit_price != null && <div><dt>Precio unitario</dt><dd>{formatCOP(Number(row.unit_price))}</dd></div>}
-      <div className="sale-summary-total"><dt>Total</dt><dd>{saleAmount(row)}</dd></div>
+      {row.unit_price == null && row.publication_price != null
+        ? <div className="sale-summary-total"><dt>Precio</dt><dd>{formatCOP(Number(row.publication_price))}</dd></div>
+        : <div className="sale-summary-total"><dt>Total</dt><dd>{saleAmount(row)}</dd></div>}
     </dl>
     {row.reason && <p><strong>Motivo</strong> {row.reason}</p>}
   </div>;
 }
 
-export function SellerSaleRow({ row, readOnly, onDetails, onDecision, onChat, onRate }) {
+export function SellerSaleRow({ row, readOnly, onDetails, onDecision, onChat, onRate, onArchive }) {
   const pending = row.state === 'pending';
   const expires = Date.parse(row.purchase_request?.expires_at);
   return <li className="profile-compact-row">
@@ -66,8 +67,10 @@ export function SellerSaleRow({ row, readOnly, onDetails, onDecision, onChat, on
     <div className="profile-compact-content">
       <h4>{row.title}</h4>
       <div className="profile-row-summary">
-        <strong className="profile-row-price">{saleAmount(row)}</strong>
-        <span className="profile-state-chip" data-state={row.state}>{labels[row.state]}</span>
+        <strong className="profile-row-price">{row.unit_price == null && row.publication_price != null
+          ? formatCOP(Number(row.publication_price)) : saleAmount(row)}</strong>
+        {row.unit_price == null && row.publication_price != null && <small className="profile-row-metadata">Precio publicado</small>}
+        {labels[row.state] && <span className="profile-state-chip" data-state={row.state}>{labels[row.state]}</span>}
       </div>
       <p className="profile-row-metadata">{row.other_name} · {row.quantity} {row.quantity === 1 ? 'unidad' : 'unidades'}</p>
       {pending && Number.isFinite(expires) && <p className="profile-row-metadata">Responde antes del <time dateTime={row.purchase_request.expires_at}>
@@ -80,11 +83,16 @@ export function SellerSaleRow({ row, readOnly, onDetails, onDecision, onChat, on
         <button type="button" className="profile-row-message" onClick={() => onDecision(row,'reject')}>Rechazar</button>
       </>}
       {row.can_rate && !readOnly && <ProfileRatingAction rated={false} label="Calificar al comprador" onClick={() => onRate(row)} />}
+      {!readOnly && onArchive && (row.archived || ['finished','canceled'].includes(row.state)) &&
+        <button type="button" className="profile-row-message profile-sale-archive-action" onClick={() => onArchive(row)}>
+          {row.archived ? <ArchiveRestore size={15} aria-hidden="true" /> : <Archive size={15} aria-hidden="true" />}
+          {row.archived ? 'Desarchivar' : 'Archivar'}
+        </button>}
       <button type="button" className={row.can_rate || (pending && row.purchase_request && !readOnly) ? "profile-row-message" : "profile-row-primary"} onClick={() => onDetails(row)}>
-        {row.state === 'negotiating' && !readOnly ? 'Gestionar negociación' : 'Ver detalle'}
+        {row.state === 'negotiating' && !readOnly ? 'Acciones' : 'Ver detalle'}
       </button>
       {row.chat_available && (!pending || (!row.purchase_request && !readOnly)) && <button type="button" className="profile-row-message"
-        aria-label={pending ? 'Abrir negociación' : 'Abrir conversación'} title={pending ? 'Abrir negociación' : 'Abrir conversación'}
+        aria-label="Abrir conversación" title="Abrir conversación"
         onClick={() => onChat(row)}><MessageCircle size={17} aria-hidden="true" /></button>}
     </div>
   </li>;
@@ -97,6 +105,7 @@ export default function ProfileSales({ userId, readOnly, onOpenChat, onRefreshCo
   const [data,setData]=useState(null), [error,setError]=useState(''), [revision,setRevision]=useState(0);
   const [message,setMessage]=useState(''), [details,setDetails]=useState(null), [rating,setRating]=useState(null);
   const [decision,setDecision]=useState(null), [busy,setBusy]=useState(false);
+  const [archive,setArchive]=useState(null), [archiveError,setArchiveError]=useState('');
   const lock=useRef(false);
   const focusTarget=target && target!==ignoredTarget ? target : null;
   const chatId=focusTarget?.purchaseChatId ?? null;
@@ -131,6 +140,25 @@ export default function ProfileSales({ userId, readOnly, onOpenChat, onRefreshCo
   },[userId]);
 
   const refresh=()=>{setError('');setRevision(value=>value+1);onRefreshCount();};
+  const confirmArchive=async()=>{
+    if (!archive || lock.current) return;
+    lock.current=true;
+    setBusy(true);
+    setArchiveError('');
+    try {
+      const {error:failure}=await supabase.rpc('archive_profile_sale',{p_id:archive.id,p_archived:!archive.archived});
+      if (failure) throw failure;
+      setMessage(archive.archived ? 'Venta desarchivada.' : 'Venta archivada.');
+      setArchive(null);
+      setSelection(previous=>({...previous,page:1}));
+      refresh();
+    } catch {
+      setArchiveError('No pudimos actualizar esta venta. Intenta de nuevo.');
+    } finally {
+      lock.current=false;
+      setBusy(false);
+    }
+  };
   const changeFilters=update=>{
     setIgnoredTarget(target);setError('');setMessage('');
     setSelection(previous=>({...(typeof update==='function' ? update(previous) : update),page:1}));
@@ -163,25 +191,39 @@ export default function ProfileSales({ userId, readOnly, onOpenChat, onRefreshCo
       {waiting ? <p role="status">Cargando ventas…</p> : !error && (current.length ? <ul className="profile-sales-list">
         {current.map(row=><SellerSaleRow key={row.id} row={row} readOnly={readOnly} onDetails={setDetails}
           onDecision={(row,action)=>{setMessage('');setDecision({row:{...row,interested_units:row.quantity},action});}}
-          onChat={openChat} onRate={setRating} />)}
+          onChat={openChat} onRate={setRating} onArchive={row=>{setArchiveError('');setArchive(row);}} />)}
       </ul> : <p>{focusTarget ? 'La operación ya no está disponible.' : 'No hay ventas con esos filtros.'}</p>)}
       {!focusTarget && (page>1 || data?.hasMore) && <nav className="user-conversations-pages" aria-label="Páginas de ventas">
         <button type="button" disabled={waiting || page===1} onClick={()=>changePage(page-1)}>Anterior</button>
         <span>Página {page}</span>
         <button type="button" disabled={waiting || !data?.hasMore} onClick={()=>changePage(page+1)}>Siguiente</button>
       </nav>}
+      {archive && <ReputationDialog title={archive.archived ? 'Desarchivar venta' : 'Archivar venta'} onClose={()=>{if(!lock.current)setArchive(null);}}>
+        <p>{archive.archived ? 'La venta volverá a la lista de Mis ventas.' : 'Podrás consultar la venta desde el filtro Archivadas.'}</p>
+        {archiveError && <p role="alert">{archiveError}</p>}
+        <div className="profile-compact-actions profile-sale-archive-footer">
+          <button type="button" className="profile-row-message" disabled={busy} onClick={()=>setArchive(null)}>Cancelar</button>
+          <button type="button" className="profile-row-primary" disabled={busy} onClick={confirmArchive}>
+            {archive.archived ? <ArchiveRestore size={16} aria-hidden="true" /> : <Archive size={16} aria-hidden="true" />}
+            {busy ? 'Guardando…' : archive.archived ? 'Desarchivar' : 'Archivar'}
+          </button>
+        </div>
+      </ReputationDialog>}
       {details && <ReputationDialog title="Detalle de la operación" onClose={()=>setDetails(null)}>
         <SaleSummary row={details} />
-        {details.state==='negotiating' && details.chat_available && <>
-          {details.direct_sale && details.reservation ? <ChatSaleInventory chat={{id:details.chat_id,seller_id:userId}}
-            article={articleOf(details)} userId={userId} canAct={!readOnly}
-            embeddedReservation={details.reservation} onInventoryChange={()=>{setDetails(null);refresh();}} />
-            : !details.direct_sale && !readOnly && <SaleSafetyButton articleId={details.article_id} chatId={details.chat_id}
-              title={details.title} canMarkDelivered onUpdated={refresh} label="Gestionar reserva" />}
+        {details.state==='negotiating' && details.reservation && !readOnly && (
+          details.direct_sale && details.chat_available
+            ? <ChatSaleInventory chat={{id:details.chat_id,seller_id:userId}}
+                article={articleOf(details)} userId={userId} canAct
+                embeddedReservation={details.reservation} onInventoryChange={()=>{setDetails(null);refresh();}} />
+            : <SaleSafetyPanel articleId={details.article_id} chatId={details.chat_id || null}
+                canMarkDelivered onUpdated={() => { setDetails(null); refresh(); }} />
+        )}
+        {details.state==='negotiating' && !details.reservation && <p className="profile-row-metadata">Esta venta todavía no tiene una reserva para gestionar.</p>}
+        {details.state==='negotiating' && details.chat_available &&
           <button type="button" className="member-data-button" onClick={()=>{setDetails(null);void openChat(details);}}>
             <MessageCircle size={17} aria-hidden="true" /> Abrir conversación
-          </button>
-        </>}
+          </button>}
       </ReputationDialog>}
       {decision && <PurchaseRequestDecision decision={decision} busy={busy} error={message}
         onClose={()=>{setDecision(null);setMessage('');}} onConfirm={decide} />}

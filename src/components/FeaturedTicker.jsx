@@ -95,7 +95,7 @@ export default function FeaturedTicker({ items = [], onItemClick, category = 'To
       if (document.hidden || reducedMotion() || hovering || drag.current?.active
         || Date.now() - lastInteraction.current < 4000 || section.current?.querySelector(':focus-visible')) return;
       advanceFeatured(scroller.current);
-    }, 4000);
+    }, 3200);
     return () => window.clearInterval(timer);
   }, [list.length]);
 

@@ -1,4 +1,3 @@
-import InventoryUnlockConfirmation from './InventoryUnlockConfirmation.jsx';
 import PurchaseConfirmation from './PurchaseConfirmation.jsx';
 import { commercialDate, creditLabel } from '../supabase/publicationCredits.js';
 import { DAY_MS, isPublicationExpired } from './articleLifetime.js';
@@ -8,31 +7,20 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../supabase/supabaseClient';
 
 const buttons = 'rounded-lg border border-gray-200 px-3 py-2 text-sm font-semibold text-forest-green disabled:opacity-50';
-const stepButton = 'grid size-11 place-items-center text-xl text-forest-green hover:bg-green-50 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-forest-green disabled:text-gray-300';
 
-export default function SaleInventory({ article, onChange, onAcquireCredits, allowExternalSale = false }) {
+export default function SaleInventory({ article, onChange, onAcquireCredits }) {
   const [current, setCurrent] = useState(null);
   const [quota, setQuota] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [creditRequired, setCreditRequired] = useState(false);
-  const [unlock, setUnlock] = useState(null);
   const [renewal, setRenewal] = useState(null);
-  const [externalSale, setExternalSale] = useState(false);
-  const [externalQuantity, setExternalQuantity] = useState(1);
   const row = preferLatestArticle(article,current);
   const quantity = row.inventory_available;
   const limit = Math.min(5, quota?.units_limit ?? 5);
-  const committed = row.purchase_cycle_closed || row.inventory_sold > 0;
   const expired = isPublicationExpired(row);
-  const active = ['disponible', 'pausado'].includes(row.status);
-  const inUse = row.inventory_added - (row.inventory_withdrawn ?? 0);
-  const remaining = Math.min(5, row.inventory_limit) - inUse;
-  const canUnlock = row.inventory_unlocked === false && inUse < limit;
-  const canAdd = active && !expired && !committed && (remaining > 0 || canUnlock);
-  const canSubtract = quantity > 0 && (active || row.status === 'vencido');
   const renewable = row.inventory_reserved === 0 && (
-    expired || (quantity === 0 && (row.purchase_cycle_closed || row.inventory_added >= row.inventory_limit) && !canAdd)
+    expired || (quantity === 0 && (row.purchase_cycle_closed || row.inventory_added >= row.inventory_limit))
   );
   const renewalQuantity = Math.max(1, quantity);
   useEffect(() => {
@@ -71,48 +59,22 @@ export default function SaleInventory({ article, onChange, onAcquireCredits, all
       if (refreshed.data) setQuota(refreshed.data);
     }
   }
-  async function move(action, units = 1) {
+  async function quoteRenewal() {
     if (busy) return;
     setBusy(true);
     setMessage('');
     try {
-      if (action === 'renew') {
-        const params = {p_article:row.id,p_quantity:renewalQuantity,p_expected_cycle:row.inventory_cycle};
-        const {data:offer,error} = await supabase.rpc('renew_sale_article',{...params,p_confirm:false});
-        if (error) throw error;
-        if (['CONFIRM_RENEWAL','CONFIRM_INVENTORY_UNLOCK','FREE_SLOT_UNAVAILABLE'].includes(offer.code)) {
-          setRenewal({offer,params});
-        } else {
-          await applyResult({data:offer},true);
-        }
-        return;
+      const params = {p_article:row.id,p_quantity:renewalQuantity,p_expected_cycle:row.inventory_cycle};
+      const {data:offer,error} = await supabase.rpc('renew_sale_article',{...params,p_confirm:false});
+      if (error) throw error;
+      if (['CONFIRM_RENEWAL','CONFIRM_INVENTORY_UNLOCK','FREE_SLOT_UNAVAILABLE'].includes(offer.code)) {
+        setRenewal({offer,params});
+      } else {
+        await applyResult({data:offer},true);
       }
-      if (action === 'add' && canUnlock && remaining <= 0) {
-        const params = {p_article:row.id,p_action:'unlock',p_quantity:1,p_expected_cycle:row.inventory_cycle};
-        const {data:offer,error} = await supabase.rpc('sale_inventory_manage',{...params,p_use_credit:false,p_max_cost:null});
-        if (error) throw error;
-        if (offer.code === 'CONFIRM_INVENTORY_UNLOCK') setUnlock({offer,params});
-        else await applyResult({data:offer},true);
-        return;
-      }
-      await applyResult(await supabase.rpc('sale_inventory_manage',{p_article:row.id,p_action:action,p_quantity:units}),false);
     } catch (error) {
       setMessage(error.message);
     } finally {
-      setBusy(false);
-    }
-  }
-  async function confirmUnlock() {
-    if (!unlock || busy) return;
-    setBusy(true);
-    setMessage('');
-    const {offer,params} = unlock;
-    try {
-      await applyResult(await supabase.rpc('sale_inventory_manage',{...params,p_use_credit:true,p_max_cost:offer.cost}),true);
-    } catch (error) {
-      setMessage(error.message);
-    } finally {
-      setUnlock(null);
       setBusy(false);
     }
   }
@@ -155,28 +117,10 @@ export default function SaleInventory({ article, onChange, onAcquireCredits, all
   return <>
     <section className="my-3 flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-3 py-2" aria-label="Cantidad" aria-busy={busy}>
       <span className="text-sm font-semibold">Cantidad</span>
-      <div className="flex items-center rounded-lg border border-gray-200">
-        <button type="button" className={stepButton} aria-label="Disminuir cantidad"
-          disabled={busy || !canSubtract} onClick={() => move('withdraw')}>−</button>
-        <output aria-label="Cantidad disponible" className="min-w-8 text-center text-base font-semibold tabular-nums">{quantity}</output>
-        <button type="button" className={stepButton} aria-label="Aumentar cantidad"
-          disabled={busy || !canAdd} onClick={() => move('add')}>+</button>
-      </div>
+      <output aria-label="Cantidad disponible" className="text-base font-semibold tabular-nums">{quantity}</output>
     </section>
-    {allowExternalSale && active && !expired && quantity > 0 && <button type="button" className={buttons}
-      disabled={busy} onClick={() => {setExternalQuantity(1);setExternalSale(true);}}>Registrar venta externa</button>}
-    {externalSale && <PurchaseConfirmation title="Registrar venta externa" confirmLabel="Registrar venta externa" busy={busy}
-      confirmDisabled={!Number.isInteger(externalQuantity) || externalQuantity < 1 || externalQuantity > quantity}
-      onClose={() => setExternalSale(false)} onConfirm={async () => {await move('external_sale',externalQuantity);setExternalSale(false);}}>
-      <label className="grid gap-1">Unidades vendidas
-        <input type="number" min="1" max={quantity} step="1" value={externalQuantity || ''}
-          className="rounded-lg border border-gray-200 p-2" disabled={busy}
-          onChange={event=>setExternalQuantity(Number(event.target.value))} />
-      </label>
-      <p>Las unidades se descontarán del inventario disponible como vendidas fuera de Mercaremate.</p>
-    </PurchaseConfirmation>}
     {renewable && <button type="button" className={buttons} disabled={busy || renewalQuantity > limit}
-      onClick={() => move('renew')}>Renovar publicación</button>}
+      onClick={quoteRenewal}>Renovar publicación</button>}
     {creditRequired && onAcquireCredits && <button type="button" className={buttons} onClick={onAcquireCredits}>Recargar créditos</button>}
     {renewal && <PurchaseConfirmation title="Renovar publicación" busy={busy}
       confirmLabel={!freeSlotUnavailable && !sufficient ? 'Adquirir créditos' : 'Confirmar renovación'}
@@ -196,8 +140,6 @@ export default function SaleInventory({ article, onChange, onAcquireCredits, all
         : !sufficient ? <p>Debes adquirir créditos para renovar.</p>
         : renewalCost > 0 && <p>Tienes créditos suficientes{needsUnlock ? ' para renovar y desbloquear el inventario' : ' para renovar'}.</p>}
     </PurchaseConfirmation>}
-    {unlock && <InventoryUnlockConfirmation offer={unlock.offer} included={quota?.free_inventory_units ?? 1}
-      busy={busy} onClose={()=>setUnlock(null)} onConfirm={confirmUnlock}/>}
     {message && <p role="status" className="mt-2 text-sm">{message}</p>}
   </>;
 }

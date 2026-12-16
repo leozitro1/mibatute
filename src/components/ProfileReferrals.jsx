@@ -1,14 +1,8 @@
+import { Coins, Copy, Share2, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabase/supabaseClient';
 import { referralShareLink } from '../supabase/referralLink';
 import './ProfileReferrals.css';
-
-const dates = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' });
-const deadlines = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' });
-const statuses = {
-  awaiting: 'En espera de confirmación', expired: 'Reserva vencida',
-  complete: 'Crédito otorgado', blocked: 'Registro sin recompensa', reversed: 'Recompensa revertida',
-};
 
 export default function ProfileReferrals({ onBalance }) {
   const [data, setData] = useState(null);
@@ -84,14 +78,9 @@ export default function ProfileReferrals({ onBalance }) {
       </p>
 
       <dl className="member-referral-counts">
-        {[
-          ['Cupos disponibles', data.available], ['Registros por confirmar', data.pending], ['Registros confirmados', data.confirmed],
-        ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        <div><dt>Invitaciones usadas</dt><dd><Users size={19} aria-hidden="true" />{data.used ?? data.history?.length ?? data.confirmed}</dd></div>
+        <div><dt>Créditos ganados</dt><dd><Coins size={19} aria-hidden="true" />{data.earned}</dd></div>
       </dl>
-      <label className="member-referral-progress">
-        <strong>{data.earned} de {data.limit} créditos ganados</strong>
-        <progress max={data.limit} value={Math.min(data.earned, data.limit)} />
-      </label>
       {(data.earned + data.reward > data.limit || data.confirmed >= data.invitationLimit)
         ? <p>Ya alcanzaste el máximo de recompensas por referidos.</p>
         : data.eligible && data.available === 0 && <p>Tus cupos están reservados por personas que aún deben confirmar su correo.</p>}
@@ -107,31 +96,12 @@ export default function ProfileReferrals({ onBalance }) {
             <input ref={linkInput} value={link} readOnly />
           </label>
           <div className="member-form-actions">
-            {navigator.share && <button className="member-data-button" type="button" onClick={share}>Compartir</button>}
-            <button className="member-data-button" type="button" onClick={copyLink}>Copiar enlace</button>
+            {navigator.share && <button className="member-data-button" type="button" onClick={share}><Share2 size={16} aria-hidden="true" />Compartir</button>}
+            <button className="member-data-button member-data-primary" type="button" onClick={copyLink}><Copy size={16} aria-hidden="true" />Copiar enlace</button>
           </div>
         </div>}
       </div>
 
-      <section className="member-referral-history" aria-labelledby="member-referral-history-title">
-        <div className="member-referral-history-heading">
-          <h3 id="member-referral-history-title">Registros con tu enlace</h3>
-          <button type="button" className="member-data-button" disabled={busy} onClick={() => setRevision(value => value + 1)}>
-            Actualizar historial
-          </button>
-        </div>
-        {data.history.length ? <ul>
-          {data.history.map(item => <li key={item.id}>
-            <div>
-              <strong>{statuses[item.status]}</strong>
-              <time dateTime={item.createdAt}>{dates.format(new Date(item.createdAt))}</time>
-              {item.reservedUntil && <span>Reserva hasta el <time dateTime={item.reservedUntil}>
-                {deadlines.format(new Date(item.reservedUntil))}
-              </time> (hora de Bogotá)</span>}
-            </div>
-          </li>)}
-        </ul> : <p>Todavía no hay registros con tu enlace.</p>}
-      </section>
       <details>
         <summary>Condiciones del programa</summary>
         <p>Tu cuenta debe estar activa y confirmada. Tu enlace puede recompensar hasta {data.invitationLimit} registros nuevos y puedes acumular hasta {data.limit} créditos durante la vida de la cuenta. Los cupos acumulados no se reinician al cambiar de mes o año.</p>

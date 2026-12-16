@@ -9,16 +9,16 @@
 
 .member-referral-counts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px 16px;
-  padding-block: 12px;
-  border-block: 1px solid var(--member-border);
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--member-border);
 }
 
 .member-referral-counts dt { color: var(--text-muted); font-size: 13px; }
-.member-referral-counts dd { color: var(--brand-dark); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.member-referral-counts dd { display:flex;align-items:center;gap:8px;color: var(--brand-dark); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-.member-referral-progress,
 .member-referral-link,
 .member-referral-link label {
   display: grid;
@@ -26,8 +26,7 @@
   min-width: 0;
 }
 
-.member-referral-progress progress { width: 100%; height: 8px; accent-color: var(--brand-green); }
-.member-referral-share, .member-referral-history { display: grid; gap: 10px; }
+.member-referral-share { display: grid; gap: 10px; }
 .member-referral-share > button { justify-self: start; }
 .member-referral-link input {
   width: 100%;
@@ -40,18 +39,7 @@
   font-size: 16px;
 }
 
-.member-referral-history { padding-top: 12px; border-top: 1px solid var(--member-border); }
-.member-referral-history-heading, .member-referral-history li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px 14px;
-}
-
-.member-referral-history h3 { color: var(--brand-dark); font-weight: 700; }
-.member-referral-history li { padding-block: 8px; border-bottom: 1px solid var(--member-border); }
-.member-referral-history li > div { display: grid; gap: 2px; }
-.member-referral-history li :is(time, span) { color: var(--text-muted); font-size: 13px; }
+.member-referral-link .member-form-actions { justify-content:flex-start; flex-wrap:wrap; gap:8px; }
+.member-referral-link .member-data-button { padding-inline:12px; }
 .member-referral-content summary { cursor: pointer; font-weight: 650; }
 .member-referral-content details p { margin-top: 6px; color: var(--text-muted); font-size: 13px; }

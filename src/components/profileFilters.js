@@ -75,7 +75,7 @@ export function filterProfileItems(items, filters, {
     const raw = rescates ? row.articulo || {} : row;
     const id = String(raw.id || raw.articulo_id || row.articulo_id || '');
     const article = preferLatestArticle(raw, overrides.get(id));
-    const status = rescates && (saleCancellation(row) || donationRejection(row)) ? 'cancelado'
+    const status = rescates && (row.purchaseCanceled || saleCancellation(row) || donationRejection(row)) ? 'cancelado'
       : isPublicationUnavailable(article, now) ? 'vencido'
         : statusOf(article);
     const sale = isSaleArticle(article);

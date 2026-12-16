@@ -425,7 +425,7 @@ export default function ManageArticleModal({
   const showReservation = !inventoryManagementOnly && !expiredWithoutSales;
   const managementContent = (
     <section className="mt-5 border-t border-gray-200 pt-5" aria-label={isVenta ? (showReservation ? 'Reserva de la venta' : 'Inventario de la publicación') : 'Postulaciones'} data-management-body>
-      {isVenta && article.inventory_limit != null && <SaleInventory key={article.id} article={article} allowExternalSale={inventoryManagementOnly} onChange={onCancelSaleSuccess} onAcquireCredits={onAcquireCredits} />}
+      {isVenta && article.inventory_limit != null && <SaleInventory key={article.id} article={article} onChange={onCancelSaleSuccess} onAcquireCredits={onAcquireCredits} />}
       {(!isVenta || showReservation) && <h3 className="mb-3 text-sm font-semibold text-gray-700">{isVenta ? 'Reserva de la venta' : 'Postulaciones'}</h3>}
       {!isVenta && !winnerId && <p className="mb-3 text-xs text-gray-500" aria-live="polite">{loading ? 'Cargando postulaciones…' : `${postulados.length} ${postulados.length === 1 ? 'postulación' : 'postulaciones'}`}</p>}
           {isVenta ? showReservation && (

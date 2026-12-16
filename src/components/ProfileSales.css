@@ -9,7 +9,6 @@
 .sale-summary-product h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; line-height: 1.3; }
 .sale-summary .profile-state-chip { padding: 4px 8px; font-size: 12px; }
 .sale-summary .profile-state-chip[data-state=finished] { background: #e8f3ec; color: #176b40; }
-.sale-summary .profile-state-chip[data-state=negotiating] { background: #e7f0fb; color: #244b79; }
 .sale-summary dl { margin: 0; border: 1px solid #dfe8e2; border-radius: 10px; overflow: hidden; }
 .sale-summary dl > div { display: grid; grid-template-columns: 2fr 3fr; align-items: baseline; gap: 8px; padding: 9px 12px; }
 .sale-summary dl > div + div { border-top: 1px solid #edf0ee; }
@@ -20,3 +19,13 @@
 .sale-summary-total dd { font-size: 18px; font-weight: 700; }
 .sale-summary p { margin: 0; color: #4a545a; white-space: pre-line; }
 .sale-summary p strong { display: block; color: #20252a; }
+
+.profile-sale-archive-action { color:var(--brand-green, #176b40); background:var(--card-background, #fff); }
+.profile-sale-archive-action:hover:not(:disabled) { background:var(--brand-light, #e8f3ec); }
+.profile-sale-archive-footer { max-width:none; gap:8px; padding-top:12px; border-top:1px solid var(--border-neutral, #e5e7eb); }
+.profile-sale-archive-footer > button { min-height:44px; padding-inline:14px; }
+.profile-sale-archive-footer > .profile-row-primary { color:#fff; background:var(--brand-green, #176b40); border-color:var(--brand-green, #176b40); }
+.profile-sale-archive-footer > .profile-row-primary:hover:not(:disabled) { background:var(--brand-dark, #123d2b); }
+@media (max-width:480px) {
+  .profile-sale-archive-footer > button { flex:1 1 120px; }
+}

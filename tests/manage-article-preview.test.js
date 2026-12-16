@@ -14,7 +14,7 @@ test('publication management shows the public detail and keeps sale/donation con
    isOpen:true,inventoryManagementOnly:true,user:{id:'owner'},onClose:()=>{},
    article:{...article,inventory_limit:5,inventory_added:1,inventory_available:1,inventory_reserved:0,inventory_sold:0},
   }));
-  assert.match(inventoryOnly,/Registrar venta externa/);
+  assert.doesNotMatch(inventoryOnly,/Registrar venta externa|Aumentar cantidad|Disminuir cantidad/);
   assert.doesNotMatch(inventoryOnly,/Reserva de la venta|Este artículo aún no está reservado/);
   const sale=render({});
   for(const text of ['Mesa de madera','Descripción completa de la mesa','Fontibón','Cerca a Hayuelos','cover.jpg','second.jpg','Reserva de la venta','Este artículo aún no está reservado.'])assert.ok(sale.includes(text),text);
@@ -23,14 +23,13 @@ test('publication management shows the public detail and keeps sale/donation con
   const inventory=render({inventory_limit:5,inventory_added:4,inventory_available:1,
    inventory_reserved:1,inventory_sold:2,inventory_withdrawn:0});
   assert.match(inventory,/aria-label="Cantidad disponible"[^>]*>1<\/output>/);
-  assert.match(inventory,/aria-label="Aumentar cantidad" disabled/);
-  assert.match(inventory,/aria-label="Disminuir cantidad">/);
+  assert.doesNotMatch(inventory,/Aumentar cantidad|Disminuir cantidad/);
   for (const text of ['Inventario ·', 'Registrar venta externa', 'Retirar unidades', 'Ver historial']) {
    assert.ok(!inventory.includes(text),text);
   }
   const unsold = render({inventory_limit:5,inventory_added:5,inventory_available:4,
    inventory_reserved:0,inventory_sold:0,inventory_withdrawn:1});
-  assert.match(unsold,/aria-label="Aumentar cantidad">/);
+  assert.doesNotMatch(unsold,/Aumentar cantidad|Disminuir cantidad/);
   const expiredInventory = {inventory_limit:5,inventory_added:1,inventory_available:1,
    inventory_reserved:0,inventory_sold:0,publication_expires_at:'2020-01-01T00:00:00Z'};
   const expiredUnsold = render(expiredInventory);
@@ -41,7 +40,7 @@ test('publication management shows the public detail and keeps sale/donation con
 
   const full = render({inventory_limit:5,inventory_added:5,inventory_available:5,
    inventory_reserved:0,inventory_sold:0,inventory_withdrawn:0});
-  assert.match(full,/aria-label="Aumentar cantidad" disabled/);
+  assert.doesNotMatch(full,/Aumentar cantidad|Disminuir cantidad/);
   const {default:EditArticleModal}=await server.ssrLoadModule('/src/components/EditArticleModal.jsx');
   const quantityEdit=renderToStaticMarkup(createElement(EditArticleModal,{
    isOpen:true,inventoryOnly:true,onClose:()=>{},article:{...article,inventory_limit:5,inventory_added:4,
@@ -52,7 +51,7 @@ test('publication management shows the public detail and keeps sale/donation con
   const expired = render({inventory_limit:5,inventory_added:4,inventory_available:3,
    inventory_reserved:0,inventory_sold:1,inventory_withdrawn:0,publication_expires_at:'2020-12-02T20:00:00Z'});
   assert.match(expired,/aria-label="Cantidad disponible"[^>]*>3<\/output>/);
-  assert.match(expired,/aria-label="Aumentar cantidad" disabled/);
+  assert.doesNotMatch(expired,/Aumentar cantidad|Disminuir cantidad/);
   assert.match(expired,/>Renovar publicación<\/button>/);
   const reserved=render({status:'reservado',estado:'reservado',buyer_id:'buyer',transaction_chat:{status:'open'}});
   for(const text of ['Marcar entregado','Abrir chat','Reserva'])assert.ok(reserved.includes(text),text);

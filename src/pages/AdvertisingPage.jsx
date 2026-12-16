@@ -39,7 +39,7 @@ export default function AdvertisingPage() {
   const summaryRequested = searchParams.has('solicitud'), requestedId = searchParams.get('solicitud')?.toLowerCase() || '';
   const historyOnly = searchParams.get('vista') === 'solicitudes';
   const { COLOMBIA_DATA } = useLocations();
-  const [user, setUser] = useState(null), [authReady, setAuthReady] = useState(false), [authOpen, setAuthOpen] = useState(false);
+  const [user, setUser] = useState(null), [authReady, setAuthReady] = useState(false), [authOpen, setAuthOpen] = useState(true);
   const [layouts, setLayouts] = useState({});
   const recordLayout = useCallback((mode, placement, copy) => {
     setLayouts(previous => JSON.stringify(previous[placement]?.[mode]) === JSON.stringify(copy) ? previous
@@ -199,11 +199,19 @@ export default function AdvertisingPage() {
   return <div className="advertising-page">
     <header className="advertising-header"><Link to="/" className="advertising-logo" aria-label="Mercaremate, ir al inicio"><img src="/mercaremate-logo-verde.svg" alt="" width="132" height="43" /></Link><Link to={summaryRequested ? "/publicidad?vista=solicitudes" : "/"} className="advertising-back"><ArrowLeft size={16} />{summaryRequested ? "Volver a mis anuncios" : "Volver al catálogo"}</Link></header>
     <main className="advertising-main">
-      {summaryRequested ? <AdvertisingSubmission request={ownDetails} loading={!authReady || (!!user && !ownDetails && !summaryError)} error={summaryError} signedIn={!!user}
+      {!authReady ? <p role="status">Comprobando sesión…</p> : !user ? (
+        <section className="advertising-sign-in" aria-labelledby="advertising-sign-in-title">
+          <div className="advertising-heading">
+            <div><h1 id="advertising-sign-in-title">Publicidad en Mercaremate</h1>
+              <p>Inicia sesión para crear un anuncio o consultar tus campañas.</p></div>
+          </div>
+          <button type="button" className="advertising-primary" onClick={() => setAuthOpen(true)}>Iniciar sesión</button>
+        </section>
+      ) : summaryRequested ? <AdvertisingSubmission request={ownDetails} loading={!ownDetails && !summaryError} error={summaryError} signedIn
         onLogin={() => setAuthOpen(true)} onRetry={() => { setDetails(null); setDetailError(null); setRevision(value => value + 1); }}
         onCreate={createAnother} onEdit={editRequest} /> : <>
-      {historyOnly ? <div className="advertising-heading"><h1>Mis anuncios</h1><div className="advertising-form-actions">{!user && authReady && <button type="button" className="advertising-secondary" onClick={() => setAuthOpen(true)}>Iniciar sesión</button>}<button type="button" className="advertising-primary" onClick={createAnother}>Crear otro anuncio</button></div></div> : <>
-      <div className="advertising-heading"><div><h1>{editing ? 'Editar aviso para reenviar' : 'Publicidad en Mercaremate'}</h1><p>Solicitudes de pauta</p></div>{authReady && !user && <button type="button" className="advertising-primary" onClick={() => setAuthOpen(true)}>Iniciar sesión</button>}</div>
+      {historyOnly ? <div className="advertising-heading"><h1>Mis anuncios</h1><div className="advertising-form-actions"><button type="button" className="advertising-primary" onClick={createAnother}>Crear otro anuncio</button></div></div> : <>
+      <div className="advertising-heading"><div><h1>{editing ? 'Editar aviso para reenviar' : 'Publicidad en Mercaremate'}</h1><p>Solicitudes de pauta</p></div></div>
       {editing && <section className="advertising-payment-note" aria-label="Cambios solicitados">
         <h2>Cambios solicitados por el Super Admin</h2>
         <p>{editing.reason}</p>
@@ -241,7 +249,7 @@ export default function AdvertisingPage() {
           <label className="advertising-consent"><input type="checkbox" required checked={draft.consent} disabled={busy} onChange={event => change('consent', event.target.checked)} /><span>Autorizo el uso de estos datos para gestionar mi solicitud de publicidad. <Link to="/privacidad">Privacidad</Link></span></label>
           <section className="advertising-payment-note" aria-labelledby="advertising-payment-title"><h2 id="advertising-payment-title">Activación y pago</h2><p>Después de revisar y aprobar tu anuncio, coordinaremos contigo el enlace de pago, el valor y la duración. La pauta se activará cuando confirmemos el pago y la habilitemos. Crear la solicitud no genera ningún cobro.</p>{import.meta.env.DEV&&<p className="advertising-submission-note">En esta prueba local no se envían enlaces ni se procesan pagos.</p>}</section>
           {error && !review && <p className="advertising-error" role="alert">{error}</p>}
-          <div className="advertising-form-actions"><button className="advertising-primary" type="submit" disabled={busy || !authReady}><Send size={16} />{busy ? 'Enviando...' : user ? (editing ? 'Revisar y reenviar' : 'Revisar y enviar') : 'Iniciar sesión para enviar'}</button>{editing ? <button type="button" className="advertising-secondary" disabled={busy}
+          <div className="advertising-form-actions"><button className="advertising-primary" type="submit" disabled={busy || !authReady}><Send size={16} />{busy ? 'Enviando...' : editing ? 'Revisar y reenviar' : 'Revisar y enviar'}</button>{editing ? <button type="button" className="advertising-secondary" disabled={busy}
             onClick={cancelEditing}>Cancelar edición</button>
             : import.meta.env.DEV && <button type="button" className="advertising-secondary" disabled={busy} onClick={sample}>Usar ejemplo</button>}</div>
         </form>
@@ -249,9 +257,9 @@ export default function AdvertisingPage() {
       </div>
       </>}
       </>}
-      {(!editing || historyOnly) && <section className="advertising-history"><div className="advertising-history-heading"><h2>{historyOnly ? 'Anuncios enviados' : 'Mis anuncios'}</h2>{user && <button type="button" className="advertising-icon" aria-label="Actualizar anuncios" title="Actualizar anuncios" disabled={historyBusy} onClick={refresh}><RefreshCw size={18} /></button>}</div>
+      {(!editing || historyOnly) && <section className="advertising-history"><div className="advertising-history-heading"><h2>{historyOnly ? 'Anuncios enviados' : 'Mis anuncios'}</h2><button type="button" className="advertising-icon" aria-label="Actualizar anuncios" title="Actualizar anuncios" disabled={historyBusy} onClick={refresh}><RefreshCw size={18} /></button></div>
         {campaignNotice && <p role="status">{campaignNotice}</p>}
-        {!user ? <p>Inicia sesión para crear y consultar tus anuncios.</p> : <>{historyError && <p className="advertising-error" role="alert">{historyError}</p>}{!ownHistory && !historyError && <p role="status">Cargando anuncios…</p>}
+        {historyError && <p className="advertising-error" role="alert">{historyError}</p>}{!ownHistory && !historyError && <p role="status">Cargando anuncios…</p>}
           {ownHistory && <>{ownHistory.rows.length === 0 && <p>Aún no has enviado anuncios.</p>}<ul>{ownHistory.rows.map(row => <li key={row.id}><Link className="advertising-history-entry" to={`/publicidad?solicitud=${row.id}`}>
             <span className="advertising-history-thumbnail">
               {safeSponsorUrl(row.image_url, import.meta.env.DEV) && <img src={row.image_url} alt="" width="64" height="64" loading="lazy" />}
@@ -288,13 +296,12 @@ export default function AdvertisingPage() {
                 </button>}
           </li>)}</ul>
           {ownHistory.pageCount > 1 && <nav className="advertising-pagination" aria-label="Páginas de mis anuncios"><button type="button" className="advertising-icon" title="Página anterior" aria-label="Página anterior" disabled={page <= 1 || historyBusy} onClick={() => { setHistoryBusy(true); setPage(ownHistory.page - 1); }}><ArrowLeft size={16} /></button><span>{ownHistory.page} / {ownHistory.pageCount}</span><button type="button" className="advertising-icon" title="Página siguiente" aria-label="Página siguiente" disabled={ownHistory.page >= ownHistory.pageCount || historyBusy} onClick={() => { setHistoryBusy(true); setPage(ownHistory.page + 1); }}><ArrowRight size={16} /></button></nav>}</>}
-        </>}
       </section>}
       </>}
     </main><Footer />
     {review && <AdvertisingReviewDialog review={review} busy={busy} error={error} onCancel={() => { if (!inFlight.current) setReview(null); }} onConfirm={confirmSubmission} />}
     {campaignAction && <AdvertisingPauseDialog action={campaignAction} busy={campaignBusy}
       error={campaignError} onCancel={() => setCampaignAction(null)} onConfirm={confirmCampaignAction} />}
-    {authOpen && <Suspense fallback={<p role="status">Cargando acceso...</p>}><AuthModal isOpen onClose={() => setAuthOpen(false)} onLogin={() => setAuthOpen(false)} /></Suspense>}
+    {authReady && !user && authOpen && <Suspense fallback={<p role="status">Cargando acceso...</p>}><AuthModal isOpen onClose={() => setAuthOpen(false)} onLogin={() => setAuthOpen(false)} /></Suspense>}
   </div>;
 }

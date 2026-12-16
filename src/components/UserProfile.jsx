@@ -1,3 +1,5 @@
+import ReputationDialog from './ReputationDialog.jsx';
+import { Archive, ArchiveRestore } from 'lucide-react';
 import { commercialDate, creditLabel, publicationStatus } from '../supabase/publicationCredits.js';
 import { republishArticle } from '../supabase/articleRepublication.js';
 import ProfileAvatar from './ProfileAvatar.jsx';
@@ -61,7 +63,6 @@ import {
   Heart,
   HandHeart,
   LogOut,
-  Ellipsis,
   Menu,
   ShieldCheck,
   UserRound,
@@ -93,7 +94,7 @@ import {
 
 // ✅ servicio para Mis Compras
 import { obtenerMisRescates } from "../supabase/rescatesService";
-import { canOpenRescateChat, isRescateVisible, saleCancellation, isRescateSaleLocked, donationRejection } from "../supabase/rescatesQuery";
+import { canOpenRescateChat, isRescateVisible, saleCancellation, isRescateSaleLocked, donationRejection, closedPurchase, closedDonation, PURCHASE_ARCHIVE_MS } from "../supabase/rescatesQuery";
 import { saleSafetyAction, saleSafetyStatus } from "../supabase/saleSafety";
 import { isSaleArticle } from "../supabase/articleContext";
 import { preferLatestArticle, articleHistoryExpiresAt } from "./articleState";
@@ -182,6 +183,13 @@ function blockedUserMsg() {
     "No puedes abrir chats, postularte, editar ni gestionar publicaciones.\n" +
     "Si crees que es un error, contacta al administrador."
   );
+}
+
+function canArchivePublication(article) {
+  const closed = [article.estado, article.status].some(value =>
+    ['entregado','delivered','vendido','sold','finalizado','finalizada','completed'].includes(String(value || '').toLowerCase().trim()));
+  return closed || (isVentaArticulo(article) && article.inventory_available === 0
+    && article.inventory_reserved === 0 && article.inventory_sold > 0);
 }
 
 function isVentaArticulo(art) {
@@ -900,7 +908,7 @@ function ProfileRowActions({ name, title, children }) {
       event.currentTarget.open = false;
       event.currentTarget.querySelector('summary')?.focus();
     }}>
-    <summary aria-label={`Más acciones de ${title}`}><Ellipsis size={19} aria-hidden="true" /></summary>
+    <summary aria-label={`Acciones de ${title}`} title="Acciones">Acciones</summary>
     <div className="profile-row-menu-panel" onClick={event => {
       const button = event.target.closest('button');
       if (!button || button.disabled || button.hasAttribute('data-sale-safety')) return;
@@ -1081,6 +1089,10 @@ export default function UserProfile({
   const [cargandoSolicitudes, setCargandoSolicitudes] = useState(false);
   const [cargandoChatRescate, setCargandoChatRescate] = useState(null); // articuloId del rescate abriendo
 
+  const [purchaseArchive, setPurchaseArchive] = useState(null);
+  const [purchaseArchiveBusy, setPurchaseArchiveBusy] = useState(false);
+  const [purchaseArchiveError, setPurchaseArchiveError] = useState('');
+  const [purchaseArchiveChoices, setPurchaseArchiveChoices] = useState(null);
   const [rescates, setRescates] = useState([]);
   const [rescatesError, setRescatesError] = useState("");
   const [rescatesReload, setRescatesReload] = useState(0);
@@ -1436,10 +1448,14 @@ export default function UserProfile({
       setCargandoRescates(true);
       setRescatesError("");
       try {
-        const { data, error } = await readCacheRef.current.get(`rescates:${user.id}:${rescatesReload}`, () => obtenerMisRescates(user.id));
-        if (error) throw error;
+        const [{data,error}, archives] = await Promise.all([
+          readCacheRef.current.get(`rescates:${user.id}:${rescatesReload}`, () => obtenerMisRescates(user.id)),
+          supabase.from('profile_purchase_archive_preferences').select('operation_key,archived').eq('buyer_id',user.id),
+        ]);
+        if (error || archives.error) throw error || archives.error;
         if (!alive) return;
         const visible = (data || []).map(row => ({ ...row, articulo: preferLatestArticle(row.articulo, liveArticlesRef.current.get(String(row.articulo_id))) }));
+        setPurchaseArchiveChoices({userId:user.id, choices:new Map(archives.data.map(item=>[item.operation_key,item.archived]))});
         setRescates(visible);
         setPurchasesLoaded(true);
       } catch (error) {
@@ -1670,11 +1686,35 @@ export default function UserProfile({
 
   useEffect(() => {
     const now = Date.now();
-    const expirations = (safeMyProducts || []).map(articleHistoryExpiresAt).filter(time => time !== null && time > now);
+    const expirations = (safeMyProducts || []).flatMap(article => [articleHistoryExpiresAt(article), Date.parse(article.delivered_at || '') + PURCHASE_ARCHIVE_MS]).filter(time => time !== null && time > now);
     if (!expirations.length) return;
     const timeout = setTimeout(() => setPublicationExpiryClock(Date.now()), Math.min(...expirations) - now + 50);
     return () => clearTimeout(timeout);
   }, [safeMyProducts, publicationExpiryClock]);
+
+  const [publicationArchiveChoices,setPublicationArchiveChoices]=useState(null);
+  const [publicationArchiveLoadError,setPublicationArchiveLoadError]=useState('');
+  const [publicationArchiveRevision,setPublicationArchiveRevision]=useState(0);
+  const archivedPublications = useMemo(() => {
+    if (!user?.id || publicationArchiveChoices?.userId !== user.id) return null;
+    const now = Math.max(publicationExpiryClock, Date.now());
+    return new Set(safeMyProducts.filter(article => {
+      if (!canArchivePublication(article)) return false;
+      const choice=publicationArchiveChoices.choices.get(String(getArticuloId(article)));
+      const deliveredAt=Date.parse(article.delivered_at || '');
+      return choice ?? (!isVentaArticulo(article) && Number.isFinite(deliveredAt) && now >= deliveredAt + PURCHASE_ARCHIVE_MS);
+    }).map(article=>String(getArticuloId(article))));
+  }, [safeMyProducts, publicationArchiveChoices, user?.id, publicationExpiryClock]);
+  useEffect(()=>{
+    if (!user?.id || activeTab !== 'publicaciones') return;
+    const controller = new AbortController();
+    supabase.from('profile_publication_archives').select('article_id,archived').eq('owner_id',user.id).abortSignal(controller.signal).then(({data,error})=>{
+        if (controller.signal.aborted) return;
+        setPublicationArchiveLoadError(error ? 'No pudimos cargar tus publicaciones archivadas.' : '');
+        if (!error) setPublicationArchiveChoices({userId:user.id,choices:new Map(data.map(row=>[row.article_id,row.archived]))});
+      });
+    return ()=>controller.abort();
+  },[user?.id,activeTab,publicationArchiveRevision]);
 
   const publications = useMemo(() => {
     const ahora = Math.max(publicationExpiryClock, Date.now());
@@ -1684,7 +1724,7 @@ export default function UserProfile({
         if (id && deletedIds.has(String(id))) return false;
         // Ocultar entregados con más de 7 días
         const expiresAt = articleHistoryExpiresAt(a);
-        if (expiresAt !== null && ahora >= expiresAt) return false;
+        if (expiresAt !== null && ahora >= expiresAt && !archivedPublications?.has(String(id)) && (isVentaArticulo(a) || !canArchivePublication(a))) return false;
         return true;
       })
       .sort((a, b) => {
@@ -1711,22 +1751,29 @@ export default function UserProfile({
       });
 
     return base;
-  }, [safeMyProducts, deletedIds, publicationExpiryClock]);
+  }, [safeMyProducts, deletedIds, publicationExpiryClock, archivedPublications]);
 
   // Rescates ordenados: entregados al fondo, ocultar si >7 días
   useEffect(() => {
     const now = Date.now();
-    const expirations = (rescates || []).flatMap(row => [saleCancellation(row)?.expiresAt, donationRejection(row)?.expiresAt, articleHistoryExpiresAt(row.articulo)])
+    const expirations = (rescates || []).flatMap(row => [saleCancellation(row)?.expiresAt, donationRejection(row)?.expiresAt, articleHistoryExpiresAt(row.articulo), ((closedPurchase(row,user?.id) || closedDonation(row,user?.id))?.closedAt ?? NaN) + PURCHASE_ARCHIVE_MS])
       .filter(time => Number.isFinite(time) && time > now);
     if (!expirations.length) return;
     const timeout = setTimeout(() => setRescateExpiryClock(Date.now()), Math.min(...expirations) - now + 50);
     return () => clearTimeout(timeout);
-  }, [rescates, rescateExpiryClock]);
+  }, [rescates, rescateExpiryClock, user?.id]);
 
   const rescatesSorted = useMemo(() => {
     const ahora = Math.max(rescateExpiryClock, Date.now());
     return [...(rescates || [])]
+      .map(row => {
+        const closed = closedPurchase(row,user?.id) || closedDonation(row,user?.id);
+        if (!closed) return row;
+        const choice = purchaseArchiveChoices?.userId === user.id ? purchaseArchiveChoices.choices.get(closed.key) : undefined;
+        return {...row, purchaseArchiveKey:closed.key, purchaseCanceled:closed.canceled, purchaseArchived:choice ?? (ahora >= closed.closedAt + PURCHASE_ARCHIVE_MS)};
+      })
       .filter((r) => {
+        if (r.purchaseArchiveKey) return true;
         if (!isRescateVisible(r, user?.id, ahora)) return false;
         const expiresAt = articleHistoryExpiresAt(r?.articulo);
         if (expiresAt !== null && ahora >= expiresAt) return false;
@@ -1741,19 +1788,54 @@ export default function UserProfile({
         const tb = b?.created_at ? new Date(b.created_at).getTime() : 0;
         return tb - ta;
       });
-  }, [rescates, user?.id, rescateExpiryClock]);
+  }, [rescates, user?.id, rescateExpiryClock, purchaseArchiveChoices]);
 
-  const filteredPublications = useMemo(() => filterProfileItems(publications, donationView ? { ...offeredFilters, type: 'donacion' } : offeredFilters, {
+  const filteredPublications = useMemo(() => filterProfileItems(
+    publications.filter(article=>Boolean(archivedPublications?.has(String(getArticuloId(article))))===(offeredFilters.status==='archived')),
+    {...offeredFilters, ...(donationView ? {type:'donacion'} : {}), status:offeredFilters.status==='archived' ? 'todos' : offeredFilters.status}, {
     unread: unreadByArticulo, notifications: notifByArticulo, chats: hasChatOwnerByArticulo,
     posts: hasPostulacionesByArticulo, overrides: articuloOverridesById,
     rated: yaCalifique, userId: user?.id, now: publicationNow, publicationAdministration: !donationView,
-  }), [publications, offeredFilters, donationView, unreadByArticulo, notifByArticulo, hasChatOwnerByArticulo,
+  }), [publications, archivedPublications, offeredFilters, donationView, unreadByArticulo, notifByArticulo, hasChatOwnerByArticulo,
     hasPostulacionesByArticulo, articuloOverridesById, yaCalifique, user?.id, publicationNow]);
 
-  const filteredRescates = useMemo(() => filterProfileItems(rescatesSorted, donationView ? { ...purchaseFilters, type: 'donacion' } : purchaseFilters, {
+  const filteredRescates = useMemo(() => filterProfileItems(
+    rescatesSorted.filter(row=>Boolean(row.purchaseArchived)===(purchaseFilters.status==='archived')),
+    {...purchaseFilters, ...(donationView ? {type:'donacion'} : {}), status:purchaseFilters.status==='archived' ? 'todos' : purchaseFilters.status}, {
     rescates: true, unread: unreadByArticulo, chats: hasChatBuyerByArticulo,
     rated: yaCalifique, userId: user?.id, now: publicationNow,
   }), [rescatesSorted, purchaseFilters, donationView, unreadByArticulo, hasChatBuyerByArticulo, yaCalifique, user?.id, publicationNow]);
+
+  async function confirmPurchaseArchive() {
+    if (!purchaseArchive || purchaseArchive.userId !== user?.id || purchaseArchiveBusy) return;
+    setPurchaseArchiveBusy(true);
+    setPurchaseArchiveError('');
+    try {
+      if (purchaseArchive.publication) {
+        const {error} = await supabase.from('profile_publication_archives').upsert({
+          owner_id:user.id,article_id:purchaseArchive.key,archived:purchaseArchive.archived,
+        });
+        if (error) throw error;
+        setPublicationArchiveChoices(previous=>{
+          if (previous?.userId!==user.id) return previous;
+          return {userId:user.id,choices:new Map(previous.choices).set(purchaseArchive.key,purchaseArchive.archived)};
+        });
+      } else {
+        const {error} = await supabase.from('profile_purchase_archive_preferences').upsert({
+          buyer_id:user.id, operation_key:purchaseArchive.key, archived:purchaseArchive.archived,
+        });
+        if (error) throw error;
+        setPurchaseArchiveChoices(previous=>previous?.userId===user.id ? {
+          userId:user.id, choices:new Map(previous.choices).set(purchaseArchive.key,purchaseArchive.archived),
+        } : previous);
+      }
+      setPurchaseArchive(null);
+    } catch {
+      setPurchaseArchiveError('No pudimos actualizar el archivo. Intenta de nuevo.');
+    } finally {
+      setPurchaseArchiveBusy(false);
+    }
+  }
 
   const publicationPageKey = JSON.stringify([user?.id, publicationFilters, [...yaCalifique]]);
   const rescatePageKey = JSON.stringify([user?.id, rescateFilters, [...yaCalifique]]);
@@ -1930,7 +2012,7 @@ export default function UserProfile({
       const update = article => article.id === chat.articulo_id ? { ...article, transaction_chat: signal.action === 'DELETE' ? null : chat } : article;
       setProfileProducts(previous => previous.map(update));
       setRescates(previous => previous.map(row => row.articulo_id === chat.articulo_id ? { ...row,
-        _chatStatus: signal.action === 'DELETE' ? 'closed' : chat.status, _chatApprovedAt: chat.approved_at,
+        _chatStatus: signal.action === 'DELETE' ? 'closed' : chat.status, _chatApprovedAt: chat.approved_at, _purchaseRequest: chat.purchase_request || row._purchaseRequest,
         _canceledAt: chat.canceled_at, _canceledBy: chat.canceled_by, articulo: update(row.articulo) } : row));
       setHasChatOwnerByArticulo(previous => new Map(previous).set(String(chat.articulo_id), signal.action !== 'DELETE'));
       setHasChatBuyerByArticulo(previous => new Map(previous).set(String(chat.articulo_id), signal.action !== 'DELETE'));
@@ -2985,9 +3067,13 @@ export default function UserProfile({
 
               {activeTab === "publicaciones" && (
                 <>
-                  <ProfileListFilters donationOnly={donationView} value={offeredFilters} onChange={donationView ? changeDonationFilters : setPublicationFilters}
+                  <ProfileListFilters archiveFilter donationOnly={donationView} value={offeredFilters} onChange={donationView ? changeDonationFilters : setPublicationFilters}
                     publicationAdministration={!donationView} count={filteredPublications.length} total={publications.length} />
-                  {filteredPublications.length === 0 ? (
+                  {!archivedPublications ? (
+                    <p role="status">{publicationArchiveLoadError || 'Consultando tus publicaciones…'}
+                      {publicationArchiveLoadError && <button type="button" className="profile-row-message" onClick={()=>setPublicationArchiveRevision(value=>value+1)}>Reintentar</button>}
+                    </p>
+                  ) : filteredPublications.length === 0 ? (
                     <div className="text-center py-12">
                       <p className="text-gray-400 font-bold">
                         {publications.length ? "No hay publicaciones con esos filtros." : "Aún no has publicado nada. Publica tu primer artículo."}
@@ -3038,7 +3124,7 @@ export default function UserProfile({
                       const canOpenMsgs =
                         donationView && !isReview &&
                         !isUserBlocked &&
-                        (hasChatOwner || hasWinner);
+                        hasChatOwner && typeof onOpenChat === "function";
 
                       const statusUI = badgeUIByStatus(isVencido ? 'vencido'
                         : accountMarketPaused(user, publicationNow) && !isEntregado && !isReservado ? 'sancionado' : estado);
@@ -3068,11 +3154,10 @@ export default function UserProfile({
                       const canFeature = !isEntregado && !isVencido && !hasWinner && !inventoryExhausted;
                       const canManage = !isUserBlocked && !isReview;
                       const canEditFields = canManage && !isReservado && !isEntregado && !editLocked;
-                      const canEditInventory = canManage && canPause && isVenta && art.inventory_limit != null;
-                      const canEdit = canEditFields || canEditInventory;
-                      const edit = () => abrirEditar(art, !canEditFields);
+                      const canEdit = canEditFields;
+                      const edit = () => abrirEditar(art);
                       const canHighlight = canManage && canFeature && !isFeatured;
-                      const canDelete = !isUserBlocked && !(isVenta && (isReservado || isEntregado))
+                      const canDelete = !isUserBlocked && !(donationView && isEntregado) && !(isVenta && (isReservado || isEntregado))
                         && !bloqueadoPorReserva && (!isEntregado || !ratingDue);
                       const canRenew = canManage && !isEntregado && (isVencido ||
                         (inventoryExhausted && (art.purchase_cycle_closed || art.inventory_added >= art.inventory_limit)));
@@ -3136,7 +3221,7 @@ export default function UserProfile({
                               {donationView && notif?.total > 0 && <span className="profile-row-attention">{notif.total} {notif.total === 1 ? 'aviso' : 'avisos'}</span>}
                             </div>
                           </div>
-                          <div id={actionPanelId} className="profile-compact-actions" aria-label="Acciones de la publicación">
+                          <div id={actionPanelId} className={`profile-compact-actions${donationView ? " profile-donation-actions" : ""}`} aria-label="Acciones de la publicación">
                             {isEntregado && pendingRating && !isUserBlocked && <ProfileRatingAction rated={false} onClick={rate} />}
                             {canReactivate
                               ? <button type="button" className="profile-row-primary" onClick={() => togglePausado(art0)}>Reactivar</button>
@@ -3149,10 +3234,17 @@ export default function UserProfile({
                                     ? <button type="button" className="profile-row-primary" onClick={manage}>Ver solicitudes</button>
                                     : editIsPrimary && <button type="button" className="profile-row-primary" onClick={edit}>Editar</button>}
                             {messages}
+                            {!isUserBlocked && currentId && canArchivePublication(art) && <button type="button" className="profile-row-message profile-sale-archive-action"
+                              onClick={()=>{
+                                setPurchaseArchiveError('');
+                                setPurchaseArchive({publication:true,donation:donationView,userId:user.id,key:String(currentId),archived:!archivedPublications?.has(String(currentId))});
+                              }}>
+                              {archivedPublications?.has(String(currentId)) ? <><ArchiveRestore size={15} aria-hidden="true" />Desarchivar</>
+                                : <><Archive size={15} aria-hidden="true" />Archivar</>}
+                            </button>}
                             {(canEdit && !editIsPrimary || canHighlight || canDelete
-                              || (isVenta && canManage && art.inventory_limit != null && !canRenew) || canViewRequests && canReactivate || canManage && canPause && !isPausado) && (
+                              || canViewRequests && canReactivate || canManage && canPause && !isPausado) && (
                               <ProfileRowActions name={profileRowPanelId} title={titulo}>
-                                {isVenta && canManage && art.inventory_limit != null && !canRenew && <button type="button" onClick={manage}>Inventario</button>}
                                 {canViewRequests && canReactivate && <button type="button" onClick={manage}>Ver solicitudes</button>}
                                 {canEdit && !editIsPrimary && <button type="button" onClick={edit}>Editar</button>}
                                 {canHighlight && <button type="button" disabled={!!destacandoId} onClick={() => toggleDestacado(art)}>Destacar</button>}
@@ -3160,7 +3252,7 @@ export default function UserProfile({
                                 {canDelete && <button type="button" className="profile-secondary-danger" disabled={!!isDeletingThis}
                                   onClick={() => {
                                     if (isReservado && !window.confirm("¿Ya entregaste el artículo?\n\nTe recomendamos marcarlo como Entregado antes de borrar, así quien recibió el artículo sabe que todo quedó bien.")) return;
-                                    if (isEntregado && !window.confirm("¿Eliminar esta venta del historial?")) return;
+                                    if (isEntregado && !window.confirm("¿Eliminar esta publicación del historial?")) return;
                                     void eliminarPublicacion(art);
                                   }}>Eliminar</button>}
                               </ProfileRowActions>
@@ -3178,7 +3270,7 @@ export default function UserProfile({
 
               {activeTab === "rescates" && (
                 <>
-                  <ProfileListFilters donationOnly={donationView} value={purchaseFilters} onChange={donationView ? changeDonationFilters : setRescateFilters} rescates
+                  <ProfileListFilters archiveFilter donationOnly={donationView} value={purchaseFilters} onChange={donationView ? changeDonationFilters : setRescateFilters} rescates
                     count={filteredRescates.length} total={rescatesSorted.length} />
 
                   {cargandoRescates ? (
@@ -3236,7 +3328,7 @@ export default function UserProfile({
                       const rejectedSale = saleCancellation(r)?.bySeller === true;
                       const rejectedDonation = !!donationRejection(r);
                       const rejectedRescate = rejectedSale || rejectedDonation;
-                      const canRate = !!articuloId && !rejectedRescate && canRateProfileArticle(art, { rescates: true, userId: user.id });
+                      const canRate = !!articuloId && !r.purchaseCanceled && !rejectedRescate && canRateProfileArticle(art, { rescates: true, userId: user.id });
                       const pendingRating = canRate && !yaCalifique.has(String(articuloId));
 
                       // Donación cuya reserva fue cancelada: art volvió a disponible sin ganador
@@ -3252,6 +3344,7 @@ export default function UserProfile({
                       const canOpenMsgsRescate =
                         !isReview &&
                         !isUserBlocked &&
+                        typeof onOpenChat === "function" &&
                         canOpenRescateChat(r, user.id, hasChatBuyer);
 
                       const statusUI = badgeUIByStatus(estado);
@@ -3261,9 +3354,9 @@ export default function UserProfile({
                         ? unreadByArticulo.get(String(articuloId)) === true
                         : false;
                       const hasUnreadNotifications = hasUnread || Number(notifByArticulo[String(articuloId)]?.total || 0) > 0;
-                      const openRescate = () => setPreviewRescateId(`${user.id}:${articuloId}`);
-                      const canUseSafety = !isUserBlocked && isVenta && (r._chatId || isBuyer || hasChatBuyer);
-                      const canRemove = !pendingRating && !isReview && !isUserBlocked && !rejectedDonation
+                      const openRescate = () => setPreviewRescateId(`${user.id}:${r.id || articuloId}`);
+                      const canUseSafety = !isUserBlocked && isVenta && !r.purchaseCanceled && !isReview && (estado === "reservado" || isEntregadoRescate) && (r._chatId || isBuyer || hasChatBuyer);
+                      const canRemove = !r.purchaseArchiveKey && !pendingRating && !isReview && !isUserBlocked && !rejectedDonation
                         && !(isVenta && isBuyer && isRescateSaleLocked(r));
                       const removeLabel = isVenta && isBuyer && estado === 'reservado' ? 'Cancelar compra'
                         : isEntregadoRescate || rejectedRescate ? 'Quitar del historial' : 'Retirar solicitud';
@@ -3273,28 +3366,36 @@ export default function UserProfile({
                       };
                       const openMessages = () => verMensajesRescate(r);
                       const chatBusy = cargandoChatRescate === articuloId;
-                      const purchaseSafety = (compact = false) => <SaleSafetyButton articleId={articuloId} chatId={r._chatId || null} title={titulo}
-                        disabled={!canUseSafety} onOpenChat={canOpenMsgsRescate && !isDeletingMine && !chatBusy ? openMessages : undefined}
-                        className={compact ? 'profile-row-secondary' : 'inline-flex items-center justify-center bg-forest-green/10 text-forest-green p-3 rounded-2xl hover:bg-forest-green hover:text-white transition disabled:opacity-50'}
-                        onUpdated={result => { if (result.article) { onArticuloReservado?.(result.article); setRescatesReload(value => value + 1); } }} />;
-
-                      const renderDetailActions = () => (
-                        <fieldset disabled={isUserBlocked} data-profile-actions aria-label="Acciones de la compra o solicitud" className="rescate-detail-actions">
-                          <button type="button" onClick={openMessages} disabled={chatBusy || isDeletingMine || !canOpenMsgsRescate}
-                            className="profile-row-message">
-                            {chatBusy ? <Loader2 className="animate-spin" size={16} aria-hidden="true" /> : <MessageCircle size={16} aria-hidden="true" />}
-                            {isEntregadoRescate ? 'Historial del chat' : 'Abrir chat'}
-                          </button>
-                          {purchaseSafety()}
-                          <button type="button" disabled={!canRemove || isDeletingMine} className="profile-secondary-danger"
-                            onClick={() => eliminarRescate(r)}>{removeLabel}</button>
+                      const renderPurchaseChat = () => canOpenMsgsRescate && <button type="button" className="profile-row-message"
+                        disabled={chatBusy || isDeletingMine} onClick={openMessages}>
+                        {chatBusy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <MessageCircle size={16} aria-hidden="true" />}
+                        {isEntregadoRescate ? 'Historial del chat' : 'Mensajes'}
+                        {hasUnread && <span className="profile-row-unread" aria-label="Mensajes sin leer">•</span>}
+                      </button>;
+                      const renderPurchaseArchive = () => r.purchaseArchiveKey && !isUserBlocked && <button type="button" className="profile-row-message"
+                        onClick={()=>{setPurchaseArchiveError('');setPurchaseArchive({donation:donationView,userId:user.id,key:r.purchaseArchiveKey,archived:!r.purchaseArchived});}}>
+                        {r.purchaseArchived ? <ArchiveRestore size={15} aria-hidden="true" /> : <Archive size={15} aria-hidden="true" />}
+                        {r.purchaseArchived ? 'Desarchivar' : 'Archivar'}
+                      </button>;
+                      const renderPurchaseActions = () => (canUseSafety || canRemove) &&
+                        <SaleSafetyButton articleId={articuloId} chatId={r._chatId || null} title={titulo}
+                          label="Acciones" showSafety={canUseSafety} className="profile-row-message profile-purchase-action"
+                          onOpenChat={canOpenMsgsRescate && !isDeletingMine && !chatBusy ? openMessages : undefined}
+                          extraAction={canRemove ? {label:removeLabel,disabled:isDeletingMine,run:()=>eliminarRescate(r)} : undefined}
+                          onUpdated={result => { if (result.article) { onArticuloReservado?.(result.article); setRescatesReload(value => value + 1); } }} />;
+                      const renderDetailActions = () => !isUserBlocked &&
+                        (canOpenMsgsRescate || canUseSafety || canRemove || canRate || r.purchaseArchiveKey) && (
+                        <fieldset data-profile-actions aria-label="Acciones de la compra o solicitud" className="rescate-detail-actions">
                           {canRate && <ProfileRatingAction rated={!pendingRating} onClick={openRating} />}
+                          {renderPurchaseChat()}
+                          {renderPurchaseArchive()}
+                          {renderPurchaseActions()}
                         </fieldset>
                       );
                       const rowKey = `purchase-${r?.id || `${articuloId}-${r?.created_at}`}`;
                       const rowExpanded = expandedProfileRow === rowKey;
                       const panelId = `${profileRowPanelId}-${rowKey}`;
-                      const statusLabel = rejectedRescate ? 'No aprobada' : fueReservadoYCancelado ? 'Reserva cancelada'
+                      const statusLabel = rejectedRescate ? 'No aprobada' : r.purchaseCanceled || fueReservadoYCancelado ? 'Cancelada'
                         : pendingRequest ? 'Pendiente' : statusUI.label;
                       return (
                         <Fragment key={rowKey}>
@@ -3303,14 +3404,14 @@ export default function UserProfile({
                             data-pending-rating={pendingRating ? 'true' : undefined}
                             data-unread-notification={hasUnreadNotifications ? 'true' : undefined}>
                             <ProfileAccordionToggle photo={thumb} title={titulo} price={articleValue}
-                              typeLabel={tipoUI.label} statusLabel={statusLabel} status={rejectedRescate || fueReservadoYCancelado ? 'cancelado' : estado}
+                              typeLabel={tipoUI.label} statusLabel={statusLabel} status={rejectedRescate || r.purchaseCanceled || fueReservadoYCancelado ? 'cancelado' : estado}
                               expanded={rowExpanded} panelId={panelId} onToggle={() => toggleProfileRow(rowKey)} />
                             <ProfileRowPhoto src={thumb} />
                             <div className="profile-compact-content">
                               <h4>{titulo}</h4>
                               <div className="profile-row-summary">
                                 <strong className="profile-row-price">{articleValue}</strong>
-                                {!rejectedRescate && <span className="profile-state-chip" data-state={estado}>{statusUI.label}</span>}
+                                {!rejectedRescate && <span className="profile-state-chip" data-state={r.purchaseCanceled ? "cancelado" : estado}>{r.purchaseCanceled ? "Cancelada" : statusUI.label}</span>}
                                 <span className="profile-type-chip">{tipoUI.label}</span>
                                 {!isVenta && String(ganadorId || "") === String(user?.id || "") && (estado === "reservado" || estado === "entregado") && (
                                   <span className="profile-state-chip profile-recipient-chip" data-state="disponible">{isEntregadoRescate ? '¡Recibiste esto!' : '¡Fuiste elegido!'}</span>
@@ -3320,7 +3421,7 @@ export default function UserProfile({
                                 {!canOpenMsgsRescate && hasUnread && <span className="profile-row-attention">Mensajes sin leer</span>}
                                 {pendingRequest && <span className="profile-row-attention">Solicitud pendiente</span>}
                                 {pendingRating && <span data-rating-notice>Calificación pendiente</span>}
-                                {rejectedSale && <span>No aprobada por el vendedor. Se retira 24 horas después de la cancelación.</span>}
+                                {rejectedSale && <span>No aprobada por el vendedor.</span>}
                                 {rejectedDonation && <span>Solicitud rechazada por el donante. Podrás volver a postularte 24 horas después del rechazo.</span>}
                                 {fueReservadoYCancelado && <span>El vendedor canceló la reserva</span>}
                                 {r?.created_at && <span>{isVenta ? 'Compra / contacto' : 'Postulación'}: {formatDateTime(r.created_at)}</span>}
@@ -3329,26 +3430,17 @@ export default function UserProfile({
                                 {isVenta && r?._chatStatus === 'pending' && <span>El chat se habilita cuando el vendedor aprueba la compra.</span>}
                               </div>
                             </div>
-                            <div id={panelId} className="profile-compact-actions" aria-label="Acciones de la compra o solicitud">
+                            <div id={panelId} className="profile-compact-actions profile-purchase-actions" aria-label="Acciones de la compra o solicitud">
                               {pendingRating && !isUserBlocked
                                 ? <ProfileRatingAction rated={false} onClick={openRating} />
                                 : <button type="button" className="profile-row-primary" onClick={openRescate}>Ver artículo</button>}
-                              {canOpenMsgsRescate && <button type="button" className="profile-row-message"
-                                aria-label={isEntregadoRescate ? 'Ver historial del chat' : 'Ver mensajes'}
-                                title={isEntregadoRescate ? 'Ver historial del chat' : 'Ver mensajes'}
-                                disabled={chatBusy || isDeletingMine} onClick={openMessages}>
-                                {chatBusy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <MessageCircle size={17} aria-hidden="true" />}
-                                {hasUnread && <span className="profile-row-unread" aria-label="Mensajes sin leer">•</span>}
-                              </button>}
-                              {(pendingRating || canUseSafety || canRemove) && <ProfileRowActions name={profileRowPanelId} title={titulo}>
-                                {pendingRating && <button type="button" onClick={openRescate}>Ver artículo</button>}
-                                {canUseSafety && purchaseSafety(true)}
-                                {canRemove && <button type="button" className="profile-secondary-danger" disabled={isDeletingMine}
-                                  onClick={() => eliminarRescate(r)}>{removeLabel}</button>}
-                              </ProfileRowActions>}
+                              {renderPurchaseChat()}
+                              {renderPurchaseArchive()}
+                              {pendingRating && !isUserBlocked && <button type="button" className="profile-row-message" onClick={openRescate}>Ver artículo</button>}
+                              {renderPurchaseActions()}
                             </div>
                           </article>
-                        {previewRescateId === `${user.id}:${articuloId}` && <RescateArticleDetail
+                        {previewRescateId === `${user.id}:${r.id || articuloId}` && <RescateArticleDetail
                           row={r} user={user} actions={renderDetailActions()} busy={isDeletingMine}
                           onClose={() => setPreviewRescateId(null)} />}
                         </Fragment>
@@ -3366,6 +3458,20 @@ export default function UserProfile({
           </section>
 
           {/* \u2b50 Modal calificación */}
+      {purchaseArchive?.userId === user?.id && purchaseArchive && <ReputationDialog
+        title={`${purchaseArchive.archived ? 'Archivar' : 'Desarchivar'} ${purchaseArchive.donation ? (purchaseArchive.publication ? 'donación' : 'postulación') : purchaseArchive.publication ? 'publicación' : 'compra'}`}
+        onClose={()=>{if(!purchaseArchiveBusy)setPurchaseArchive(null);}}>
+        <p>{purchaseArchive.publication
+          ? purchaseArchive.archived ? 'Podrás consultar la publicación finalizada en Archivadas.' : 'La publicación volverá a la lista principal.'
+          : purchaseArchive.archived ? 'Podrás consultar esta operación en Archivadas.' : 'La operación volverá a la lista principal.'}</p>
+        {purchaseArchiveError && <p role="alert">{purchaseArchiveError}</p>}
+        <div className="profile-compact-actions profile-sale-archive-footer">
+          <button type="button" className="profile-row-message" disabled={purchaseArchiveBusy} onClick={()=>setPurchaseArchive(null)}>Cancelar</button>
+          <button type="button" className="profile-row-primary" disabled={purchaseArchiveBusy} onClick={confirmPurchaseArchive}>
+            {purchaseArchiveBusy ? 'Guardando…' : purchaseArchive.archived ? 'Archivar' : 'Desarchivar'}
+          </button>
+        </div>
+      </ReputationDialog>}
       {calificarModal && <RatingExperience article={{
         id: calificarModal.articuloId,
         title: calificarModal.article?.title ?? calificarModal.article?.titulo ?? 'Artículo',

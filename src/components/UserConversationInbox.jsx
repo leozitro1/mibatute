@@ -136,7 +136,7 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,select
      </span>
     </button>
     <ChatRetentionNotice compact status={{delete_after:row.deletion_after,held:row.deletion_held,cleanup_enabled:row.cleanup_enabled}} now={now}/>
-    {row.mode==='venta'&&!purchasePending&&<SaleSafetyButton articleId={row.article_id} chatId={row.chat_id} title={row.title} iconOnly
+    {row.mode==='venta'&&!purchasePending&&<SaleSafetyButton articleId={row.article_id} chatId={row.chat_id} title={row.title}
      onOpenChat={!opening ? ()=>open(row) : undefined} canMarkDelivered={!suspended}
      className="user-conversation-security" onUpdated={result=>{
        loaded.current=null;
