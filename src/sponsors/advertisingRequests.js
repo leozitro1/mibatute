@@ -25,6 +25,17 @@ export function advertisingRequestData(draft) {
   if (!data.link) throw new Error('El enlace de destino debe usar HTTPS y no contener credenciales.');
   if (!data.city || !data.category || [data.city,data.locality,data.category].some(value => value.length > 100)) throw new Error('Selecciona la ciudad y la categoría.');
   if (data.placement === 'listing' && (!Number.isSafeInteger(data.price) || data.price <= 0 || data.price > 1_000_000_000)) throw new Error('Ingresa el precio del producto en pesos, sin decimales.');
+  if (draft.billing_model === 'prepaid') {
+    const daily=Number(draft.daily_budget), total=draft.total_budget===''||draft.total_budget==null?null:Number(draft.total_budget);
+    if(!Number.isSafeInteger(daily)||daily<1||daily>1_000_000_000||
+      (total!==null&&(!Number.isSafeInteger(total)||total<1||total>100_000_000_000)))
+      throw new Error('Ingresa presupuestos válidos en pesos enteros.');
+    if(draft.rate_consent!==true||!Number.isSafeInteger(draft.rate_version))
+      throw new Error('Acepta las tarifas vigentes para continuar.');
+    delete data.starts_on;delete data.ends_on;
+    return {...data,billing_model:'prepaid',daily_budget:daily,total_budget:total,
+      rate_version:draft.rate_version,rate_consent:true};
+  }
   if (draft.duration_days !== undefined) {
     const days = Number(draft.duration_days);
     if (!Number.isInteger(days) || days < 1 || days > 90) throw new Error('Selecciona entre 1 y 90 días de pauta.');

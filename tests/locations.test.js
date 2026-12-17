@@ -225,7 +225,7 @@ test('location database preserves seeds, requires a live master MFA session and 
     });
     await t.test('eliminar borra localidades activas y retiradas sin borrar registros históricos', async () => {
       await db.exec('reset role');
-      await db.exec(await readFile(new URL('../supabase/migrations/2027-01-21-delete-localities.sql', import.meta.url), 'utf8'));
+      await db.exec(await readFile(new URL('../supabase/migrations/2027-01-23-location-edit-forward.sql', import.meta.url), 'utf8'));
       await asUser(1);
       const rows = await save('add_city', null, 'Ciudad borrado', 'Centro');
       const city = rows.find(row => row.city === 'Ciudad borrado');

@@ -1,7 +1,7 @@
 import { isAdvertisingRequestId } from './advertisingRequests.js';
 
 export async function sendReviewedAdvertising({ review, attempt, upload, submit, currentUserId }) {
-  if (!review || !attempt || !isAdvertisingRequestId(attempt.id) || (!review.file && !review.correction?.image) || review.file !== attempt.file || review.userId !== attempt.userId || currentUserId() !== review.userId) {
+  if (!review || !attempt || !isAdvertisingRequestId(attempt.id) || (!review.file && !review.correction?.image && !review.existingImage) || review.file !== attempt.file || review.userId !== attempt.userId || currentUserId() !== review.userId) {
     throw new Error('Revisa el anuncio con tu cuenta antes de confirmar el envío.');
   }
   if (review.correction && (attempt.id !== review.correction.id || !review.correction.reviewedAt)) {
@@ -10,7 +10,7 @@ export async function sendReviewedAdvertising({ review, attempt, upload, submit,
   if (attempt.inFlight) throw new Error('El envío ya está en curso.');
   attempt.inFlight = true;
   try {
-    if (!attempt.image && !review.file) attempt.image = review.correction.image;
+    if (!attempt.image && !review.file) attempt.image = review.correction?.image || review.existingImage;
     if (!attempt.image) {
       const uploaded = await upload({ file: review.file, ownerId: review.userId });
       if (!uploaded.success || typeof uploaded.url !== 'string' || !uploaded.url) throw new Error(uploaded.error || 'No se pudo subir la imagen.');

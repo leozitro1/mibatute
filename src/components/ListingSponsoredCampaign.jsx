@@ -5,6 +5,6 @@ import { recordSponsorClick,useSponsorImpression } from '../sponsors/publicSpons
 
 export default function ListingSponsoredCampaign({campaign}) {
   const root=useRef(null);
-  useSponsorImpression(root,campaign.id,'listing');
-  return <LocalSponsoredCard ad={listingCampaignCard(campaign)} cardRef={root} onVisit={()=>recordSponsorClick(campaign.id,'listing')} />;
+  useSponsorImpression(root,campaign.id,'listing',campaign.exposure_token);
+  return <LocalSponsoredCard ad={listingCampaignCard(campaign)} cardRef={root} onVisit={event=>recordSponsorClick(campaign.id,'listing',campaign.exposure_token,event)} />;
 }

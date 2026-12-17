@@ -71,7 +71,9 @@ test('form opens a review dialog first; success navigates to a persistent summar
   const page = await readFile(new URL('../src/pages/AdvertisingPage.jsx', import.meta.url), 'utf8');
   assert.ok(page.includes('onSubmit={beginReview}'));
   const prepare = page.slice(page.indexOf('const beginReview'), page.indexOf('const confirmSubmission'));
-  assert.ok(prepare.includes('setReview({ data, file, preview, userId: user.id, correction: editing })'));
+  assert.ok(prepare.includes('setReview({ data, file, preview, userId: user.id'));
+  assert.ok(prepare.includes('existingImage:editing?.image'));
+  assert.ok(prepare.includes("billing_model:'prepaid'"));
   assert.ok(!prepare.includes('uploadArticleImage(')); assert.ok(!prepare.includes("rpc('submit_advertising_request'"));
   const confirm = page.slice(page.indexOf('const confirmSubmission'), page.indexOf('const createAnother'));
   assert.ok(confirm.includes('setSearchParams({ solicitud: result }, { replace: true })'));

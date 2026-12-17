@@ -17,7 +17,10 @@ export default function AdvertisingRequestSummary({ data, image, status, publica
       <dt>Ubicación</dt><dd>{data.city} · {data.locality || 'Toda la ciudad'}</dd>
       <dt>Categoría</dt><dd>{data.category}</dd>
       <dt>Página principal</dt><dd>{data.show_on_home ? 'Sí' : 'No'}</dd>
-      <dt>Duración solicitada</dt><dd>{advertisingDuration(data)} días de pauta</dd>
+      {data.billing_model==='prepaid'?<>
+        <dt>Presupuesto diario</dt><dd>{Number(data.daily_budget).toLocaleString('es-CO')} COP</dd>
+        <dt>Presupuesto total</dt><dd>{data.total_budget?Number(data.total_budget).toLocaleString('es-CO')+' COP':'Sin límite total'}</dd>
+      </>:<><dt>Duración solicitada</dt><dd>{advertisingDuration(data)} días de pauta</dd></>}
       {data.placement === 'listing' && <><dt>Precio del producto</dt><dd>{new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(data.price)}</dd></>}
     </dl>
   </div>;

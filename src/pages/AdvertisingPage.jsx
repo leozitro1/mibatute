@@ -1,3 +1,5 @@
+import PrepaidBudgetFields from '../components/PrepaidBudgetFields.jsx';
+import PrepaidAccount from '../components/PrepaidAccount.jsx';
 import AdvertisingPauseDialog from '../components/AdvertisingPauseDialog.jsx';
 import { safeSponsorUrl } from '../sponsors/model.js';
 import AdvertisingCopyField from '../components/AdvertisingCopyField.jsx';
@@ -26,7 +28,10 @@ function remainingAdvertisingDays(seconds) {
   return days === 1 ? '1 día restante' : `${days} días restantes`;
 }
 
-const initialDraft = () => ({ placement: '', brand: '', title: '', description: '', link: '', city: 'Bogotá', locality: '', category: '', show_on_home: false, price: '', duration_days: 30, consent: false });
+const campaignStateLabel=state=>({active:'Publicado',paused:'Pausado',expired:'Finalizado',unpaid:'Pendiente de pago',scheduled:'Programado',
+  advertiser_paused:'Pausado por ti',admin_paused:'Pausado por administración',finished:'Finalizado',balance:'Saldo insuficiente',
+  daily:'Límite diario alcanzado',total:'Presupuesto agotado',rates:'Tarifas por aceptar',disabled:'Sistema deshabilitado'})[state]||'';
+const initialDraft = () => ({ placement: '', brand: '', title: '', description: '', link: '', city: 'Bogotá', locality: '', category: '', show_on_home: false, price: '', billing_model:'prepaid', daily_budget:'', total_budget:'', rate_version:null, rate_consent:false, consent: false });
 async function rpc(name, args) {
   const { data, error } = await supabase.rpc(name, args);
   if (error) throw databaseActionError(error, 'No se pudo completar la solicitud. Intenta nuevamente.');
@@ -40,6 +45,8 @@ export default function AdvertisingPage() {
   const historyOnly = searchParams.get('vista') === 'solicitudes';
   const { COLOMBIA_DATA } = useLocations();
   const [user, setUser] = useState(null), [authReady, setAuthReady] = useState(false), [authOpen, setAuthOpen] = useState(true);
+  const [rates,setRates]=useState(null),[ratesError,setRatesError]=useState('');
+  const canCreate = rates?.enabled === true && rates?.simulation_allowed === true;
   const [layouts, setLayouts] = useState({});
   const recordLayout = useCallback((mode, placement, copy) => {
     setLayouts(previous => JSON.stringify(previous[placement]?.[mode]) === JSON.stringify(copy) ? previous
@@ -57,6 +64,12 @@ export default function AdvertisingPage() {
   const changingCampaign = useRef(false);
   const [page, setPage] = useState(1), [revision, setRevision] = useState(0);
   const inFlight = useRef(false), imageUrl = useRef(''), submission = useRef(null), mounted = useRef(false), activeUserId = useRef(null);
+  useEffect(()=>{
+    let active=true;
+    rpc('advertising_public_rates').then(data=>{if(active){setRates(data);setRatesError('');}})
+      .catch(()=>{if(active)setRatesError('No se pudieron consultar las tarifas.');});
+    return()=>{active=false;};
+  },[]);
   useEffect(() => {
     mounted.current = true;
     let receivedAuthEvent = false;
@@ -111,12 +124,12 @@ export default function AdvertisingPage() {
     submission.current = null;
     setEditing(null); setDraft(initialDraft()); setFile(null); setPreview(''); setError('');
     if (imageUrl.current) { URL.revokeObjectURL(imageUrl.current); imageUrl.current = ''; }
-    setSearchParams({ solicitud: id });
+    setSearchParams(id?{ solicitud: id }:{});
   };
   const refresh = () => { setHistoryBusy(true); setRevision(value => value + 1); };
   const beginReview = event => {
     event.preventDefault();
-    if (inFlight.current) return;
+    if (inFlight.current || !canCreate) return;
     if (!user || activeUserId.current !== user.id) { setAuthOpen(true); return; }
     if (!user.email_confirmed_at) { setError('Confirma tu correo antes de enviar una solicitud.'); return; }
     if (!file && !editing?.image) { setError('Añade la imagen del anuncio.'); return; }
@@ -124,8 +137,8 @@ export default function AdvertisingPage() {
     if (!layouts[draft.placement]?.web || !layouts[draft.placement]?.mobile) {
       setError('Espera a que carguen las vistas previas de web y móvil para comprobar el texto.'); return;
     }
-    try { data = advertisingRequestData(draft); } catch (err) { setError(err.message); return; }
-    setError(''); setReview({ data, file, preview, userId: user.id, correction: editing });
+    try { data = advertisingRequestData({...draft,billing_model:'prepaid',rate_version:rates?.rates?.id}); } catch (err) { setError(err.message); return; }
+    setError(''); setReview({ data, file, preview, userId: user.id, correction: editing?.reviewedAt?editing:null, existingImage:editing?.image, replaces:editing?.replaces });
   };
   const confirmSubmission = async () => {
     if (!review || inFlight.current) return;
@@ -138,7 +151,10 @@ export default function AdvertisingPage() {
       }
       const current = submission.current;
       const result = await sendReviewedAdvertising({ review, attempt: current, upload: uploadArticleImage,
-        submit: args => rpc(review.correction ? 'resubmit_advertising_request' : 'submit_advertising_request', args), currentUserId: () => activeUserId.current });
+        submit: args => rpc('submit_prepaid_advertising',{
+          ...args,p_daily:review.data.daily_budget,p_total:review.data.total_budget,p_rate:review.data.rate_version,
+          p_consent:review.data.rate_consent,p_reviewed_at:review.correction?.reviewedAt||null,p_replaces:review.replaces||null
+        }), currentUserId: () => activeUserId.current });
       if (!mounted.current || activeUserId.current !== userId) return;
       setReview(null); setEditing(null); setDetails(null); setDetailError(null);
       setSearchParams({ solicitud: result }, { replace: true });
@@ -146,17 +162,23 @@ export default function AdvertisingPage() {
     finally { inFlight.current = false; if (mounted.current) setBusy(false); }
   };
   const createAnother = () => {
+    if (!canCreate) return;
     submission.current = null; setEditing(null); setReview(null); setError(''); setDraft(initialDraft()); setFile(null); setPreview(''); setPage(1);
     if (imageUrl.current) { URL.revokeObjectURL(imageUrl.current); imageUrl.current = ''; }
     setSearchParams({});
   };
   const editRequest = request => {
-    if (inFlight.current || request.owner_id !== activeUserId.current || request.status !== 'changes_requested' || !request.reviewed_at) return;
+    if (!canCreate || inFlight.current || request.owner_id !== activeUserId.current) return;
+    const revision=request.status==='approved'&&request.billing_model==='prepaid'&&request.campaign?.id;
+    if (!revision&&(request.status!=='changes_requested'||!request.reviewed_at)) return;
     if (imageUrl.current) { URL.revokeObjectURL(imageUrl.current); imageUrl.current = ''; }
     submission.current = null;
-    setEditing({ id: request.id, reviewedAt: request.reviewed_at, image: request.image_url, reason: request.review_reason });
-    setDraft({ ...initialDraft(), ...request.data, duration_days: advertisingDuration(request.data), price: request.data.price ?? '' });
-    setFile(null); setPreview(request.image_url); setError(''); setReview(null);
+    setEditing(revision?{image:request.campaign.image||request.image_url,replaces:request.campaign.id,reason:'Los cambios se publicarán después de una nueva revisión.'}:
+      { id: request.id, reviewedAt: request.reviewed_at, image: request.image_url, replaces:request.replaces_campaign_id, reason: request.review_reason });
+    setDraft({ ...initialDraft(), ...request.data, billing_model:'prepaid',
+      ...(revision?{title:request.campaign.title,description:request.campaign.description,brand:request.campaign.brand,link:request.campaign.link}:{}),
+      daily_budget:request.campaign?.daily_budget??request.daily_budget??'',total_budget:request.campaign?.total_budget??request.total_budget??'',rate_consent:false,price:request.data.price??'' });
+    setFile(null); setPreview(revision?(request.campaign.image||request.image_url):request.image_url); setError(''); setReview(null);
     setSearchParams({});
     window.scrollTo(0, 0);
   };
@@ -174,7 +196,8 @@ export default function AdvertisingPage() {
     setCampaignBusy(true);
     setCampaignError('');
     try {
-      await rpc('my_toggle_advertising_campaign', {
+      if(campaignAction.prepaid) await rpc('my_toggle_prepaid_campaign',{p_id:campaignAction.campaignId,p_active:campaignAction.active});
+      else await rpc('my_toggle_advertising_campaign', {
         p_id: campaignAction.id, p_active: campaignAction.active, p_version: campaignAction.version,
       });
       if (!mounted.current || activeUserId.current !== campaignAction.userId) return;
@@ -207,10 +230,11 @@ export default function AdvertisingPage() {
           </div>
           <button type="button" className="advertising-primary" onClick={() => setAuthOpen(true)}>Iniciar sesión</button>
         </section>
-      ) : summaryRequested ? <AdvertisingSubmission request={ownDetails} loading={!ownDetails && !summaryError} error={summaryError} signedIn
+      ) : summaryRequested ? <AdvertisingSubmission rpc={rpc} canCreate={canCreate} onChanged={()=>setRevision(value=>value+1)} request={ownDetails} loading={!ownDetails && !summaryError} error={summaryError} signedIn
         onLogin={() => setAuthOpen(true)} onRetry={() => { setDetails(null); setDetailError(null); setRevision(value => value + 1); }}
         onCreate={createAnother} onEdit={editRequest} /> : <>
-      {historyOnly ? <div className="advertising-heading"><h1>Mis anuncios</h1><div className="advertising-form-actions"><button type="button" className="advertising-primary" onClick={createAnother}>Crear otro anuncio</button></div></div> : <>
+      <PrepaidAccount key={user.id} rpc={rpc} />
+      {historyOnly ? <div className="advertising-heading"><h1>Mis anuncios</h1>{canCreate && <div className="advertising-form-actions"><button type="button" className="advertising-primary" onClick={createAnother}>Crear otro anuncio</button></div>}</div> : !canCreate ? <section className="advertising-payment-note" role="status"><h1>Publicidad en Mercaremate</h1><p>La contratación de campañas prepago está deshabilitada. Puedes consultar tus anuncios anteriores.</p><Link to="/publicidad?vista=solicitudes" className="advertising-secondary">Ver mis anuncios</Link></section> : <>
       <div className="advertising-heading"><div><h1>{editing ? 'Editar aviso para reenviar' : 'Publicidad en Mercaremate'}</h1><p>Solicitudes de pauta</p></div></div>
       {editing && <section className="advertising-payment-note" aria-label="Cambios solicitados">
         <h2>Cambios solicitados por el Super Admin</h2>
@@ -235,7 +259,7 @@ export default function AdvertisingPage() {
             <label className={draft.placement === 'sidebar' ? 'advertising-wide' : undefined}>Enlace de destino<input type="url" placeholder="https://" required maxLength={2048} value={draft.link} onChange={event => change('link', event.target.value)} /></label>
             {draft.placement === 'listing' && <label>Precio del producto (COP)<input type="number" min="1" max="1000000000" step="1" required value={draft.price} onChange={event => change('price', event.target.value)} /><small className="advertising-submission-note">Es el precio que verán los interesados, no el valor de la pauta.</small></label>}
           </fieldset>
-          <fieldset disabled={busy}><legend>Cobertura y vigencia solicitada</legend><div className="advertising-fields">
+          <fieldset disabled={busy}><legend>Cobertura y presupuesto</legend><div className="advertising-fields">
             <label>Ciudad<select value={draft.city} required onChange={event => { change('city', event.target.value); change('locality', ''); }}>{COLOMBIA_DATA.map(item => <option key={item.city}>{item.city}</option>)}</select></label>
             <label>Localidad<select value={draft.locality} onChange={event => change('locality', event.target.value)}><option value="">Toda la ciudad</option>{(COLOMBIA_DATA.find(item => item.city === draft.city)?.localities || []).map(locality => <option key={locality}>{locality}</option>)}</select></label>
           </div><label>Categoría<select value={draft.category} required onChange={event => change('category', event.target.value)}><option value="">Seleccionar categoría</option>{CATEGORY_TREE.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
@@ -243,11 +267,9 @@ export default function AdvertisingPage() {
             <input type="checkbox" checked={draft.show_on_home} disabled={busy} onChange={event => change('show_on_home', event.target.checked)} />
             <span>Mostrar también en la página principal<small style={{display:'block'}}>Si dejas esta opción sin marcar, el aviso solo aparecerá en la categoría elegida.</small></span>
           </label>
-          <label>Días de pauta activa<input type="number" min="1" max="90" step="1" required value={draft.duration_days} onChange={event => change('duration_days', event.target.value)} />
-            <small className="advertising-submission-note">El tiempo en pausa no consume días de pauta.</small>
-          </label></fieldset>
+          </fieldset>
+          <PrepaidBudgetFields draft={draft} change={change} rates={rates} error={ratesError} placement={draft.placement} />
           <label className="advertising-consent"><input type="checkbox" required checked={draft.consent} disabled={busy} onChange={event => change('consent', event.target.checked)} /><span>Autorizo el uso de estos datos para gestionar mi solicitud de publicidad. <Link to="/privacidad">Privacidad</Link></span></label>
-          <section className="advertising-payment-note" aria-labelledby="advertising-payment-title"><h2 id="advertising-payment-title">Activación y pago</h2><p>Después de revisar y aprobar tu anuncio, coordinaremos contigo el enlace de pago, el valor y la duración. La pauta se activará cuando confirmemos el pago y la habilitemos. Crear la solicitud no genera ningún cobro.</p>{import.meta.env.DEV&&<p className="advertising-submission-note">En esta prueba local no se envían enlaces ni se procesan pagos.</p>}</section>
           {error && !review && <p className="advertising-error" role="alert">{error}</p>}
           <div className="advertising-form-actions"><button className="advertising-primary" type="submit" disabled={busy || !authReady}><Send size={16} />{busy ? 'Enviando...' : editing ? 'Revisar y reenviar' : 'Revisar y enviar'}</button>{editing ? <button type="button" className="advertising-secondary" disabled={busy}
             onClick={cancelEditing}>Cancelar edición</button>
@@ -267,30 +289,30 @@ export default function AdvertisingPage() {
             <span className="advertising-history-copy">
               <strong>{row.data.title}</strong>
               <span className="advertising-history-format">{advertisingFormatLabel(row.data.placement)} · {row.data.brand}</span>
-              <small className="advertising-history-duration">{advertisingDuration(row.data)} días de pauta</small>
+              <small className="advertising-history-duration">{row.billing_model==='prepaid'?'Prepago por consumo':`${advertisingDuration(row.data)} días de pauta`}</small>
               <small className="advertising-history-mobile-status">
                 {remainingAdvertisingDays(row.campaign?.seconds_left)}
                 {row.campaign?.state !== 'active' && <>
                   {row.campaign?.seconds_left != null && ' · '}
-                  {({ paused: 'Pausado', expired: 'Finalizado', unpaid: 'Pendiente de pago', scheduled: 'Programado' })[row.campaign?.state] || AD_REQUEST_STATES[row.status]}
+                  {campaignStateLabel(row.campaign?.state) || AD_REQUEST_STATES[row.status]}
                 </>}
               </small>
             </span>
           </Link><div className="advertising-history-status"><span className={`advertising-status advertising-status--${row.status}`}>{AD_REQUEST_STATES[row.status]}</span>{row.review_reason && <p>{row.review_reason}</p>}
             {row.campaign && <div className="advertising-history-controls">
-              <span className="advertising-publication-state" data-state={row.campaign.state}>{({ active: 'Publicado', paused: 'Pausado', expired: 'Finalizado', unpaid: 'Pendiente de pago', scheduled: 'Programado' })[row.campaign.state]}</span>
+              <span className="advertising-publication-state" data-state={row.campaign.state}>{campaignStateLabel(row.campaign.state)}</span>
               {row.campaign.seconds_left != null && <small className="advertising-history-days-left">{remainingAdvertisingDays(row.campaign.seconds_left)}</small>}
             </div>}
-            {row.status === 'changes_requested' && <button type="button" className="advertising-secondary" onClick={() => editRequest(row)}><Pencil size={15} aria-hidden="true" />Editar y reenviar</button>}</div>
-              {(row.campaign?.state === 'active' || (row.campaign?.state === 'paused' && row.campaign.can_resume)) &&
+            {canCreate && row.status === 'changes_requested' && <button type="button" className="advertising-secondary" onClick={() => editRequest(row)}><Pencil size={15} aria-hidden="true" />Editar y reenviar</button>}</div>
+              {(row.campaign?.state === 'active' || (row.campaign?.state === 'paused' && row.campaign.can_resume) || (row.billing_model==='prepaid'&&['active','advertiser_paused'].includes(row.campaign?.manual_state))) &&
                 <button type="button" className="advertising-secondary advertising-campaign-button"
-                  title={row.campaign.state === 'active' ? 'Pausar' : 'Reactivar'}
-                  aria-label={`${row.campaign.state === 'active' ? 'Pausar' : 'Reactivar'} ${row.data.title}`} disabled={historyBusy || campaignBusy} onClick={() => {
+                  title={(row.billing_model==='prepaid'?row.campaign.manual_state==='active':row.campaign.state==='active') ? 'Pausar' : 'Reactivar'}
+                  aria-label={`${(row.billing_model==='prepaid'?row.campaign.manual_state==='active':row.campaign.state==='active') ? 'Pausar' : 'Reactivar'} ${row.data.title}`} disabled={historyBusy || campaignBusy} onClick={() => {
                   setCampaignError('');
                   setCampaignNotice('');
-                  setCampaignAction({ id: row.id, title: row.data.title, active: row.campaign.state === 'paused', version: row.campaign.version, userId: user.id });
+                  setCampaignAction({ id: row.id, title: row.data.title, active: row.billing_model==='prepaid'?row.campaign.manual_state==='advertiser_paused':row.campaign.state !== 'active', prepaid:row.billing_model==='prepaid',campaignId:row.campaign.id, version: row.campaign.version, userId: user.id });
                 }}>
-                  {row.campaign.state === 'active'
+                  {(row.billing_model==='prepaid'?row.campaign.manual_state==='active':row.campaign.state==='active')
                     ? <><Pause size={16} aria-hidden="true" /><span>Pausar</span></>
                     : <><Play size={16} aria-hidden="true" /><span>Reactivar</span></>}
                 </button>}

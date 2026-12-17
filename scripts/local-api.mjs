@@ -1,3 +1,4 @@
+import advertisingSlots from '../api/advertising-slots.js';
 import emailDispatch from '../api/email-dispatch.js';
 import imagekitAuth from '../api/imagekit-auth.js';
 import imagekitDelete from '../api/imagekit-delete.js';
@@ -8,6 +9,7 @@ import wompiCheckout from '../api/wompi-checkout.js';
 import wompiEvents from '../api/wompi-events.js';
 
 const handlers = new Map([
+  ['/api/advertising-slots', advertisingSlots],
   ['/api/email-dispatch', emailDispatch],
   ['/api/imagekit-auth', imagekitAuth],
   ['/api/imagekit-delete', imagekitDelete],

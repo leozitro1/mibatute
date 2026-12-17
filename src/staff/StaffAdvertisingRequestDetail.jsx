@@ -31,7 +31,11 @@ export default function StaffAdvertisingRequestDetail({request,busy,decision,rea
         <div className="staff-ad-detail-info"><p className="staff-ad-detail-brand">{data.brand}</p><h3>{data.title}</h3><AdvertisingRequestBadges request={request} /><p className="staff-ad-detail-description">{data.description}</p>
           <dl className="staff-ad-detail-facts"><div><dt>Dónde aparece</dt><dd>{advertisingFormatLabel(data.placement)} · {data.show_on_home ? 'Categoría y página principal' : 'Solo en su categoría'}</dd></div><div><dt>Categoría</dt><dd>{data.category||'Todas las categorías'}</dd></div>
             <div className="is-wide"><dt>Ubicación</dt><dd><MapPin size={15} aria-hidden="true" />{data.city} › {data.locality||'Toda la ciudad'}</dd></div>
-            <div className="is-wide"><dt>Duración solicitada</dt><dd>{advertisingDuration(data)} días de pauta</dd></div>
+            {request.billing_model==='prepaid'?<>
+              <div><dt>Presupuesto diario COP</dt><dd>{Number(request.daily_budget).toLocaleString('es-CO')}</dd></div>
+              <div><dt>Presupuesto total COP</dt><dd>{request.total_budget?Number(request.total_budget).toLocaleString('es-CO'):'Sin límite'}</dd></div>
+              <div className="is-wide"><dt>Tarifas aceptadas</dt><dd>Versión {request.accepted_rate_version}</dd></div>
+            </>:<div className="is-wide"><dt>Duración solicitada</dt><dd>{advertisingDuration(data)} días de pauta</dd></div>}
             {request.campaign&&<div className="is-wide"><dt>Días restantes</dt><dd>{Math.ceil(request.campaign.seconds_left / 86400)}</dd></div>}
             {data.placement==='listing'&&<div><dt>Precio del producto</dt><dd className="staff-ad-detail-price">{new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}).format(data.price)}</dd></div>}
             <div className="is-wide"><dt>Enlace del anuncio</dt><dd>{link?<a href={link} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} aria-hidden="true" /><span>{link}</span></a>:'Sin enlace válido'}</dd></div>
@@ -46,7 +50,7 @@ export default function StaffAdvertisingRequestDetail({request,busy,decision,rea
               {categories.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
             </select>
           </>}
-          <p>Aprobar prepara la campaña. Para publicarla hay que confirmar el pago y habilitarla.</p></div>
+          <p>{request.billing_model==='prepaid'?'Aprobar prepara la campaña prepago. La habilitación requiere saldo y sistema activo.':'Aprobar prepara la campaña. Para publicarla hay que confirmar el pago y habilitarla.'}</p></div>
           <div><label htmlFor="advertising-reason">{decision==='approved'?'Observaciones (opcional)':'Motivo para el anunciante'}</label><textarea id="advertising-reason" maxLength={500} minLength={decision==='approved'?undefined:8} required={decision!=='approved'} value={reason} disabled={busy} onChange={event=>onReason(event.target.value)} /></div></div>
           <footer className="staff-ad-detail-footer"><button type="button" className="staff-button" disabled={busy} onClick={onClose}>Volver a la lista</button><button type="submit" className="staff-button staff-button-primary" disabled={busy}><Save size={17} />{busy?'Guardando...':'Guardar revisión'}</button></footer></>:<>
           {request.review_reason&&<div className="staff-ad-review-reason"><strong>Respuesta de la revisión</strong><p>{request.review_reason}</p></div>}

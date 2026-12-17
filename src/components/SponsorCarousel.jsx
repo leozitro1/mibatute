@@ -11,18 +11,18 @@ export default function SponsorCarousel({sponsorFilters}) {
   const [index,setIndex]=useState(0),[hovered,setHovered]=useState(false),[focused,setFocused]=useState(false);
   const root=useRef(null),sponsor=sponsors.length?sponsorCreative(sponsors[index%sponsors.length],Math.floor(index/sponsors.length)):null;
   const visible = useVisibleSponsor(root);
-  useSponsorImpression(root,sponsor?.id,'footer');
+  useSponsorImpression(root,sponsor?.id,'footer',sponsor?.exposure_token);
   useEffect(()=>{
     if(!visible||hovered||focused||(sponsors.length<2&&!(sponsor?.creative_assets?.length>1)))return;
     const timer=setInterval(()=>setIndex(previous=>previous+1),6500);
     return()=>clearInterval(timer);
   },[visible,hovered,focused,sponsors.length,sponsor?.creative_assets?.length]);
-  const click=()=>{if(sponsor)recordSponsorClick(sponsor.id,'footer');};
+  const click=event=>{if(sponsor)recordSponsorClick(sponsor.id,'footer',sponsor.exposure_token,event);};
   const creative = <SponsorCarouselCreative sponsor={sponsor} />;
   return <section ref={root} aria-label="Patrocinadores" aria-roledescription="carrusel" className="sponsor-carousel min-w-0 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm"
     onMouseEnter={()=>setHovered(true)} onMouseLeave={()=>setHovered(false)} onFocusCapture={()=>setFocused(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget))setFocused(false);}}>
     <SponsorCarouselHeading />
-    {sponsor?.enlace ? <a href={sponsor.enlace} target="_blank" rel="sponsored noopener noreferrer" onClick={click} onAuxClick={event=>{if(event.button===1)click();}} aria-label={`Visitar patrocinador: ${sponsor.texto}`} className="block focus-visible:outline-2 focus-visible:outline-forest-green">{creative}</a>
+    {sponsor?.enlace ? <a href={sponsor.enlace} target="_blank" rel="sponsored noopener noreferrer" onClick={click} onAuxClick={event=>{if(event.button===1)click(event);}} aria-label={`Visitar patrocinador: ${sponsor.texto}`} className="block focus-visible:outline-2 focus-visible:outline-forest-green">{creative}</a>
       : <ContactButton subject="Publicidad en Mercaremate" onClick={click} aria-label="Contactar a Mercaremate para publicidad" className="block w-full text-left focus-visible:outline-2 focus-visible:outline-forest-green">{creative}</ContactButton>}
   </section>;
 }

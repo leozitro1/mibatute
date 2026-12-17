@@ -71,7 +71,7 @@ export default function StaffAdvertisingRequests({ query, revision, onReady, onA
         <td><button type="button" className="staff-item staff-article-link" onClick={() => open(row)}>{safeSponsorUrl(row.image_url, import.meta.env.DEV) && <img src={row.image_url} alt="" loading="lazy" />}<span><strong className="staff-item-title">{row.data.title}</strong><span className="staff-item-detail">{row.data.brand}</span><span className="staff-item-detail">Se muestra en: Inicio › {advertisingFormatLabel(row.data.placement)} › {row.data.category || 'Todas las categorías'}</span><span className="staff-item-detail">Ubicación: {row.data.city || 'Todas las ciudades'} › {row.data.locality || 'Toda la ciudad'}</span></span></button></td>
         <td data-label="Solicitante">{row.owner_name || 'Usuario'}</td>
         <td data-label="Estado"><AdvertisingRequestBadges request={row} />
-          {row.campaign && <span className="staff-item-detail">{Math.ceil(row.campaign.seconds_left / 86400)} días restantes</span>}
+          {row.billing_model==='prepaid'?<span className="staff-item-detail">Prepago por consumo</span>:row.campaign?.seconds_left!=null&&<span className="staff-item-detail">{Math.ceil(row.campaign.seconds_left / 86400)} días restantes</span>}
         </td>
         <td data-label="Impresiones">{row.campaign?.impressions ?? '—'}</td>
         <td data-label="Clics">{row.campaign?.clicks ?? '—'}</td>
