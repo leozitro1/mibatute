@@ -25,7 +25,7 @@ export default async function publicSeo(req,res) {
   handler??=makePublicSeo({
    url:process.env.SUPABASE_URL||process.env.VITE_SUPABASE_URL,
    key:process.env.SUPABASE_ANON_KEY||process.env.VITE_SUPABASE_ANON_KEY,
-   template:()=>shell??=readFile(join(process.cwd(),'dist','index.html'),'utf8').catch(error=>{
+   template:()=>shell??=readFile(join(process.cwd(),'dist','seo','shell.html'),'utf8').catch(error=>{
     shell=null;throw error;
    }),
   });

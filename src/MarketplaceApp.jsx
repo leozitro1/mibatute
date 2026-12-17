@@ -14,6 +14,7 @@ import { Clock, Heart, ImageOff, Trash2, Eye, EyeOff, ChevronLeft, ChevronRight,
 import { articleShareUrl, sharedArticleId } from "./components/articleShare.js";
 import Navbar from "./components/Navbar";
 import Footer from './components/Footer.jsx';
+import {HomeDiscovery,CatalogPagination,CatalogContinuation} from './seo/CatalogDiscovery.jsx';
 import InstallSuggestion from './components/InstallSuggestion.jsx';
 import LegalConsentDialog from './components/LegalConsentDialog.jsx';
 import { notifyCreditBalance } from './components/creditBalance.js';
@@ -429,6 +430,7 @@ export default function MarketplaceApp() {
     if (favorites !== catalogSaves.favorites) updateCatalogSaves({ ...catalogSaves, favorites });
   }, [catalogSaves, products, selectedProduct, publicationNow, updateCatalogSaves]);
   const seoPage=readPublicPage(window.location.pathname);
+  const seoContinuation=seoPage?.pagination?.page > 1 && currentView === 'home';
   const sharedArticleRef = useRef(sharedArticleId(window.location.href));
   const [sharedArticleError, setSharedArticleError] = useState("");
   const directArticleRef=useRef(null);
@@ -528,12 +530,12 @@ export default function MarketplaceApp() {
     quickTipo, onlyVerified, minCondition, hiddenAdsOwnerId, sortOrder, priceRange, featuredSeed, currentUser?.id, mobileListing, mobileApp, sponsorSlotCount, selectedSeller]);
   const homeFilterKey = JSON.stringify([homeFilters, currentUser?.id]);
   useEffect(() => {
-    if (homeBusy || homeError || searchTerm !== debouncedSearch || currentView !== 'home' || document.visibilityState !== 'visible') return;
+    if (seoContinuation || homeBusy || homeError || searchTerm !== debouncedSearch || currentView !== 'home' || document.visibilityState !== 'visible') return;
     const timer = setTimeout(() => {
       if (document.visibilityState === 'visible') recordMarketMetric(searchMetric(homeFilters, homePage.total));
     }, 1200);
     return () => clearTimeout(timer);
-  }, [homeFilters, homePage.total, homeBusy, homeError, searchTerm, debouncedSearch, currentView]);
+  }, [homeFilters, homePage.total, homeBusy, homeError, searchTerm, debouncedSearch, currentView, seoContinuation]);
   // Reset even when returning to a filter combination visited on another page.
   if (pageSelection.key !== homeFilterKey) {
     setPageSelection({ key: homeFilterKey, page: 1 });
@@ -1315,10 +1317,8 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     if (homeFilters.sellerId && pageData?.sellerId !== homeFilters.sellerId) throw new Error('Falta activar el filtro de vendedor en el catálogo.');
     const sharedId = sharedArticleRef.current;
     // Resolve a shared link in the existing catalog request, even on another page/city.
-    const seed=sharedId && seoPage?.article?.id===sharedId ? seoPage.article : null;
     const directId=directArticleRef.current;
-    const pageIds = [...new Set([...pageData.ids, ...pageData.featuredIds, ...[sharedId,directId].filter(Boolean)])]
-      .filter(id=>id!==seed?.id);
+    const pageIds = [...new Set([...pageData.ids, ...pageData.featuredIds, ...[sharedId,directId].filter(Boolean)])];
     // ✅ Solo columnas necesarias para el listado — sin select("*")
     const columns = `article_view_totals(view_count),id,seo_slug,titulo,title,mode,tipo,estado,status,size_class,
          city,locality,description,catalog_attributes,inventory_available,inventory_reserved,price,interested_count,usuario_id,owner_id,
@@ -1340,7 +1340,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       throw error;
     }
 
-    const raw = [...new Map([...(data || []), ...(seed?[seed]:[]), ...personalArticlesRef.current.rows].map(item => [item.id, item])).values()];
+    const raw = [...new Map([...(data || []), ...personalArticlesRef.current.rows].map(item => [item.id, item])).values()];
     const ownerIds = Array.from(new Set(raw.flatMap(it => [it?.usuario_id || it?.owner_id, it?.buyer_id]).filter(Boolean)));
 
     let ownersMap = {};
@@ -1357,7 +1357,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
 
     // ✅ Normaliza artículos
     const openPurchaseIds = new Set(pageData.openPurchaseIds || []);
-    if (sharedId && !seed && !pageData.ids.includes(sharedId) && !pageData.featuredIds.includes(sharedId)) {
+    if (sharedId && !pageData.ids.includes(sharedId) && !pageData.featuredIds.includes(sharedId)) {
       const { data: hasOpenPurchase } = await supabase.rpc('has_open_purchase', { p_article: sharedId })
         .abortSignal(controller.signal);
       if (hasOpenPurchase) openPurchaseIds.add(sharedId);
@@ -1419,7 +1419,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     } finally {
       if (request === homeRequestRef.current) setHomeBusy(false);
     }
-  }, [homeFilters, requestedPage, currentUser?.id, isUserBlocked, seoPage?.article]);
+  }, [homeFilters, requestedPage, currentUser?.id, isUserBlocked]);
 
   // ✅ Carga inicial única — sin polling agresivo
   // Se recarga solo cuando el usuario vuelve a la pestaña (visibilitychange)
@@ -1432,7 +1432,8 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
 
     const run = async (refreshPersonal = false) => {
       if (!alive) return;
-      await load({ refreshPersonal, reuseCached: !refreshPersonal });
+      if (seoContinuation) setHomeBusy(false);
+      else await load({ refreshPersonal, reuseCached: !refreshPersonal });
       if (!alive) return;
       lastLoadRef.current = Date.now();
       if (getActiveUid()) await loadNotifications({ reuseCached: !refreshPersonal });
@@ -1461,7 +1462,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       document.removeEventListener("visibilitychange", handleVisibility);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load, loading]);
+  }, [load, loading, seoContinuation]);
 
   // One receive-only private user topic serves bell, profile, balance and chat state.
   // Keep callbacks current without tearing down a channel on every UI update.
@@ -2451,7 +2452,9 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                 Te invitaron a Mercaremate. Explora el mercado o crea tu cuenta cuando quieras.
               </p>}
               <Suspense fallback={<div role="status" className="py-12 text-center">Cargando...</div>}>
-              {currentView === "home" && (
+              {currentView === "home" && (seoPage?.pagination?.page > 1 ? (
+                <CatalogContinuation page={seoPage} items={seoPage.seoItems || []} pagination={seoPage.pagination} />
+              ) : (
                 <div className={`animate-in fade-in duration-500${mobileApp ? ' mobile-app-catalog' : ''}`}>
                   {mobileApp && <MobileCatalogTools search={searchTerm} onSearch={setSearchTerm}
                     searchHeaderTarget={mobileSearchHeader}
@@ -2816,8 +2819,9 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                       <SocialBar />
                     </div>
                   )}
+                  <CatalogPagination pagination={seoPage?.pagination} />
                 </div>
-              )}
+              ))}
 
               {currentView === "profile" && (
                 <UserProfile
@@ -2908,6 +2912,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
               {currentView === "how-it-works" && <HowItWorks reuseImpact={homePage.reuseImpact} onBack={() => setCurrentView("home")} />}
               </Suspense>
             </main>
+            {currentView === "home" && window.location.pathname === '/' && <HomeDiscovery data={seoPage?.homeLinks} />}
             {!(mobileApp && currentView === 'profile') && <Footer hideBrand={mobileApp && currentView === 'home'} onHowItWorks={() => {
               setCurrentView("how-it-works");
               window.scrollTo(0, 0);
@@ -2994,11 +2999,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
             </DeferredPanel>
 
             {!activeChat?.integrated && chatPanel}
-            {currentView==="home"&&seoPage?.links?.length>0&&<nav className="mx-auto max-w-6xl px-4 pb-4 text-sm" aria-label="Explorar catálogo">
-              <ul className="flex flex-wrap gap-x-4 gap-y-2">{seoPage.links.map(path=><li key={path}>
-                <a className="capitalize text-forest-green hover:underline" href={path}>{path.split('/').at(-1).replaceAll('-',' ')}</a>
-              </li>)}</ul>
-            </nav>}
+
           </div>
         }
       />

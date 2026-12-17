@@ -187,7 +187,7 @@
   ],
   "functions": {
     "api/public-seo.js": {
-      "includeFiles": "dist/index.html"
+      "includeFiles": "dist/seo/shell.html"
     }
   }
 }

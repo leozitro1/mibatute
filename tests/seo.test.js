@@ -70,7 +70,8 @@ test('public HTTP rendering protects private pages and uses current inventory an
  const client={rpc:async(name,args)=>({data:{
   seo_article:args?.p_id===id?item:null,
   seo_sitemap:args?.p_page===0?{pages:1,paths:['/ciudad/bogota']}:[path],
-  seo_landing:{path:'/ciudad/bogota',label:'Bogotá',city:'Bogotá',has_content:true,items:[item]},
+  seo_catalog_page:{path:'/ciudad/bogota',label:'Bogotá',city:'Bogotá',has_content:true,items:[item],links:[]},
+  seo_home_links:{cities:[{path:'/ciudad/bogota',label:'Bogotá'}],categories:[]},
  }[name]})};
  const handler=makePublicSeo({client,template,indexEnabled:false});
  async function get(url, render=handler){
@@ -90,6 +91,7 @@ test('public HTTP rendering protects private pages and uses current inventory an
  assert.match(initial.body,/"@type":"Brand","name":"Bosch"/);
  assert.match(initial.body,/\\u003c\/script>/);
  assert.match(initial.headers['X-Robots-Tag'],/noindex/);
+ assert.doesNotMatch(initial.body,/"owner_id"|"card"/);
  assert.match(initial.body,/<details><summary>¿Qué incluye &lt;el kit&gt;\?<\/summary><p>Incluye &lt;script&gt;una pieza&lt;\/script&gt; &amp; estuche\.<\/p><\/details>/);
  assert.equal((initial.body.match(/una pieza/g) || []).length,1);
  assert.doesNotMatch(initial.body,/FAQPage|<script>una pieza/);

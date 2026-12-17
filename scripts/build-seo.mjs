@@ -29,4 +29,17 @@ export async function buildSeo(directory = new URL('../dist/', import.meta.url))
   for (const path of [...LEGAL_PATHS, ...PRIVATE_PATHS, '/publicidad']) await writeFile(new URL(`seo/${path.slice(1).replaceAll('/', '-')}.html`, directory), render(path));
 
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) await buildSeo();
+// Leave the filesystem root free for Vercel's SEO rewrite.
+export async function prepareSeoShell(directory = new URL('../dist/', import.meta.url)) {
+  const index=new URL('index.html',directory);
+  const html=await readFile(index,'utf8');
+  const shell=html.replace(/<!-- seo:start -->[\s\S]*?<!-- seo:end -->/,
+    `<!-- seo:start -->${renderHead({...metadataFor('/'),index:false})}<!-- seo:end -->`);
+  await writeFile(new URL('seo/shell.html',directory),shell);
+  await rm(index);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await buildSeo();
+  await prepareSeoShell();
+}

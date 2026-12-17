@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { ARTICLE_ID, SITE_URL, PUBLIC_INDEX_ENABLED, productPath } from '../src/seo/publicSite.js';
 import { metadataFor, organization } from '../src/seo/metadata.js';
 import { articleImage } from '../src/seo/articleImage.js';
+import {catalogPageRoute,catalogPageInfo,homeDiscoveryGroups,SEO_PAGE_SIZE} from '../src/seo/catalogDiscovery.js';
 
 const text = value => String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const json = value => JSON.stringify(value).replace(/</g,'\\u003c');
@@ -42,10 +43,7 @@ function product(article) {
     offers:{'@type':'Offer',price:article.price,priceCurrency:'COP',url,
      availability:'https://schema.org/'+(article.availability==='disponible'?'InStock':'OutOfStock')},
   });
-  const seed=article.card?{...article.card,id:article.id,seo_slug:article.seo_slug,title:article.title,
-    description:article.description,price:article.price,mode:article.mode,city:article.city,locality:article.locality,
-    category:article.category,subcategory:article.subcategory,estado_producto:article.estado_producto,
-    estado:'disponible',status:'disponible'}:null;
+  const seed={id:article.id,city:article.city};
   return {path,seed,staticOnly:article.availability!=='disponible',title:`${article.title} en ${article.city} | Mercaremate`,image,graph,index:article.availability==='disponible',
     description:[article.title,price+' en '+article.city,states[article.availability],article.description?.trim()].filter(Boolean).join('. ').slice(0,160),
     content:`<nav aria-label="Ruta">${crumbs.slice(0,-1).map(([name,href])=>`<a href="${text(href)}">${text(name)}</a>`).join(' › ')}</nav>
@@ -57,15 +55,35 @@ function product(article) {
     <p class="seo-description">${text(article.description)}</p>${renderArticleFaq(article.faq)}`};
 }
 
-function landing(route) {
+function paginationHtml(pagination) {
+  if(!pagination||(!pagination.previous&&!pagination.next))return '';
+  return `<nav class="seo-pagination" aria-label="Páginas del catálogo">
+   ${pagination.previous?`<a rel="prev" href="${text(pagination.previous)}">Anterior</a>`:''}
+   <span aria-current="page">Página ${pagination.page}</span>
+   ${pagination.next?`<a rel="next" href="${text(pagination.next)}">Siguiente</a>`:''}</nav>`;
+}
+
+function homeDiscoveryHtml(data) {
+  const groups=homeDiscoveryGroups(data);
+  return groups.length?`<nav class="catalog-discovery" aria-label="Explorar catálogo"><h2>Explora Mercaremate</h2>
+   <div class="catalog-discovery-groups">${groups.map(({label,links})=>`<div><h3>${text(label)}</h3>
+    <ul>${links.map(link=>`<li><a href="${text(link.path)}">${text(link.label)}</a></li>`).join('')}</ul></div>`).join('')}</div></nav>`:'';
+}
+
+function landing(route,parsed) {
   const description=`Consulta publicaciones de ${route.label} en Mercaremate.`;
-  const items=route.items.map(item=>({name:item.title,url:SITE_URL+productPath(item.id,item.seo_slug)}));
-  return {path:route.path,label:route.label,links:route.links,title:`${route.label} | Mercaremate`,description,index:route.has_content&&items.length>0,
+  const pagination=catalogPageInfo(parsed,route.items);
+  const visible=route.items.slice(0,SEO_PAGE_SIZE);
+  const items=visible.map(item=>({name:item.title,url:SITE_URL+productPath(item.id,item.seo_slug)}));
+  const title=route.label+(parsed.page>1?` · Página ${parsed.page}`:'');
+  const path=parsed.page===1?parsed.base:parsed.base+'/pagina/'+parsed.page;
+  return {path,label:route.label,links:route.links,pagination,seoItems:parsed.page>1?visible.map(({id,seo_slug,title,image,price})=>({id,seo_slug,title,image:articleImage(image,480),price})):undefined,title:`${title} | Mercaremate`,description,index:route.has_content&&items.length>0,
     filters:{city:route.city,category:route.category,subcategory:route.subcategory},
     graph:[{'@context':'https://schema.org','@type':'ItemList',itemListElement:items.map((item,i)=>({'@type':'ListItem',position:i+1,...item}))}],
     content:`<nav><a href="/">Inicio</a></nav><h1>${text(route.label)}</h1><p>${text(description)}</p>
       ${route.links?.length? `<nav aria-label="Subcategorías">${route.links.map(href=>`<p><a href="${text(href)}">${text(href.split('/').at(-1).replaceAll('-',' '))}</a></p>`).join('')}</nav>`:''}
-      <ul>${route.items.map(item=>`<li><a href="${text(productPath(item.id,item.seo_slug))}">${text(item.title)}</a></li>`).join('')}</ul>`};
+      <ul>${visible.map(item=>`<li><a href="${text(productPath(item.id,item.seo_slug))}">${text(item.title)}</a></li>`).join('')}</ul>
+      ${paginationHtml(pagination)}`};
 }
 
 export function renderPublicSeo(template,page,indexEnabled=false) {
@@ -81,7 +99,7 @@ export function renderPublicSeo(template,page,indexEnabled=false) {
     ${page.graph?.map(item=>`<script data-public-seo-graph type="application/ld+json">${json(item)}</script>`).join('')??''}`;
   return template.replace(/<!-- seo:start -->[\s\S]*?<!-- seo:end -->/,()=>head)
     .replace('<div id="root"></div>',()=>`<div id="root"><main class="seo-initial">${page.content}</main></div>
-      <script id="public-seo-page" type="application/json">${json({path:page.path,filters:page.filters,label:page.label,links:page.links,article:page.seed,index,staticOnly:page.staticOnly,unavailable:page.unavailable})}</script>`);
+      <script id="public-seo-page" type="application/json">${json({path:page.path,filters:page.filters,label:page.label,links:page.links,homeLinks:page.homeLinks,pagination:page.pagination,seoItems:page.seoItems,article:page.seed,index,staticOnly:page.staticOnly,unavailable:page.unavailable})}</script>`);
 }
 
 export function makePublicSeo({url,key,template,indexEnabled=PUBLIC_INDEX_ENABLED,client}) {
@@ -131,13 +149,20 @@ export function makePublicSeo({url,key,template,indexEnabled=PUBLIC_INDEX_ENABLE
     }
    } else if(path==='/' || path.startsWith('/categoria/')||path.startsWith('/ciudad/')){
     if(path==='/'){
-     const {paths}=await rpc('seo_sitemap',{p_page:0});
-     page={...metadataFor('/'),index:true,links:paths.filter(item=>item.split('/').length===3),content:`<h1>Mercaremate</h1><p>${text(organization.legalName)} · NIT ${text(organization.taxID)}</p><p>${text(metadataFor('/').description)}</p><nav aria-label="Explorar catálogo">${paths.filter(item=>item.split('/').length===3).map(item=>`<p><a href="${text(item)}">${text(item.split('/').at(-1).replaceAll('-',' '))}</a></p>`).join('')}</nav>`,
+     const homeLinks=await rpc('seo_home_links');
+     page={...metadataFor('/'),index:true,homeLinks,content:`<h1>Mercaremate</h1><p>${text(metadataFor('/').description)}</p>${homeDiscoveryHtml(homeLinks)}`,
       graph:[organization,
        {'@context':'https://schema.org','@type':'WebSite',name:'Mercaremate',url:SITE_URL,inLanguage:'es-CO'}]};
     } else {
-     const route=await rpc('seo_landing',{p_path:path});
-     if(route)page=landing(route);
+     const parsed=catalogPageRoute(path);
+     if(parsed){
+      const route=await rpc('seo_catalog_page',{p_path:parsed.base,p_page:parsed.page});
+      if(route&&parsed.explicitFirst){
+       res.setHeader('Location',parsed.base);
+       return send(308,'text/plain','Catálogo.');
+      }
+      if(route)page=landing(route,parsed);
+     }
     }
    }
    if(!page){
