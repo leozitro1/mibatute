@@ -1093,9 +1093,15 @@ export default function MarketplaceApp() {
           : await readArticleContext(supabase, articuloId);
         if (!isCurrent()) return;
         const historicalChat = expectedChatId && article.transaction_chat?.status === 'closed';
-        const inboxChat = fromInbox && expectedChatId && article.transaction_chat;
+        const acceptedPurchaseChat = article.transaction_chat?.status === 'open'
+          && article.transaction_chat?.purchase_request?.outcome === 'accepted';
+        const inboxChat = (fromInbox || acceptedPurchaseChat) && expectedChatId && article.transaction_chat;
         if (isInReview(article) && !inboxChat) return alert("Este artículo está en revisión. Puedes consultar su historial desde el buzón.");
         const isSale = normTipo(article.mode || article.tipo) === "venta";
+        const purchaseRequest = article.transaction_chat?.purchase_request;
+        if (isSale && purchaseRequest && purchaseRequest.outcome !== 'accepted') {
+          return alert('El chat se habilita cuando el vendedor acepta la compra.');
+        }
         const buyerId = resolveChatBuyerId({ article, chat: expectedChatId ? article.transaction_chat : null, userId: uid, otherUserId: requestedBuyerId });
         if (!historicalChat && !inboxChat && isSale && (!article.buyer_id || !["reservado", "entregado"].includes(normEstado(article.estado || article.status)))) {
           return alert("Esta venta no tiene una reserva activa. Actualiza tus publicaciones.");

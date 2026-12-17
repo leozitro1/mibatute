@@ -34,6 +34,8 @@ export function isRescateVisible(row, userId, now = Date.now()) {
     return !(["reservado", "entregado"].includes(status) && winner)
       || String(winner) === String(userId);
   }
+  if (row._source === 'chats' && row._chatId && row._chatStatus === 'open'
+    && row._purchaseRequest?.outcome === 'accepted') return true;
   const buyer = article.buyer_id;
   if (String(buyer || "") === String(userId)) return true;
   const requested = ["postulaciones", "chats"].includes(row._source);
@@ -48,6 +50,8 @@ export function canOpenRescateChat(row, userId, hasChat = false) {
   if (saleCancellation(row) || row.purchaseCanceled || closedPurchase(row,userId)?.canceled) return false;
   const status = String(article.estado || article.status || "disponible").toLowerCase().trim();
   const chatStatus = row._chatStatus || article.transaction_chat?.status;
+  const purchaseRequest = row._purchaseRequest || article.transaction_chat?.purchase_request;
+  if (purchaseRequest && purchaseRequest.outcome !== 'accepted') return false;
   const chatExists = !!(row._chatId || article.transaction_chat?.id || hasChat);
   if (!chatExists || status === "en_revision" || chatStatus === "pending") return false;
   if (chatStatus === "closed" && !["entregado","delivered"].includes(status)) return false;

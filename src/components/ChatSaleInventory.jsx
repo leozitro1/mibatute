@@ -113,7 +113,7 @@ export default function ChatSaleInventory({ chat, article, userId, canAct, picku
       <span>{state.interest || 1} de interés · {state.available} disponibles</span>
       <button type="button" className="font-semibold text-forest-green" onClick={()=>readRef.current?.()}>Actualizar</button>
       {canManage && active && <>
-        <button className="rounded-lg border border-gray-200 px-2 py-1 text-forest-green disabled:opacity-50" disabled={busy} onClick={()=>setReasonAction('cancel')}>Cancelar reserva</button>
+        {seller && <button className="rounded-lg border border-gray-200 px-2 py-1 text-forest-green disabled:opacity-50" disabled={busy} onClick={()=>setReasonAction('cancel')}>Cancelar reserva</button>}
         {seller && <button className="rounded-lg border border-gray-200 px-2 py-1 text-forest-green disabled:opacity-50" disabled={busy}
           onClick={()=>{if (window.confirm('¿Confirmas la venta de las unidades reservadas?')) void move('deliver');}}>{embeddedReservation ? 'Marcar entregado' : 'Confirmar venta'}</button>}
       </>}

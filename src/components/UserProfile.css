@@ -625,6 +625,21 @@
   border-radius: 10px;
 }
 .profile-compact-row:focus-visible { outline: 2px solid var(--brand-green); outline-offset: 2px; }
+.profile-compact-row[data-purchase-canceled=true] {
+  background: #f1f2f3;
+  border-color: #d6d9dc;
+  color: #59636d;
+  box-shadow: none;
+}
+.profile-compact-row[data-purchase-canceled=true] .profile-row-photo {
+  filter: grayscale(1);
+  opacity: .72;
+}
+.profile-compact-row[data-purchase-canceled=true] .profile-state-chip {
+  background: #e0e3e5;
+  color: #4a545a;
+}
+.profile-compact-row[data-purchase-canceled=true] .profile-publication-toggle-price { color: #59636d; }
 .profile-compact-row:is([data-pending-request=true], [data-pending-rating=true], [data-unread-notification=true]) {
   border-color: #d49853;
   box-shadow: 0 0 0 1px rgb(208 126 42 / 20%);

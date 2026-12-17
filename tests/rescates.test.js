@@ -121,6 +121,15 @@ test("pending purchases stay visible without enabling buyer chat", () => {
   assert.equal(isRescateVisible(pending, "u1"), true);
   assert.equal(canOpenRescateChat(pending, "u1", true), false);
   assert.equal(canOpenRescateChat({ ...pending, _chatStatus: "open" }, "u1", true), true);
+  assert.equal(canOpenRescateChat({ ...pending, _chatStatus: "open", _purchaseRequest: { outcome: "pending" } }, "u1", true), false);
+  assert.equal(canOpenRescateChat({ ...pending, _chatStatus: "open", _purchaseRequest: { outcome: "accepted" } }, "u1", true), true);
+});
+
+test("una compra aceptada habilita el chat sin mensajes ni comprador único en la publicación", () => {
+  const row = { _source: 'chats', _chatId: 'c1', _chatStatus: 'open',
+    _purchaseRequest: { outcome: 'accepted' },
+    articulo: { mode: 'venta', estado: 'disponible', buyer_id: null } };
+  assert.equal(canOpenRescateChat(row, 'u1'), true);
 });
 
 test('rejected donations are gray-list candidates for 24 hours and never allow chat, even with another winner', () => {

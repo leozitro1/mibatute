@@ -1,6 +1,11 @@
 .profile-sales { display: grid; gap: 9px; min-width: 0; }
 .profile-sale-placeholder { display: grid; place-items: center; height: 100%; color: #176b40; }
 .profile-sales .profile-state-chip[data-state=pending] { color: #794900; background: #fff0cd; }
+.profile-sales .profile-compact-row[data-pending-request=true] {
+  background: #fff0d9;
+  border-color: #e7a45b;
+  box-shadow: 0 0 0 1px rgb(231 164 91 / 18%);
+}
 .profile-sales .profile-state-chip[data-state=canceled] { color: #762b27; background: #fcefeb; }
 
 .sale-summary { display: grid; gap: 14px; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }

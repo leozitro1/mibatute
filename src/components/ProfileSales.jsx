@@ -62,7 +62,7 @@ export function SaleSummary({ row }) {
 export function SellerSaleRow({ row, readOnly, onDetails, onDecision, onChat, onRate, onArchive }) {
   const pending = row.state === 'pending';
   const expires = Date.parse(row.purchase_request?.expires_at);
-  return <li className="profile-compact-row">
+  return <li className="profile-compact-row" data-pending-request={pending && row.purchase_request ? 'true' : undefined}>
     <SalePhoto src={row.image_url} />
     <div className="profile-compact-content">
       <h4>{row.title}</h4>

@@ -2013,8 +2013,9 @@ export default function UserProfile({
       const chat = signal.chat;
       const update = article => article.id === chat.articulo_id ? { ...article, transaction_chat: signal.action === 'DELETE' ? null : chat } : article;
       setProfileProducts(previous => previous.map(update));
-      setRescates(previous => previous.map(row => row.articulo_id === chat.articulo_id ? { ...row,
-        _chatStatus: signal.action === 'DELETE' ? 'closed' : chat.status, _chatApprovedAt: chat.approved_at, _purchaseRequest: chat.purchase_request || row._purchaseRequest,
+      setRescates(previous => previous.map(row => row.articulo_id === chat.articulo_id
+        && (String(chat.buyer_id) === String(user.id) || row._chatId === chat.id) ? { ...row,
+        _chatId: chat.id, _chatStatus: signal.action === 'DELETE' ? 'closed' : chat.status, _chatApprovedAt: chat.approved_at, _purchaseRequest: chat.purchase_request || row._purchaseRequest,
         _canceledAt: chat.canceled_at, _canceledBy: chat.canceled_by, articulo: update(row.articulo) } : row));
       setHasChatOwnerByArticulo(previous => new Map(previous).set(String(chat.articulo_id), signal.action !== 'DELETE'));
       setHasChatBuyerByArticulo(previous => new Map(previous).set(String(chat.articulo_id), signal.action !== 'DELETE'));
@@ -2280,7 +2281,8 @@ export default function UserProfile({
       setCargandoChatRescate(articuloId);
       onArticuloSeen?.(articuloId);
       await markChatAsRead({ articuloId, buyerId: user.id, knownChat: art.transaction_chat });
-      await onOpenChat({ article: art, buyerId: user.id });
+      await onOpenChat({ article: art, buyerId: user.id, chatId: rescate._chatId || art.transaction_chat?.id,
+        fromInbox: true, integrated: false });
     } finally {
       setCargandoChatRescate(null);
     }
@@ -2318,6 +2320,9 @@ export default function UserProfile({
     }
 
     const isPurchase = isVentaArticulo(art) && String(art.buyer_id || "") === String(user.id);
+    if (isVentaArticulo(art) && (rescate?._purchaseRequest?.outcome === 'accepted' || rescate?._chatStatus === 'open')) {
+      return alert('El vendedor ya aceptó la compra. No puedes retirar la solicitud.');
+    }
     const isActivePurchase = isPurchase && normEstado(art.estado || art.status) === "reservado";
     if (isPurchase && isRescateSaleLocked(rescate)) {
       return alert("Para cancelar esta compra, abre el botón «Reserva» y confirma la cancelación.");
@@ -3328,9 +3333,11 @@ export default function UserProfile({
                       const pendingRequest = hasPendingProfileRequest(art, { rescates: true, row: r, now: publicationNow });
                       const isEntregadoRescate = estado === "entregado";
                       const rejectedSale = saleCancellation(r)?.bySeller === true;
+                      const acceptedPurchase = isVenta && (r._purchaseRequest?.outcome === 'accepted' || r._chatStatus === 'open');
                       const rejectedDonation = !!donationRejection(r);
                       const rejectedRescate = rejectedSale || rejectedDonation;
-                      const canRate = !!articuloId && !r.purchaseCanceled && !rejectedRescate && canRateProfileArticle(art, { rescates: true, userId: user.id });
+                      const canceledPurchase = !!(r.purchaseCanceled || rejectedSale);
+                      const canRate = !!articuloId && !canceledPurchase && !rejectedRescate && canRateProfileArticle(art, { rescates: true, userId: user.id });
                       const pendingRating = canRate && !yaCalifique.has(String(articuloId));
 
                       // Donación cuya reserva fue cancelada: art volvió a disponible sin ganador
@@ -3348,6 +3355,8 @@ export default function UserProfile({
                         !isUserBlocked &&
                         typeof onOpenChat === "function" &&
                         canOpenRescateChat(r, user.id, hasChatBuyer);
+                      const awaitingPurchaseApproval = isVenta && !canceledPurchase
+                        && (r._chatStatus === 'pending' || r._purchaseRequest?.outcome === 'pending');
 
                       const statusUI = badgeUIByStatus(estado);
                       const tipoUI = badgeUIByTipo(tipo);
@@ -3358,7 +3367,7 @@ export default function UserProfile({
                       const hasUnreadNotifications = hasUnread || Number(notifByArticulo[String(articuloId)]?.total || 0) > 0;
                       const openRescate = () => setPreviewRescateId(`${user.id}:${r.id || articuloId}`);
                       const canUseSafety = !isUserBlocked && isVenta && !r.purchaseCanceled && !isReview && (estado === "reservado" || isEntregadoRescate) && (r._chatId || isBuyer || hasChatBuyer);
-                      const canRemove = !r.purchaseArchiveKey && !pendingRating && !isReview && !isUserBlocked && !rejectedDonation
+                      const canRemove = !acceptedPurchase && !r.purchaseArchiveKey && !pendingRating && !isReview && !isUserBlocked && !rejectedDonation
                         && !(isVenta && isBuyer && isRescateSaleLocked(r));
                       const removeLabel = isVenta && isBuyer && estado === 'reservado' ? 'Cancelar compra'
                         : isEntregadoRescate || rejectedRescate ? 'Quitar del historial' : 'Retirar solicitud';
@@ -3368,8 +3377,10 @@ export default function UserProfile({
                       };
                       const openMessages = () => verMensajesRescate(r);
                       const chatBusy = cargandoChatRescate === articuloId;
-                      const renderPurchaseChat = () => canOpenMsgsRescate && <button type="button" className="profile-row-message"
-                        disabled={chatBusy || isDeletingMine} onClick={openMessages}>
+                      const renderPurchaseChat = () => (canOpenMsgsRescate || awaitingPurchaseApproval) && <button type="button" className="profile-row-message"
+                        disabled={!canOpenMsgsRescate || chatBusy || isDeletingMine}
+                        title={awaitingPurchaseApproval ? 'Disponible cuando el vendedor acepte la compra' : undefined}
+                        onClick={canOpenMsgsRescate ? openMessages : undefined}>
                         {chatBusy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <MessageCircle size={16} aria-hidden="true" />}
                         {isEntregadoRescate ? 'Historial del chat' : 'Mensajes'}
                         {hasUnread && <span className="profile-row-unread" aria-label="Mensajes sin leer">•</span>}
@@ -3386,34 +3397,36 @@ export default function UserProfile({
                           extraAction={canRemove ? {label:removeLabel,disabled:isDeletingMine,run:()=>eliminarRescate(r)} : undefined}
                           onUpdated={result => { if (result.article) { onArticuloReservado?.(result.article); setRescatesReload(value => value + 1); } }} />;
                       const renderDetailActions = () => !isUserBlocked &&
-                        (canOpenMsgsRescate || canUseSafety || canRemove || canRate || r.purchaseArchiveKey) && (
+                        (canOpenMsgsRescate || awaitingPurchaseApproval || canUseSafety || canRemove || canRate || r.purchaseArchiveKey) && (
                         <fieldset data-profile-actions aria-label="Acciones de la compra o solicitud" className="rescate-detail-actions">
-                          {canRate && <ProfileRatingAction rated={!pendingRating} onClick={openRating} />}
-                          {renderPurchaseChat()}
+                          {!canceledPurchase && canRate && <ProfileRatingAction rated={!pendingRating} onClick={openRating} />}
+                          {!canceledPurchase && renderPurchaseChat()}
                           {renderPurchaseArchive()}
-                          {renderPurchaseActions()}
+                          {!canceledPurchase && renderPurchaseActions()}
                         </fieldset>
                       );
                       const rowKey = `purchase-${r?.id || `${articuloId}-${r?.created_at}`}`;
                       const rowExpanded = expandedProfileRow === rowKey;
                       const panelId = `${profileRowPanelId}-${rowKey}`;
-                      const statusLabel = rejectedRescate ? 'No aprobada' : r.purchaseCanceled || fueReservadoYCancelado ? 'Cancelada'
+                      const statusLabel = canceledPurchase || fueReservadoYCancelado ? 'Cancelada' : rejectedRescate ? 'No aprobada'
                         : pendingRequest ? 'Pendiente' : statusUI.label;
                       return (
                         <Fragment key={rowKey}>
                           <article data-profile-article-id={articuloId} className="profile-compact-row profile-publication-accordion" data-expanded={rowExpanded} tabIndex={-1}
-                            data-pending-request={pendingRequest ? 'true' : undefined}
+                            data-purchase-canceled={canceledPurchase ? 'true' : undefined}
+                            data-pending-request={pendingRequest && !canceledPurchase ? 'true' : undefined}
                             data-pending-rating={pendingRating ? 'true' : undefined}
-                            data-unread-notification={hasUnreadNotifications ? 'true' : undefined}>
+                            data-unread-notification={hasUnreadNotifications && !canceledPurchase ? 'true' : undefined}>
                             <ProfileAccordionToggle photo={thumb} title={titulo} price={articleValue}
-                              typeLabel={tipoUI.label} statusLabel={statusLabel} status={rejectedRescate || r.purchaseCanceled || fueReservadoYCancelado ? 'cancelado' : estado}
+                              typeLabel={tipoUI.label} statusLabel={statusLabel} status={rejectedRescate || canceledPurchase || fueReservadoYCancelado ? 'cancelado' : estado}
                               expanded={rowExpanded} panelId={panelId} onToggle={() => toggleProfileRow(rowKey)} />
                             <ProfileRowPhoto src={thumb} />
                             <div className="profile-compact-content">
                               <h4>{titulo}</h4>
                               <div className="profile-row-summary">
                                 <strong className="profile-row-price">{articleValue}</strong>
-                                {!rejectedRescate && <span className="profile-state-chip" data-state={r.purchaseCanceled ? "cancelado" : estado}>{r.purchaseCanceled ? "Cancelada" : statusUI.label}</span>}
+                                {canceledPurchase ? <span className="profile-state-chip" data-state="cancelado">Cancelada</span>
+                                  : !rejectedRescate && <span className="profile-state-chip" data-state={estado}>{statusUI.label}</span>}
                                 <span className="profile-type-chip">{tipoUI.label}</span>
                                 {!isVenta && String(ganadorId || "") === String(user?.id || "") && (estado === "reservado" || estado === "entregado") && (
                                   <span className="profile-state-chip profile-recipient-chip" data-state="disponible">{isEntregadoRescate ? '¡Recibiste esto!' : '¡Fuiste elegido!'}</span>
@@ -3433,16 +3446,16 @@ export default function UserProfile({
                               </div>
                             </div>
                             <div id={panelId} className="profile-compact-actions profile-purchase-actions" aria-label="Acciones de la compra o solicitud">
-                              {pendingRating && !isUserBlocked
+                              {!canceledPurchase && (pendingRating && !isUserBlocked
                                 ? <ProfileRatingAction rated={false} onClick={openRating} />
-                                : <button type="button" className="profile-row-primary" onClick={openRescate}>Ver artículo</button>}
-                              {renderPurchaseChat()}
+                                : <button type="button" className="profile-row-primary" onClick={openRescate}>Ver artículo</button>)}
+                              {!canceledPurchase && renderPurchaseChat()}
                               {renderPurchaseArchive()}
-                              {pendingRating && !isUserBlocked && <button type="button" className="profile-row-message" onClick={openRescate}>Ver artículo</button>}
-                              {renderPurchaseActions()}
+                              {!canceledPurchase && pendingRating && !isUserBlocked && <button type="button" className="profile-row-message" onClick={openRescate}>Ver artículo</button>}
+                              {!canceledPurchase && renderPurchaseActions()}
                             </div>
                           </article>
-                        {previewRescateId === `${user.id}:${r.id || articuloId}` && <RescateArticleDetail
+                        {!canceledPurchase && previewRescateId === `${user.id}:${r.id || articuloId}` && <RescateArticleDetail
                           row={r} user={user} actions={renderDetailActions()} busy={isDeletingMine}
                           onClose={() => setPreviewRescateId(null)} />}
                         </Fragment>

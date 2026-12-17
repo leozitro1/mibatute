@@ -114,10 +114,10 @@ export default function SaleSafetyPanel({ articleId, chatId = null, onUpdated, o
             <span className={reportIcon}><CheckCircle2 size={18} aria-hidden="true" /></span>
             {actions.deliver.label}
           </button>}
-          <button type="button" className={`${actionButton} border-[#edc6c3] text-[#b42318] enabled:hover:bg-[#fff1f0]`} disabled={busy || !state.active || state.paused} onClick={() => open('cancel')}>
+          {!state.isBuyer && <button type="button" className={`${actionButton} border-[#edc6c3] text-[#b42318] enabled:hover:bg-[#fff1f0]`} disabled={busy || !state.active || state.paused} onClick={() => open('cancel')}>
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#fff1f0]"><CircleX size={18} aria-hidden="true" /></span>
             {actions.cancel.label}
-          </button>
+          </button>}
           <button type="button" className={reportButton} disabled={busy} onClick={() => open('reportUser')}>
             <span className={reportIcon}><UserRound size={18} aria-hidden="true" /></span>
             {actions.reportUser.label}
