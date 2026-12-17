@@ -99,6 +99,13 @@ test('prepago: permisos, exposición, deduplicación, presupuestos, tarifas y re
     const legacy=await rpc('public_sponsor_slots',['Bogotá','','',id(90)]);
     assert.ok(legacy.some(row=>row.id===id(81)));assert.ok(!legacy.some(row=>row.id===id(80)));
     await as(id(2));await assert.rejects(submit(id(10)),/deshabilitada/);
+    await db.exec('reset role');
+    await db.exec(await read('20270124000000_advertising_review_without_balance'));
+    await as(id(2));assert.equal(await submit(id(10)),id(10));
+    assert.equal((await rpc('my_prepaid_summary')).balance,0);
+    await db.exec('reset role');
+    assert.equal((await db.query('select status from advertising_requests where id=$1',[id(10)])).rows[0].status,'pending');
+    assert.equal((await db.query('select count(*)::int n from advertising_ledger')).rows[0].n,0);
     await db.exec('reset role; update advertising_settings set simulation_allowed=true,enabled=true');
     await as(id(2));assert.equal(await submit(id(10)),id(10));assert.equal(await submit(id(10)),id(10));
     await db.exec('reset role; update advertising_settings set enabled=false');

@@ -5,7 +5,7 @@ import { safeSponsorUrl } from '../sponsors/model.js';
 import AdvertisingCopyField from '../components/AdvertisingCopyField.jsx';
 import { lazy, useCallback, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, ImagePlus, LayoutGrid, PanelLeft, Pause, Pencil, Play, RefreshCw, Send } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ImagePlus, Info, LayoutGrid, Megaphone, PanelLeft, Pause, Pencil, Play, Plus, RefreshCw, Send } from 'lucide-react';
 import Footer from '../components/Footer.jsx';
 import AdvertisingPreview from '../components/AdvertisingPreview.jsx';
 import AdvertisingReviewDialog from '../components/AdvertisingReviewDialog.jsx';
@@ -46,7 +46,8 @@ export default function AdvertisingPage() {
   const { COLOMBIA_DATA } = useLocations();
   const [user, setUser] = useState(null), [authReady, setAuthReady] = useState(false), [authOpen, setAuthOpen] = useState(true);
   const [rates,setRates]=useState(null),[ratesError,setRatesError]=useState('');
-  const canCreate = rates?.enabled === true && rates?.simulation_allowed === true;
+  const canCreate = Number.isSafeInteger(rates?.rates?.id);
+  const [creating, setCreating] = useState(false);
   const [layouts, setLayouts] = useState({});
   const recordLayout = useCallback((mode, placement, copy) => {
     setLayouts(previous => JSON.stringify(previous[placement]?.[mode]) === JSON.stringify(copy) ? previous
@@ -81,7 +82,7 @@ export default function AdvertisingPage() {
         setDetails(null); setDetailError(null); setReview(null);
         setCampaignAction(null); setCampaignError(''); setCampaignNotice('');
         if (activeUserId.current) {
-          submission.current = null; setEditing(null); setDraft(initialDraft()); setFile(null); setPreview('');
+          submission.current = null; setCreating(false); setEditing(null); setDraft(initialDraft()); setFile(null); setPreview('');
           if (imageUrl.current) { URL.revokeObjectURL(imageUrl.current); imageUrl.current = ''; }
         }
       }
@@ -122,7 +123,7 @@ export default function AdvertisingPage() {
   const cancelEditing = () => {
     const id = editing.id;
     submission.current = null;
-    setEditing(null); setDraft(initialDraft()); setFile(null); setPreview(''); setError('');
+    setCreating(false); setEditing(null); setDraft(initialDraft()); setFile(null); setPreview(''); setError('');
     if (imageUrl.current) { URL.revokeObjectURL(imageUrl.current); imageUrl.current = ''; }
     setSearchParams(id?{ solicitud: id }:{});
   };
@@ -156,14 +157,14 @@ export default function AdvertisingPage() {
           p_consent:review.data.rate_consent,p_reviewed_at:review.correction?.reviewedAt||null,p_replaces:review.replaces||null
         }), currentUserId: () => activeUserId.current });
       if (!mounted.current || activeUserId.current !== userId) return;
-      setReview(null); setEditing(null); setDetails(null); setDetailError(null);
+      setReview(null); setCreating(false); setEditing(null); setDetails(null); setDetailError(null);
       setSearchParams({ solicitud: result }, { replace: true });
     } catch (err) { if (mounted.current) setError(err.message); }
     finally { inFlight.current = false; if (mounted.current) setBusy(false); }
   };
   const createAnother = () => {
     if (!canCreate) return;
-    submission.current = null; setEditing(null); setReview(null); setError(''); setDraft(initialDraft()); setFile(null); setPreview(''); setPage(1);
+    submission.current = null; setCreating(true); setEditing(null); setReview(null); setError(''); setDraft(initialDraft()); setFile(null); setPreview(''); setPage(1);
     if (imageUrl.current) { URL.revokeObjectURL(imageUrl.current); imageUrl.current = ''; }
     setSearchParams({});
   };
@@ -173,6 +174,7 @@ export default function AdvertisingPage() {
     if (!revision&&(request.status!=='changes_requested'||!request.reviewed_at)) return;
     if (imageUrl.current) { URL.revokeObjectURL(imageUrl.current); imageUrl.current = ''; }
     submission.current = null;
+    setCreating(true);
     setEditing(revision?{image:request.campaign.image||request.image_url,replaces:request.campaign.id,reason:'Los cambios se publicarán después de una nueva revisión.'}:
       { id: request.id, reviewedAt: request.reviewed_at, image: request.image_url, replaces:request.replaces_campaign_id, reason: request.review_reason });
     setDraft({ ...initialDraft(), ...request.data, billing_model:'prepaid',
@@ -224,7 +226,8 @@ export default function AdvertisingPage() {
     <main className="advertising-main">
       {!authReady ? <p role="status">Comprobando sesión…</p> : !user ? (
         <section className="advertising-sign-in" aria-labelledby="advertising-sign-in-title">
-          <div className="advertising-heading">
+          <div className="advertising-heading advertising-page-intro">
+            <span className="advertising-intro-icon" aria-hidden="true"><Megaphone size={26} strokeWidth={1.8} /></span>
             <div><h1 id="advertising-sign-in-title">Publicidad en Mercaremate</h1>
               <p>Inicia sesión para crear un anuncio o consultar tus campañas.</p></div>
           </div>
@@ -233,9 +236,22 @@ export default function AdvertisingPage() {
       ) : summaryRequested ? <AdvertisingSubmission rpc={rpc} canCreate={canCreate} onChanged={()=>setRevision(value=>value+1)} request={ownDetails} loading={!ownDetails && !summaryError} error={summaryError} signedIn
         onLogin={() => setAuthOpen(true)} onRetry={() => { setDetails(null); setDetailError(null); setRevision(value => value + 1); }}
         onCreate={createAnother} onEdit={editRequest} /> : <>
+      <div className="advertising-heading advertising-page-intro">
+        <div className="advertising-intro-copy">
+          <span className="advertising-intro-icon" aria-hidden="true"><Megaphone size={26} strokeWidth={1.8} /></span>
+          <div><h1>{historyOnly ? 'Mis anuncios' : editing ? 'Editar aviso para reenviar' : creating ? 'Crear anuncio' : 'Publicidad en Mercaremate'}</h1>
+            <p>{historyOnly ? 'Consulta y administra tus anuncios.' : 'Gestiona tus anuncios y consulta su actividad.'}</p></div>
+        </div>
+        {(historyOnly || !creating) && <button type="button" className="advertising-primary" disabled={!canCreate} onClick={createAnother}>
+          <Plus size={18} aria-hidden="true" />Crear anuncio
+        </button>}
+      </div>
       <PrepaidAccount key={user.id} rpc={rpc} />
-      {historyOnly ? <div className="advertising-heading"><h1>Mis anuncios</h1>{canCreate && <div className="advertising-form-actions"><button type="button" className="advertising-primary" onClick={createAnother}>Crear otro anuncio</button></div>}</div> : !canCreate ? <section className="advertising-payment-note" role="status"><h1>Publicidad en Mercaremate</h1><p>La contratación de campañas prepago está deshabilitada. Puedes consultar tus anuncios anteriores.</p><Link to="/publicidad?vista=solicitudes" className="advertising-secondary">Ver mis anuncios</Link></section> : <>
-      <div className="advertising-heading"><div><h1>{editing ? 'Editar aviso para reenviar' : 'Publicidad en Mercaremate'}</h1><p>Solicitudes de pauta</p></div></div>
+      {ratesError && <section className="advertising-availability" role="status">
+        <Info size={18} aria-hidden="true" /><p>{ratesError}</p>
+      </section>}
+      {creating && !historyOnly && canCreate && <>
+      <p className="advertising-submission-note">Puedes enviar tu anuncio sin saldo. El Super Admin revisará el contenido antes de su publicación.</p>
       {editing && <section className="advertising-payment-note" aria-label="Cambios solicitados">
         <h2>Cambios solicitados por el Super Admin</h2>
         <p>{editing.reason}</p>
@@ -273,7 +289,8 @@ export default function AdvertisingPage() {
           {error && !review && <p className="advertising-error" role="alert">{error}</p>}
           <div className="advertising-form-actions"><button className="advertising-primary" type="submit" disabled={busy || !authReady}><Send size={16} />{busy ? 'Enviando...' : editing ? 'Revisar y reenviar' : 'Revisar y enviar'}</button>{editing ? <button type="button" className="advertising-secondary" disabled={busy}
             onClick={cancelEditing}>Cancelar edición</button>
-            : import.meta.env.DEV && <button type="button" className="advertising-secondary" disabled={busy} onClick={sample}>Usar ejemplo</button>}</div>
+            : <button type="button" className="advertising-secondary" disabled={busy} onClick={() => setCreating(false)}>Cancelar</button>}
+            {!editing && import.meta.env.DEV && <button type="button" className="advertising-secondary" disabled={busy} onClick={sample}>Usar ejemplo</button>}</div>
         </form>
         <AdvertisingPreview onLayout={recordLayout} draft={draft} image={preview} />
       </div>
