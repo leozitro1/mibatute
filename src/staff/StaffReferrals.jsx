@@ -51,7 +51,7 @@ export default function StaffReferrals() {
     {config ? <form className="staff-settings-stack" onSubmit={save}>
       <fieldset className="staff-settings-fields" disabled={busy}>
         <legend>Reglas del programa</legend>
-        <label><input type="checkbox" checked={config.enabled} onChange={event => setConfig({ ...config, enabled: event.target.checked })} /> Programa activo</label>
+        <label className="staff-settings-check"><input type="checkbox" checked={config.enabled} onChange={event => setConfig({ ...config, enabled: event.target.checked })} /> Programa activo</label>
         {fields.map(([key, label]) => <label key={key} className="staff-settings-number">{label}
           <input type="number" required min={1} max={key === 'reward' ? config.creditLimit : 100} value={config[key]}
             onChange={event => setConfig({ ...config, [key]: event.target.value })} />
@@ -61,7 +61,7 @@ export default function StaffReferrals() {
         <button type="submit" className="staff-button staff-button-primary" disabled={busy}>Guardar referidos</button>
         <button type="button" className="staff-button" disabled={busy} onClick={read}>Actualizar estadísticas</button>
       </div>
-      <dl className="staff-settings-rows">
+      <dl className="staff-commercial-stats">
         {stats.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{config[key]}{key === 'conversion' ? '%' : ''}</dd></div>)}
       </dl>
     </form> : <button type="button" disabled={busy} className="staff-button" onClick={read}>

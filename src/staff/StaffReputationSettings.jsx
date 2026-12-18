@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { staffRpc } from './staffClient';
 
 const switches = [
@@ -39,11 +40,11 @@ export default function StaffReputationSettings() {
     finally { setBusy(false); }
   }
   return <details className="staff-settings-disclosure">
-    <summary>Reputación y calificaciones</summary>
+    <summary>Reputación y calificaciones <ChevronDown size={16} aria-hidden="true" /></summary>
     {data ? <form className="staff-settings-stack" onSubmit={save}>
       <fieldset className="staff-settings-fields" disabled={busy}>
         <legend>Reglas de reputación</legend>
-        {switches.map(([key,label]) => <label key={key}>
+        {switches.map(([key,label]) => <label key={key} className="staff-settings-check">
           <input type="checkbox" checked={data[key]} onChange={event=>setData({ ...data,[key]:event.target.checked })} /> {label}
         </label>)}
         {limits.map(([key,label,min,max,step]) => <label key={key} className="staff-settings-number">{label}
@@ -51,8 +52,8 @@ export default function StaffReputationSettings() {
             onChange={event=>setData({ ...data,[key]:event.target.value })} />
         </label>)}
       </fieldset>
-      <p>Guardarlo requiere una verificación reciente con el autenticador.</p>
-      <button type="submit" className="staff-button staff-button-primary" disabled={busy}>Guardar reputación</button>
+      <p className="staff-settings-subtle">Guardarlo requiere una verificación reciente con el autenticador.</p>
+      <div className="staff-settings-actions"><button type="submit" className="staff-button staff-button-primary" disabled={busy}>Guardar reputación</button></div>
     </form> : <button type="button" className="staff-button" onClick={read} disabled={busy}>
       {busy ? 'Consultando…' : 'Consultar reglas de reputación'}
     </button>}

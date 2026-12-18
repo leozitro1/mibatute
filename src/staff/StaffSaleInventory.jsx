@@ -80,8 +80,9 @@ export default function StaffSaleInventory() {
           onChange={event=>setConfig({...config,[key]:event.target.value})} />
         </label>)}
       </fieldset>)}
-      <div className="staff-settings-actions"><button className="staff-button staff-button-primary" type="submit" disabled={!!busy}>Guardar configuración</button></div>
+      <div className="staff-settings-actions staff-commercial-save"><button className="staff-button staff-button-primary" type="submit" disabled={!!busy}>{busy === 'config' ? 'Guardando…' : 'Guardar configuración'}</button></div>
     </form>}
+    <div className="staff-commercial-tools">
     <StaffReferrals />
     <StaffReputationSettings />
     <details className="staff-settings-disclosure">
@@ -113,6 +114,7 @@ export default function StaffSaleInventory() {
         </details>
       </li>)}</ul> : <p className="mt-2" role="status">Sin bonificaciones marcadas para revisión.</p>)}
     </details>
+    </div>
     {message && <p role="status" className="staff-settings-feedback">{message}</p>}
   </StaffSettingsPanel>;
 }

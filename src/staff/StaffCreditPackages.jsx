@@ -3,6 +3,7 @@ import { ChevronDown, CreditCard } from 'lucide-react';
 import {staffRpc} from './staffClient';
 import {formatCOP} from '../config/creditPricing.js';
 import StaffSettingsPanel from './StaffSettingsPanel.jsx';
+import StaffBulkCreditGift from './StaffBulkCreditGift.jsx';
 
 const states={approved:'Aprobadas',pending:'Pendientes',declined:'Rechazadas',voided:'Anuladas',error:'Con error',reversed:'Reversadas'};
 const orderStates={approved:'Aprobada',pending:'Pendiente',declined:'Rechazada',voided:'Anulada',error:'Con error',reversed:'Reversada'};
@@ -74,24 +75,30 @@ export default function StaffCreditPackages() {
     <label className="staff-settings-number staff-settings-short">Orden<input type="number" required min="0" max="10000" value={form.sort_order} onChange={event=>set('sort_order',event.target.value)}/></label>
    </fieldset>
    {Number(form.credits)===1&&<p className="staff-settings-subtle">El precio de un crédito se define en Configuración comercial.</p>}
-   <div className="staff-settings-actions">
+   <div className="staff-settings-actions staff-package-actions">
+    <div className="staff-package-options">
     <label className="staff-settings-check"><input type="checkbox" disabled={saving} checked={form.active} onChange={event=>set('active',event.target.checked)}/> Activo</label>
     <label className="staff-settings-check"><input type="checkbox" disabled={saving} checked={form.recommended} onChange={event=>set('recommended',event.target.checked)}/> Recomendado</label>
-    <button className="staff-button staff-button-primary" type="submit" disabled={saving}>Guardar paquete</button>
+    </div>
+    <div className="staff-package-buttons">
+    <button className="staff-button staff-button-primary" type="submit" disabled={saving}>{saving?'Guardando…':'Guardar paquete'}</button>
     {form.id&&<button className="staff-button" type="button" disabled={saving} onClick={()=>choose(null)}>Cancelar edición</button>}
+    </div>
    </div>
   </form>
+  <div className="staff-package-tools">
+  <StaffBulkCreditGift />
   <details className="staff-settings-disclosure">
    <summary>Historial de pagos <ChevronDown size={16} aria-hidden="true" /></summary>
    <div className="staff-settings-stack">
     <p className="staff-settings-subtle">Las compras nuevas se hacen en Sandbox. Los ingresos de prueba se muestran por separado.</p>
-    {data&&<ul className="staff-settings-counts" aria-label="Totales por estado">{Object.entries(states).map(([value,label])=><li key={value}>{label} <strong>{data.counts[value]||0}</strong></li>)}</ul>}
+    {data&&<ul className="staff-settings-counts staff-payment-counts" aria-label="Totales por estado">{Object.entries(states).map(([value,label])=><li key={value}>{label} <strong>{data.counts[value]||0}</strong></li>)}</ul>}
     <label className="staff-settings-field staff-settings-filter">Estado<select value={filter} disabled={saving} onChange={event=>{setFilter(event.target.value);setPage(0);}}>
      <option value="">Todos</option>{Object.entries(states).map(([value,label])=><option key={value} value={value}>{label}</option>)}
     </select></label>
     {loading ? <p role="status">Cargando pagos…</p> : loadedPage?.error ? <p className="staff-settings-feedback" role="alert">{loadedPage.error}</p> : (orders.length ? <ul className="staff-settings-rows">{orders.map(row=><li key={row.id}>
-     <details className="staff-settings-record">
-      <summary><strong>{formatCOP(row.amount_in_cents/100)} COP</strong><span>{row.credits} créditos</span><span>{orderStates[row.state]||row.state}</span>
+     <details className="staff-settings-record staff-payment-record">
+      <summary><strong>{formatCOP(row.amount_in_cents/100)} COP</strong><span>{row.credits} créditos</span><span className="staff-payment-status" data-status={row.state}>{orderStates[row.state]||row.state}</span>
        <time dateTime={row.created_at}>{dateFormat.format(new Date(row.created_at))}</time><ChevronDown size={14} aria-hidden="true" /></summary>
       <dl><dt>Entorno</dt><dd>{row.environment==='test'?'Sandbox':'Histórico real'}</dd><dt>Referencia</dt><dd>{row.reference}</dd>
        {row.transaction_id&&<><dt>Transacción</dt><dd>{row.transaction_id}</dd></>}</dl>
@@ -128,6 +135,7 @@ export default function StaffCreditPackages() {
     </details>
    </li>)}</ul>
   </details>
+  </div>
   {message&&<p className="staff-settings-feedback" role="status">{message}</p>}
  </StaffSettingsPanel>;
 }
