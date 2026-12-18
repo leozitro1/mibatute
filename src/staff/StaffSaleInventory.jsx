@@ -72,7 +72,7 @@ export default function StaffSaleInventory() {
   }
   return <StaffSettingsPanel title="Configuración comercial" icon={SlidersHorizontal}>
     {!config && !message && <p role="status">Cargando configuración…</p>}
-    {config && <form onSubmit={save} className="staff-settings-stack">
+    {config && <form onSubmit={save} className="staff-settings-stack staff-commercial-form">
       {groups.map(([title, group]) => <fieldset key={title} className="staff-settings-fields" disabled={busy === 'config'}>
         <legend>{title}</legend>
         {group.map(([key,label,min,max]) => <label className="staff-settings-number" key={key}>{label}

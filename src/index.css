@@ -204,15 +204,11 @@ button.site-icon-close > svg {
 }
 .catalog-discovery h2, .catalog-discovery h1 { font-size: 1.15rem; font-weight: 700; }
 .catalog-discovery h3 { font-size: .9rem; font-weight: 650; color: var(--text-muted); margin: .5rem 0; }
-.catalog-discovery-groups { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .5rem 1.5rem; }
 .catalog-discovery ul { display: flex; flex-wrap: wrap; gap: .35rem .9rem; }
 .catalog-discovery a, .seo-pagination a { color: var(--brand-green); text-decoration: underline; text-underline-offset: 3px; }
 .catalog-discovery a:hover, .seo-pagination a:hover { color: var(--brand-dark); }
 .seo-pagination { display: flex; justify-content: center; align-items: center; gap: 1rem; padding: .75rem; font-size: .9rem; }
 .catalog-discovery .seo-catalog-items { display: grid; gap: .75rem; margin-block: 1rem; }
-@media (max-width: 640px) {
-  .catalog-discovery-groups { grid-template-columns: 1fr; gap: .25rem; }
-}
 .catalog-discovery .seo-catalog-items {
   grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
 }

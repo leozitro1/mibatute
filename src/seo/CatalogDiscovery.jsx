@@ -1,16 +1,3 @@
-import {homeDiscoveryGroups} from './catalogDiscovery.js';
-
-export function HomeDiscovery({data}) {
- const groups=homeDiscoveryGroups(data);
- if(!groups.length)return null;
- return <nav className="catalog-discovery" aria-label="Explorar catálogo">
-  <h2>Explora Mercaremate</h2>
-  <div className="catalog-discovery-groups">{groups.map(({label,links})=><div key={label}>
-   <h3>{label}</h3><ul>{links.map(link=><li key={link.path}><a href={link.path}>{link.label}</a></li>)}</ul>
-  </div>)}</div>
- </nav>;
-}
-
 export function CatalogPagination({pagination}) {
  if(!pagination||(!pagination.previous&&!pagination.next))return null;
  return <nav className="seo-pagination" aria-label="Páginas del catálogo">

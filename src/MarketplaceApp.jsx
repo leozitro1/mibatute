@@ -14,7 +14,7 @@ import { Clock, Heart, ImageOff, Trash2, Eye, EyeOff, ChevronLeft, ChevronRight,
 import { articleShareUrl, sharedArticleId } from "./components/articleShare.js";
 import Navbar from "./components/Navbar";
 import Footer from './components/Footer.jsx';
-import {HomeDiscovery,CatalogPagination,CatalogContinuation} from './seo/CatalogDiscovery.jsx';
+import {CatalogPagination,CatalogContinuation} from './seo/CatalogDiscovery.jsx';
 import InstallSuggestion from './components/InstallSuggestion.jsx';
 import LegalConsentDialog from './components/LegalConsentDialog.jsx';
 import { notifyCreditBalance } from './components/creditBalance.js';
@@ -2815,7 +2815,6 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                   {catalogProposal && (
                     <div className="catalog-proposal-bottom">
                       {catalogPagination}
-                      {homeBanner}
                       <SocialBar />
                     </div>
                   )}
@@ -2912,7 +2911,6 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
               {currentView === "how-it-works" && <HowItWorks reuseImpact={homePage.reuseImpact} onBack={() => setCurrentView("home")} />}
               </Suspense>
             </main>
-            {currentView === "home" && window.location.pathname === '/' && <HomeDiscovery data={seoPage?.homeLinks} />}
             {!(mobileApp && currentView === 'profile') && <Footer hideBrand={mobileApp && currentView === 'home'} onHowItWorks={() => {
               setCurrentView("how-it-works");
               window.scrollTo(0, 0);

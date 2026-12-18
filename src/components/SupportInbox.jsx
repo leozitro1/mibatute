@@ -11,10 +11,11 @@ const newList={rows:[],total:0,page:1,pages:1,next_thread_at:null};
 
 export default function SupportInbox({client=supabase,isStaff=false,managedRealtime=false,isActive=true,userId,query='',revision=0,targetThreadId=null,targetVersion=null,onSeen,onRemoved,onActivity,onAccessExpired,canReviewSellerClaim=false,onReverifySellerClaim,heading}) {
   const [caseStatus,setCaseStatus]=useState('all');
-  const [list,setList]=useState(newList),[pageSelection,setPageSelection]=useState({query,status:'all',page:1}),[refresh,setRefresh]=useState(0),[threadRefresh,setThreadRefresh]=useState(0);
+  const [quick,setQuick]=useState('priority');
+  const [list,setList]=useState(newList),[pageSelection,setPageSelection]=useState({query,status:'all',quick:'priority',page:1}),[refresh,setRefresh]=useState(0),[threadRefresh,setThreadRefresh]=useState(0);
   const status=isStaff?caseStatus:'all';
-  const page=pageSelection.query===query&&pageSelection.status===status?pageSelection.page:1;
-  const setPage=value=>setPageSelection({query,status,page:value});
+  const page=pageSelection.query===query&&pageSelection.status===status&&pageSelection.quick===quick?pageSelection.page:1;
+  const setPage=value=>setPageSelection({query,status,quick,page:value});
   const [deleteTarget,setDeleteTarget]=useState(null);
   const [activeId,setActiveId]=useState(null),[thread,setThread]=useState(null),[composing,setComposing]=useState(false);
   const [subject,setSubject]=useState(''),[body,setBody]=useState(''),[reply,setReply]=useState('');
@@ -54,10 +55,10 @@ export default function SupportInbox({client=supabase,isStaff=false,managedRealt
   useEffect(()=>{
     if(!ready||!isActive)return;
     const version=++listVersion.current;setLoading(true);
-    rpc('support_inbox',{p_staff:isStaff,p_search:query,p_page:page,...(isStaff?{p_status:status}:{})}).then(data=>{
+    rpc('support_inbox',{p_staff:isStaff,p_search:query,p_page:page,...(isStaff?{p_status:status,p_quick:quick}:{})}).then(data=>{
       if(alive.current&&version===listVersion.current){setList(data);}
     }).catch(err=>{if(version===listVersion.current)report(err);}).finally(()=>{if(alive.current&&version===listVersion.current)setLoading(false);});
-  },[rpc,isStaff,query,status,page,refresh,revision,ready,isActive,report]);
+  },[rpc,isStaff,query,status,quick,page,refresh,revision,ready,isActive,report]);
 
   useEffect(()=>{
     if(!isActive){threadVersion.current++;return;}
@@ -132,7 +133,14 @@ export default function SupportInbox({client=supabase,isStaff=false,managedRealt
       <button type="button" className="support-icon-button" onClick={()=>invalidate()} disabled={loading||sending} aria-label="Actualizar conversaciones" title="Actualizar conversaciones"><RefreshCw size={17} /></button>
     </div>
     {isStaff&&!activeId&&<div className="support-status-filter" role="group" aria-label="Estado de los casos">
-      {[['all','Todos'],['open','Casos abiertos'],['closed','Casos cerrados']].map(([value,label])=><button key={value} type="button" aria-pressed={status===value} disabled={sending} onClick={()=>{if(status===value)return;setCaseStatus(value);setPageSelection({query,status:value,page:1});setList(newList);setError('');}}>{label}</button>)}
+      {[['all','Todos'],['open','Casos abiertos'],['closed','Casos cerrados']].map(([value,label])=><button key={value} type="button" aria-pressed={status===value} disabled={sending} onClick={()=>{if(status===value)return;setCaseStatus(value);setPageSelection({query,status:value,quick,page:1});setList(newList);setError('');}}>{label}</button>)}
+    </div>}
+    {isStaff&&!activeId&&<div className="support-quick-filter" role="group" aria-label="Filtros rápidos">
+      {[['priority','Prioridad'],['unread','Sin leer'],['unanswered','Sin responder'],['recent','Más recientes'],['oldest','Más antiguos']].map(([value,label])=>
+        <button key={value} type="button" aria-pressed={quick===value} disabled={sending} onClick={()=>{
+          if(quick===value)return;
+          setQuick(value);setPageSelection({query,status,quick:value,page:1});setList(newList);setError('');
+        }}>{label}</button>)}
     </div>}
     {!isStaff&&<><button type="button" className="support-button support-button--primary" disabled={!canStart||sending||loading} onClick={()=>{setComposing(true);setActiveId(null);setError('');}}><Plus size={16} />Enviar mensaje a Mercaremate</button>
       {!canStart&&<p className="support-hint">Puedes iniciar otra conversación el {date(list.next_thread_at)}. Tus respuestas siguen disponibles.</p>}</>}
@@ -166,7 +174,7 @@ export default function SupportInbox({client=supabase,isStaff=false,managedRealt
       </form>}
     </div>:<>
       {loading&&!list.rows.length?<p role="status">Cargando conversaciones…</p>:!list.rows.length?<p className="support-empty"><Mail size={22} />{isStaff?'No hay conversaciones con ese filtro.':'Aquí aparecerán tus conversaciones con Mercaremate.'}</p>:<div className="support-list">
-        {list.rows.map(row=><div key={row.id} className="support-list-row"><button type="button" className="support-list-item" onClick={()=>select(row)}>
+        {list.rows.map(row=><div key={row.id} className="support-list-row"><button type="button" className="support-list-item" data-unread={!!row.unread} onClick={()=>select(row)}>
           <div><strong>{isStaff&&row.unread&&<AttentionDot label="Conversación sin leer" />}{row.subject}{row.closed_at&&<span className="support-closed-badge">Cerrado</span>}</strong>{row.unread&&<span className="support-unread">Sin leer</span>}</div>
           <p>{isStaff?`${row.user_name}${row.user_hidden_at?' · Eliminada por el usuario':''}`:row.last_author==='staff'?'Respuesta de Mercaremate':'Mensaje enviado a Mercaremate'}</p><time dateTime={row.updated_at}>{date(row.updated_at)}</time>
         </button>{!isStaff&&<button type="button" className="support-icon-button support-delete" disabled={sending} aria-label={`Eliminar conversación: ${row.subject}`} title="Eliminar conversación" onClick={()=>setDeleteTarget(row.id)}><Trash2 size={16} /></button>}{deleteTarget===row.id&&deletePrompt}</div>)}

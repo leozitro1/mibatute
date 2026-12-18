@@ -62,7 +62,7 @@ export function SaleSummary({ row }) {
 export function SellerSaleRow({ row, readOnly, onDetails, onDecision, onChat, onRate, onArchive }) {
   const pending = row.state === 'pending';
   const expires = Date.parse(row.purchase_request?.expires_at);
-  return <li className="profile-compact-row" data-pending-request={pending && row.purchase_request ? 'true' : undefined}>
+  return <li className="profile-compact-row" data-sale-active={!row.archived && row.state === "negotiating" ? "true" : undefined} data-pending-request={pending && row.purchase_request ? 'true' : undefined}>
     <SalePhoto src={row.image_url} />
     <div className="profile-compact-content">
       <h4>{row.title}</h4>
@@ -101,6 +101,7 @@ export function SellerSaleRow({ row, readOnly, onDetails, onDecision, onChat, on
 export default function ProfileSales({ userId, readOnly, onOpenChat, onRefreshCount, target }) {
   const [selection,setSelection]=useState({...DEFAULT_SALES_FILTERS,page:1});
   const [query,setQuery]=useState('');
+  const [summary,setSummary]=useState(null);
   const [ignoredTarget,setIgnoredTarget]=useState(null);
   const [data,setData]=useState(null), [error,setError]=useState(''), [revision,setRevision]=useState(0);
   const [message,setMessage]=useState(''), [details,setDetails]=useState(null), [rating,setRating]=useState(null);
@@ -138,6 +139,22 @@ export default function ProfileSales({ userId, readOnly, onOpenChat, onRefreshCo
     });
     return ()=>{clearTimeout(timer);stop();};
   },[userId]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all(['negotiating', 'pending'].map(state =>
+      supabase.rpc('profile_seller_sales', { p_status: state, p_page: 1 })
+        .abortSignal(controller.signal)
+    )).then(([active, pending]) => {
+      if (!controller.signal.aborted) {
+        setSummary(active.error || pending.error ? null : {
+          active: active.data?.count ?? 0,
+          pending: pending.data?.count ?? 0,
+        });
+      }
+    });
+    return () => controller.abort();
+  }, [userId, revision]);
 
   const refresh=()=>{setError('');setRevision(value=>value+1);onRefreshCount();};
   const confirmArchive=async()=>{
@@ -182,6 +199,11 @@ export default function ProfileSales({ userId, readOnly, onOpenChat, onRefreshCo
   const waiting=data?.key!==readKey;
   const current=waiting ? [] : data.rows;
   return <>
+    {summary && <p className="profile-publication-summary">
+      {summary.active} {summary.active === 1 ? 'venta activa' : 'ventas activas'}
+      <span aria-hidden="true"> · </span>
+      {summary.pending} {summary.pending === 1 ? 'solicitud pendiente' : 'solicitudes pendientes'}
+    </p>}
     <ProfileListFilters value={selection} onChange={changeFilters} salesStates={filters}
       count={data?.count ?? 0} total={data?.total ?? 0} />
     <section className="profile-sales" aria-label="Operaciones como vendedor">

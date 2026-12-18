@@ -26,7 +26,7 @@ export default function ArticleFaqEditor({ faq, onChange, disabled = false, intr
     onChange(faq.filter((_, row) => row !== index));
   };
   return <fieldset className="min-w-0 space-y-3" disabled={disabled}>
-    <legend className={showTitle ? 'text-sm font-semibold text-forest-green' : 'sr-only'}>Preguntas frecuentes</legend>
+    <legend className={showTitle ? 'text-sm font-semibold text-forest-green' : 'sr-only'}>Preguntas y respuestas frecuentes</legend>
     {introduction && <p className="text-sm text-gray-700">Anticípate a las dudas de tus compradores. Responde las preguntas más frecuentes, ahorra tiempo y facilita la venta de tus productos.</p>}
     <div className="flex flex-wrap items-center justify-between gap-2">
       <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm font-semibold text-forest-green disabled:opacity-50"

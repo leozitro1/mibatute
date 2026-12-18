@@ -56,7 +56,7 @@ export default function StaffCreditPackages() {
  const loading=loadedPage?.filter!==filter || loadedPage?.page!==page;
  const orders=loading||loadedPage?.error?[]:data?.orders||[];
  return <StaffSettingsPanel title="Paquetes, pagos y créditos" icon={CreditCard}>
-  <form onSubmit={save} className="staff-settings-stack">
+  <form onSubmit={save} className="staff-settings-stack staff-package-form">
    <label className="staff-settings-field">Paquete<select value={form.id||''} disabled={saving} onChange={event=>choose(data?.packages.find(offer=>offer.id===event.target.value))}>
     <option value="">Crear paquete</option>
     {data?.packages.map(offer=><option key={offer.id} value={offer.id}>
@@ -107,8 +107,9 @@ export default function StaffCreditPackages() {
   <details className="staff-settings-disclosure">
    <summary>Créditos acreditados e ingresos <ChevronDown size={16} aria-hidden="true" /></summary>
    {data?.statistics.length===0&&<p>Sin compras registradas.</p>}
-   <ul className="staff-settings-rows">{data?.statistics.map(row=><li key={`${row.package_id}/${row.credits}/${row.environment}`}>
-    <strong>{row.credits} créditos {row.package_id?'':'(paquete histórico)'}</strong> · {row.environment==='test'?'Sandbox':'Histórico real'} · {row.purchases} aprobadas · {row.credited} créditos acreditados · {formatCOP(row.revenue_cents/100)} COP
+   <ul className="staff-settings-rows staff-package-statistics">{data?.statistics.map(row=><li key={`${row.package_id}/${row.credits}/${row.environment}`}>
+    <div><strong>{row.credits} créditos {row.package_id?'':'(paquete histórico)'}</strong><small>{row.environment==='test'?'Sandbox':'Histórico real'}</small></div>
+    <dl><div><dt>Aprobadas</dt><dd>{row.purchases}</dd></div><div><dt>Acreditados</dt><dd>{row.credited}</dd></div><div><dt>Ingresos</dt><dd>{formatCOP(row.revenue_cents/100)} COP</dd></div></dl>
    </li>)}</ul>
   </details>
   <details className="staff-settings-disclosure">

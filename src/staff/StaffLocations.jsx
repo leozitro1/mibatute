@@ -1,6 +1,6 @@
 import StyledSelect from "../components/StyledSelect.jsx";
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MapPin, Plus, Check, Pause, RefreshCw, Pencil, X, Save } from 'lucide-react';
+import { MapPin, Plus, Check, Pause, RefreshCw, Pencil, X, Save, ChevronDown } from 'lucide-react';
 import { staffRpc } from './staffClient.js';
 import { refreshLocations } from '../data/useLocations.js';
 import './StaffLocations.css';
@@ -68,7 +68,7 @@ export default function StaffLocations({ onReady, onAccessExpired }) {
         <label htmlFor="new-market-city">Nombre de la ciudad</label>
         <input id="new-market-city" value={cityName} onChange={event => setCityName(event.target.value)} minLength={2} maxLength={80} required disabled={busy} placeholder="Ej.: Bucaramanga" />
         <label htmlFor="first-market-locality">Localidades o zonas</label>
-        <textarea id="first-market-locality" value={cityLocalities} onChange={event => setCityLocalities(event.target.value)} required disabled={busy} rows={6} placeholder="Cabecera, Centro, Norte" />
+        <textarea id="first-market-locality" value={cityLocalities} onChange={event => setCityLocalities(event.target.value)} required disabled={busy} rows={3} placeholder="Cabecera, Centro, Norte" />
         {cityLocalities && cityList.error && <p role="alert">{cityList.error}</p>}
         <button className="staff-button staff-button-primary" disabled={busy || !cityName.trim() || !cityList.valid}><Plus size={16} />Añadir y activar ciudad</button>
       </form>
@@ -81,7 +81,7 @@ export default function StaffLocations({ onReady, onAccessExpired }) {
           {cities.map(city => <option key={city.id} value={city.id}>{city.city}{city.active ? '' : ' (pendiente de activar)'}</option>)}
         </StyledSelect>
         <label htmlFor="new-market-locality">Localidades separadas por comas</label>
-        <textarea id="new-market-locality" value={locality} onChange={event => setLocality(event.target.value)} rows={6} required disabled={busy} />
+        <textarea id="new-market-locality" value={locality} onChange={event => setLocality(event.target.value)} rows={3} required disabled={busy} />
         {locality && localityList.error && <p role="alert">{localityList.error}</p>}
         <button className="staff-button staff-button-primary" disabled={busy || !selected || !localityList.valid}><Plus size={16} />Añadir localidades</button>
       </form>
@@ -114,13 +114,13 @@ export default function StaffLocations({ onReady, onAccessExpired }) {
     </section>}
     <div className="staff-location-list-heading"><h2>Ciudades configuradas</h2><button type="button" className="staff-button" onClick={load} disabled={busy}><RefreshCw size={15} />Actualizar</button></div>
     {busy && <p role="status">Cargando…</p>}
-    <div className="staff-location-list">{cities.map(city => <article key={city.id}>
-      <header><h3>{city.city}</h3><span className={`staff-badge ${city.active ? '' : 'staff-badge-muted'}`}>{city.active ? 'Activa' : 'Inactiva'}</span></header>
-      <p className="staff-item-detail">{city.localities.length} localidades disponibles{city.locality_details?.some(zone => !zone.active) ? ` · ${city.locality_details.filter(zone => !zone.active).length} retiradas` : ''}</p>
-      <ul>{city.localities.map(name => <li key={name}>{name}</li>)}</ul>
-      <button type="button" className="staff-button" disabled={busy} onClick={() => { setEditingCity(city.id); setEditName(city.city); setNewZone(''); setEditingZone(null); setNotice(''); setError(''); }}><Pencil size={15} />Editar {city.city}</button>
-      {city.active && <button type="button" className="staff-button" disabled={busy || activeCount <= 1} title={activeCount <= 1 ? 'Debe quedar al menos una ciudad activa' : undefined} onClick={() => save({ p_action: 'deactivate_city', p_city_id: city.id }, `${city.city} está desactivada. Se conservan sus usuarios y publicaciones.`)}><Pause size={16} />Desactivar {city.city}</button>}
-      {!city.active && <button type="button" className="staff-button" disabled={busy || !city.localities.length} onClick={() => save({ p_action: 'activate_city', p_city_id: city.id }, `${city.city} ya está disponible para publicar.`)}><Check size={16} />Activar {city.city}</button>}
-    </article>)}</div>
+    <div className="staff-location-list">{cities.map(city => <div key={city.id} className="staff-location-city-row"><details className="staff-location-city">
+      <summary><span><h3>{city.city}</h3><span className="staff-item-detail">{city.localities.length} localidades disponibles{city.locality_details?.some(zone => !zone.active) ? ` · ${city.locality_details.filter(zone => !zone.active).length} retiradas` : ''}</span></span><span className="staff-location-city-status"><span className={`staff-badge ${city.active ? '' : 'staff-badge-muted'}`}>{city.active ? 'Activa' : 'Inactiva'}</span><ChevronDown size={16} aria-hidden="true" /></span></summary>
+      <div className="staff-location-city-body"><ul>{city.localities.map(name => <li key={name}>{name}</li>)}</ul></div></details>
+      <div className="staff-location-city-actions">
+      <button type="button" className="staff-icon-button" aria-label={`Editar ${city.city}`} title={`Editar ${city.city}`} disabled={busy} onClick={() => { setEditingCity(city.id); setEditName(city.city); setNewZone(''); setEditingZone(null); setNotice(''); setError(''); }}><Pencil size={16} /></button>
+      {city.active && <button type="button" className="staff-icon-button" aria-label={`Desactivar ${city.city}`} disabled={busy || activeCount <= 1} title={activeCount <= 1 ? 'Debe quedar al menos una ciudad activa' : `Desactivar ${city.city}`} onClick={() => save({ p_action: 'deactivate_city', p_city_id: city.id }, `${city.city} está desactivada. Se conservan sus usuarios y publicaciones.`)}><Pause size={16} /></button>}
+      {!city.active && <button type="button" className="staff-icon-button" aria-label={`Activar ${city.city}`} title={`Activar ${city.city}`} disabled={busy || !city.localities.length} onClick={() => save({ p_action: 'activate_city', p_city_id: city.id }, `${city.city} ya está disponible para publicar.`)}><Check size={16} /></button>}
+    </div></div>)}</div>
   </section>;
 }

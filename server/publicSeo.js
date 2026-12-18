@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { ARTICLE_ID, SITE_URL, PUBLIC_INDEX_ENABLED, productPath } from '../src/seo/publicSite.js';
 import { metadataFor, organization } from '../src/seo/metadata.js';
 import { articleImage } from '../src/seo/articleImage.js';
-import {catalogPageRoute,catalogPageInfo,homeDiscoveryGroups,SEO_PAGE_SIZE} from '../src/seo/catalogDiscovery.js';
+import {catalogPageRoute,catalogPageInfo,SEO_PAGE_SIZE} from '../src/seo/catalogDiscovery.js';
 
 const text = value => String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const json = value => JSON.stringify(value).replace(/</g,'\\u003c');
@@ -14,8 +14,8 @@ export const isPublicSeoRoute = pathname => pathname==='/' || /^\/(producto|cate
 
 function renderArticleFaq(faq) {
   if (!Array.isArray(faq) || !faq.length) return '';
-  return `<section class="article-faq" data-seo-article-faq aria-label="Preguntas frecuentes">
-    <h3>Preguntas frecuentes</h3>${faq.map(({ question, answer }) =>
+  return `<section class="article-faq" data-seo-article-faq aria-label="Preguntas y respuestas frecuentes">
+    <h3>Preguntas y respuestas frecuentes</h3>${faq.map(({ question, answer }) =>
       `<details><summary>${text(question)}</summary><p>${text(answer)}</p></details>`).join('')}
   </section>`;
 }
@@ -63,13 +63,6 @@ function paginationHtml(pagination) {
    ${pagination.next?`<a rel="next" href="${text(pagination.next)}">Siguiente</a>`:''}</nav>`;
 }
 
-function homeDiscoveryHtml(data) {
-  const groups=homeDiscoveryGroups(data);
-  return groups.length?`<nav class="catalog-discovery" aria-label="Explorar catálogo"><h2>Explora Mercaremate</h2>
-   <div class="catalog-discovery-groups">${groups.map(({label,links})=>`<div><h3>${text(label)}</h3>
-    <ul>${links.map(link=>`<li><a href="${text(link.path)}">${text(link.label)}</a></li>`).join('')}</ul></div>`).join('')}</div></nav>`:'';
-}
-
 function landing(route,parsed) {
   const description=`Consulta publicaciones de ${route.label} en Mercaremate.`;
   const pagination=catalogPageInfo(parsed,route.items);
@@ -99,7 +92,7 @@ export function renderPublicSeo(template,page,indexEnabled=false) {
     ${page.graph?.map(item=>`<script data-public-seo-graph type="application/ld+json">${json(item)}</script>`).join('')??''}`;
   return template.replace(/<!-- seo:start -->[\s\S]*?<!-- seo:end -->/,()=>head)
     .replace('<div id="root"></div>',()=>`<div id="root"><main class="seo-initial">${page.content}</main></div>
-      <script id="public-seo-page" type="application/json">${json({path:page.path,filters:page.filters,label:page.label,links:page.links,homeLinks:page.homeLinks,pagination:page.pagination,seoItems:page.seoItems,article:page.seed,index,staticOnly:page.staticOnly,unavailable:page.unavailable})}</script>`);
+      <script id="public-seo-page" type="application/json">${json({path:page.path,filters:page.filters,label:page.label,links:page.links,pagination:page.pagination,seoItems:page.seoItems,article:page.seed,index,staticOnly:page.staticOnly,unavailable:page.unavailable})}</script>`);
 }
 
 export function makePublicSeo({url,key,template,indexEnabled=PUBLIC_INDEX_ENABLED,client}) {
@@ -149,8 +142,7 @@ export function makePublicSeo({url,key,template,indexEnabled=PUBLIC_INDEX_ENABLE
     }
    } else if(path==='/' || path.startsWith('/categoria/')||path.startsWith('/ciudad/')){
     if(path==='/'){
-     const homeLinks=await rpc('seo_home_links');
-     page={...metadataFor('/'),index:true,homeLinks,content:`<h1>Mercaremate</h1><p>${text(metadataFor('/').description)}</p>${homeDiscoveryHtml(homeLinks)}`,
+     page={...metadataFor('/'),index:true,content:`<h1>Mercaremate</h1><p>${text(metadataFor('/').description)}</p>`,
       graph:[organization,
        {'@context':'https://schema.org','@type':'WebSite',name:'Mercaremate',url:SITE_URL,inLanguage:'es-CO'}]};
     } else {

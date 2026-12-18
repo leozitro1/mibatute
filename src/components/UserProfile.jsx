@@ -2508,6 +2508,11 @@ export default function UserProfile({
     if (!reviewedId || isUserBlocked) return;
     setCalificarModal({ articuloId, article });
   };
+  const isActivePublication = article => normEstado(article?.estado || article?.status || "disponible") === "disponible"
+    && !isPublicationUnavailable(article, publicationNow) && !isProfileInventoryExhausted(article)
+    && !accountMarketPaused(user, publicationNow) && !archivedPublications?.has(String(getArticuloId(article)));
+  const activePublications = publications.map(getArtEffective).filter(article => (!donationView || !isVentaArticulo(article)) && isActivePublication(article));
+  const featuredPublications = activePublications.filter(article => article.is_featured).length;
   const pendingProfileRatings = section === 'reputacion' && ratingsLoaded ? [
     ...publications.map(getArtEffective).flatMap(article => {
       const articleId = getArticuloId(article);
@@ -3074,6 +3079,11 @@ export default function UserProfile({
 
               {activeTab === "publicaciones" && (
                 <>
+                  {archivedPublications && <p className="profile-publication-summary">
+                    {activePublications.length} {donationView ? (activePublications.length === 1 ? 'donación activa' : 'donaciones activas') : (activePublications.length === 1 ? 'publicación activa' : 'publicaciones activas')}
+                    <span aria-hidden="true"> · </span>
+                    {featuredPublications} {featuredPublications === 1 ? 'destacada' : 'destacadas'}
+                  </p>}
                   <ProfileListFilters archiveFilter donationOnly={donationView} value={offeredFilters} onChange={donationView ? changeDonationFilters : setPublicationFilters}
                     publicationAdministration={!donationView} count={filteredPublications.length} total={publications.length} />
                   {!archivedPublications ? (
@@ -3193,6 +3203,7 @@ export default function UserProfile({
 
                       return (
                         <article key={currentId || idx} data-profile-article-id={currentId}
+                          data-publication-active={isActivePublication(art) ? "true" : undefined}
                           data-profile-expired={isVencido ? 'true' : undefined}
                           data-pending-request={pendingRequest ? 'true' : undefined}
                           data-pending-rating={pendingRating ? 'true' : undefined}
@@ -3236,7 +3247,7 @@ export default function UserProfile({
                                 ? <button type="button" className="profile-row-primary" disabled={!isVenta && republishingId !== null}
                                     onClick={manage}>{isVenta ? 'Renovar' : republishingId === currentId ? 'Republicando…' : 'Republicar'}</button>
                                 : donationView && isReservado && canManage
-                                  ? <button type="button" className="profile-row-primary" onClick={manage}>Gestionar reserva</button>
+                                  ? <button type="button" className="profile-row-primary" onClick={manage}>Reserva</button>
                                   : canViewRequests
                                     ? <button type="button" className="profile-row-primary" onClick={manage}>Ver solicitudes</button>
                                     : editIsPrimary && <button type="button" className="profile-row-primary" onClick={edit}>Editar</button>}
@@ -3445,7 +3456,7 @@ export default function UserProfile({
                                 {isVenta && r?._chatStatus === 'pending' && <span>El chat se habilita cuando el vendedor aprueba la compra.</span>}
                               </div>
                             </div>
-                            <div id={panelId} className="profile-compact-actions profile-purchase-actions" aria-label="Acciones de la compra o solicitud">
+                            <div id={panelId} className={`profile-compact-actions profile-purchase-actions${donationView ? " profile-donation-actions" : ""}`} aria-label="Acciones de la compra o solicitud">
                               {!canceledPurchase && (pendingRating && !isUserBlocked
                                 ? <ProfileRatingAction rated={false} onClick={openRating} />
                                 : <button type="button" className="profile-row-primary" onClick={openRescate}>Ver artículo</button>)}

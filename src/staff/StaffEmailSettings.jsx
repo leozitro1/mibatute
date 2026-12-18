@@ -1,3 +1,4 @@
+import StaffSettingsPanel from './StaffSettingsPanel.jsx';
 import {useCallback,useEffect,useState} from 'react';
 import {Mail,RefreshCw,Save,Send} from 'lucide-react';
 import {staffClient,staffRpc} from './staffClient.js';
@@ -40,8 +41,8 @@ export default function StaffEmailSettings({onReady,onAccessExpired}){
    await load();onReady?.();setNotice(result.configured?`Aceptados por Resend: ${result.sent}. Fallidos o por comprobar: ${result.failed}.${result.digestError?' No se pudieron preparar los resúmenes.':''}`:result.error);
   }catch(err){setError(err.message);}finally{setBusy(false);}
  };
- return <section aria-labelledby="staff-email-title">
-  <div className="staff-location-list-heading"><h2 id="staff-email-title"><Mail size={19} aria-hidden="true"/> Correos de actividad</h2><button type="button" className="staff-button" disabled={busy} onClick={load}><RefreshCw size={15}/>Actualizar</button></div>
+ return <StaffSettingsPanel title="Correos de actividad" icon={Mail}>
+  <div className="staff-location-list-heading"><button type="button" className="staff-button" disabled={busy} onClick={load}><RefreshCw size={15}/>Actualizar</button></div>
   <p>Controla los avisos de la página. Registro, activación y recuperación de contraseña se gestionan aparte en Supabase y comparten la cuota de Resend.</p>
   <p>El interruptor controla qué avisos se guardan. El envío también requiere que el servidor tenga sus credenciales y el programador configurados.</p>
   <button type="button" className="staff-button" disabled={busy} onClick={checkDelivery}><RefreshCw size={15}/>Comprobar configuración de envío</button>
@@ -55,20 +56,26 @@ export default function StaffEmailSettings({onReady,onAccessExpired}){
   {form&&<form onSubmit={save}>
    <fieldset disabled={busy} className="staff-email-controls">
     <label><input type="checkbox" checked={form.enabled} onChange={event=>change({enabled:event.target.checked})}/> Activar correos de actividad</label>
-    <label htmlFor="email-daily-limit">Tope de avisos en cualquier período de 24 horas (1–80)</label>
-    <input id="email-daily-limit" type="number" min="1" max="80" step="1" required value={form.daily_limit} onChange={event=>change({daily_limit:event.target.value})}/>
+    <div className="staff-email-field"><label htmlFor="email-daily-limit">Tope de avisos en cualquier período de 24 horas (1–80)</label>
+    <input id="email-daily-limit" type="number" min="1" max="80" step="1" required value={form.daily_limit} onChange={event=>change({daily_limit:event.target.value})}/></div>
     <p>Recomendado para pruebas: 50. Este contador no incluye los correos de autenticación. Dejar margen no garantiza que la cuenta nunca alcance el límite global del proveedor.</p>
     <p>Despacho inmediato desactivado. Los avisos se procesan con el programador existente o desde este panel.</p>
-    <label>Hora del resumen de mensajes (Colombia) <input type="time" required value={(form.messages_at||'19:00').slice(0,5)} onChange={event=>change({messages_at:event.target.value})}/></label>
+    <div className="staff-email-schedule"><label>Hora del resumen de mensajes (Colombia) <input type="time" required value={(form.messages_at||'19:00').slice(0,5)} onChange={event=>change({messages_at:event.target.value})}/></label>
     <label>Hora de los recordatorios (Colombia) <input type="time" required value={(form.expiry_at||'09:00').slice(0,5)} onChange={event=>change({expiry_at:event.target.value})}/></label>
-    <label>Días de anticipación <input type="number" min="1" max="30" required value={form.expiry_days??3} onChange={event=>change({expiry_days:event.target.value})}/></label>
-    {EMAIL_EVENTS.map(([key,title,description])=><label className="staff-email-option" key={key}><input type="checkbox" checked={!!form.events[key]} disabled={key==='credits_purchase'} onChange={event=>change({events:{...form.events,[key]:event.target.checked}})}/><span><strong>{title}</strong><small>{description}</small></span></label>)}
+    <label>Días de anticipación <input type="number" min="1" max="30" required value={form.expiry_days??3} onChange={event=>change({expiry_days:event.target.value})}/></label></div>
+    <div className="staff-email-options">{EMAIL_EVENTS.map(([key,title,description])=><label className="staff-email-option" key={key}><input type="checkbox" checked={!!form.events[key]} disabled={key==='credits_purchase'} onChange={event=>change({events:{...form.events,[key]:event.target.checked}})}/><span><strong>{title}</strong><small>{description}</small></span></label>)}</div>
     <p>Desactivar una opción descarta sus avisos pendientes. Al reactivarla solo se consideran eventos nuevos. Los pendientes vencen a las 24 horas. Un envío que ya comenzó puede completarse.</p>
     <button className="staff-button staff-button-primary" disabled={!dirty}><Save size={16}/>Guardar configuración</button>
    </fieldset>
   </form>}
-  {data&&<><div className="staff-summary"><div><span>Intentos en 24 h</span><strong>{data.attempts24h} / {data.settings.daily_limit}</strong></div><div><span>Aceptados por Resend en 24 h</span><strong>{data.sent24h}</strong></div><div><span>Pendientes</span><strong>{data.pending}</strong></div><div><span>Fallidos en 24 h</span><strong>{data.rejected24h??0}</strong></div><div><span>Inciertos en 24 h</span><strong>{data.uncertain24h??0}</strong></div></div>
+  {data&&<><dl className="staff-email-metrics" aria-label="Actividad de correos">
+    <div><dt>Intentos · 24 h</dt><dd>{data.attempts24h} <small>/ {data.settings.daily_limit}</small></dd></div>
+    <div data-tone="success"><dt>Aceptados · 24 h</dt><dd>{data.sent24h}</dd></div>
+    <div><dt>Pendientes</dt><dd>{data.pending}</dd></div>
+    <div data-tone="error"><dt>Fallidos · 24 h</dt><dd>{data.rejected24h??0}</dd></div>
+    <div data-tone="warning"><dt>Inciertos · 24 h</dt><dd>{data.uncertain24h??0}</dd></div>
+  </dl>
   <p>El programador comprueba la cola y los resúmenes cada 15 minutos. Cada ejecución envía hasta 3 correos. Requiere configurar y habilitar el servidor al publicar. Sin consultas periódicas desde tu navegador. Los errores de cuota o credenciales pausan los avisos; una entrega incierta no se reenvía automáticamente.</p>
   <button type="button" className="staff-button" onClick={dispatch} disabled={busy||dirty||!data.settings.enabled||!data.pending||deliveryStatus?.manualReady===false}><Send size={16}/>Procesar hasta 3 pendientes</button></>}
- </section>;
+ </StaffSettingsPanel>;
 }

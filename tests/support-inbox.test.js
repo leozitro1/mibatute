@@ -310,3 +310,23 @@ test('staff case filters count and paginate the entire matching inbox and preser
   await as(null);await assert.rejects(rpc('support_inbox',[true,'',1,'all']),/permission denied/);
  }finally{await db.close();}
 });
+
+test('staff quick filters prioritize unanswered and apply ordering before pagination',async()=>{
+ const {db,as,rpc}=await fixture();
+ try {
+  await db.exec('alter table public.support_threads add column closed_at timestamptz;');
+  await db.exec(await readFile(new URL('../supabase/migrations/20270127000000_support_quick_filters.sql',import.meta.url),'utf8'));
+  for(let n=0;n<25;n++)await db.query(
+   "insert into public.support_threads(id,user_id,subject,last_author,last_user_seq,updated_at,closed_at) values($1,$2,'Caso',$3,1,now()+$4*interval '1 minute',$5)",
+   [id(3000+n),id(1),n<22?'user':'staff',n,n===21?new Date().toISOString():null]);
+  await as(3,'aal2');
+  const priority=await rpc('support_inbox',[true,'',1,'all','priority']);
+  assert.equal(priority.total,25);assert.ok(priority.rows.every(row=>row.unanswered));
+  const unanswered=await rpc('support_inbox',[true,'',2,'all','unanswered']);
+  assert.equal(unanswered.total,21);assert.equal(unanswered.rows.length,1);
+  assert.equal((await rpc('support_inbox',[true,'',1,'all','oldest'])).rows[0].id,id(3000));
+  assert.equal((await rpc('support_inbox',[true,'',1,'all','recent'])).rows[0].id,id(3024));
+  assert.equal((await rpc('support_inbox',[true,'',1,'all','unread'])).total,25);
+  await as(1);await assert.rejects(rpc('support_inbox',[true,'',1,'all','priority']),/autorizado/);
+ } finally {await db.close();}
+});

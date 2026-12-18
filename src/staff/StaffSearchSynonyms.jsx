@@ -35,12 +35,12 @@ export default function StaffSearchSynonyms() {
     finally { setBusy(false); }
   }
   return <StaffSettingsPanel title="Sinónimos del buscador" icon={Search}>
-    <form onSubmit={save} className="staff-settings-stack">
+    <form onSubmit={save} className="staff-settings-stack staff-synonym-form">
       <label className="staff-settings-field">Grupo<select value={draft.id || ''} onChange={event=>choose(event.target.value)} disabled={busy}>
         <option value="">Nuevo grupo</option>
         {groups.map(group=><option key={group.id} value={group.id}>{group.terms.join(' / ')}{group.active?'':' (inactivo)'}</option>)}
       </select></label>
-      <label className="staff-settings-field">Términos, uno por línea<textarea required rows={4} value={draft.terms} maxLength={567}
+      <label className="staff-settings-field">Términos, uno por línea<textarea required rows={3} value={draft.terms} maxLength={567}
         disabled={busy} onChange={event=>setDraft({...draft,terms:event.target.value})}/></label>
       <div className="staff-settings-actions">
         <label className="staff-settings-check"><input type="checkbox" disabled={busy} checked={draft.active} onChange={event=>setDraft({...draft,active:event.target.checked})}/> Grupo activo</label>

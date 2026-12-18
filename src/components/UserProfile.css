@@ -574,9 +574,40 @@
 .member-section-heading { margin: 0 0 14px; color: var(--brand-dark); font-size: clamp(19px, 2vw, 24px); font-weight: 720; letter-spacing: -.02em; }
 .member-mobile-nav, .member-mobile-identity { display: none; }
 .navbar-profile-identity .member-mobile-identity { display: block; font-size: 14px; font-weight: 700; color: var(--brand-dark); }
-.member-donation-nav { display: flex; flex-wrap: wrap; gap: 6px; }
-.member-donation-nav button, .member-reputation-detail .reputation-roles button, .member-privacy-links a { min-height: 44px; padding: 8px 12px; border: 1px solid var(--member-border); border-radius: 8px; }
-.member-donation-nav button[aria-pressed=true], .member-reputation-detail .reputation-roles button[aria-pressed=true] { background: var(--brand-light); color: var(--brand-dark); font-weight: 650; }
+.member-donation-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: min(100%, 420px);
+  padding: 4px;
+  margin-bottom: 8px;
+  border: 1px solid var(--member-border);
+  border-radius: 10px;
+  background: var(--page-background);
+}
+.member-donation-nav > button {
+  min-width: 0;
+  width: 100%;
+  min-height: 38px;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--text-muted);
+}
+.member-donation-nav > button[aria-pressed=true] {
+  font-weight: 700;
+  border-color: #c9dfcf;
+  background: var(--brand-light);
+  color: var(--brand-green);
+}
+@media (max-width: 767px) {
+  .member-donation-nav > button { font-size: 11px; padding-inline: 5px; }
+}
+.member-reputation-detail .reputation-roles button, .member-privacy-links a { min-height: 44px; padding: 8px 12px; border: 1px solid var(--member-border); border-radius: 8px; }
+.member-reputation-detail .reputation-roles button[aria-pressed=true] { background: var(--brand-light); color: var(--brand-dark); font-weight: 650; }
 .member-privacy-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .member-privacy-links a { display: inline-flex; align-items: center; }
 .member-reputation { display: flex; align-items: center; gap: 8px; }
@@ -623,6 +654,15 @@
   background: #fff;
   border: 1px solid var(--profile-row-line);
   border-radius: 10px;
+}
+.profile-publication-summary {
+  margin: -6px 0 6px;
+  font-size: .75rem;
+  color: var(--text-muted);
+}
+.profile-publication-accordion[data-publication-active=true] {
+  background: #f0f8f2;
+  border-color: #c9dfcf;
 }
 .profile-compact-row:focus-visible { outline: 2px solid var(--brand-green); outline-offset: 2px; }
 .profile-compact-row[data-purchase-canceled=true] {
@@ -1023,7 +1063,77 @@
 .profile-row-message.profile-purchase-action { color:var(--brand-green); min-height:44px; padding-inline:10px; }
 .profile-row-message.profile-purchase-action:hover { background:var(--brand-light); }
 
-.profile-donation-actions { gap:6px; }
-.profile-donation-actions .profile-row-menu > summary { min-height:44px; padding-inline:10px; color:var(--brand-green); }
+.profile-donation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: none;
+}
+.profile-donation-actions > :is(button, .profile-row-menu) {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 100%;
+}
+.profile-donation-actions > button,
+.profile-donation-actions .profile-row-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.profile-donation-actions > .profile-row-primary {
+  background: var(--brand-light);
+  border-color: #c9dfcf;
+  color: var(--brand-green);
+}
+.profile-donation-actions .profile-row-menu > summary {
+  color: var(--brand-green);
+}
 .profile-donation-actions .profile-row-menu[open] > summary,
-.profile-donation-actions .profile-row-menu > summary:hover { background:var(--brand-light); }
+.profile-donation-actions .profile-row-menu > summary:hover { background: var(--brand-light); }
+@media (max-width: 767px) {
+  .profile-publication-accordion[data-expanded=true] > .profile-donation-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    width: 100%;
+    gap: 5px;
+  }
+  .profile-donation-actions > button,
+  .profile-donation-actions .profile-row-menu > summary {
+    min-height: 34px;
+    min-width: 34px;
+    padding-inline: 8px;
+    font-size: 11px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .mb-design-preview .user-profile:has(.member-panel[data-member-section=buzon]) {
+    max-width: 1320px;
+  }
+  .member-message-grid:not([hidden]) {
+    grid-template-columns: clamp(220px, 29%, 290px) minmax(0, 1fr);
+  }
+}
+
+.user-conversations-list li > .user-conversation-security {
+  align-self: center;
+  justify-self: end;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 9px;
+  color: var(--brand-green);
+  background: var(--brand-light);
+}

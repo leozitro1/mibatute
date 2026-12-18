@@ -30,7 +30,7 @@ test('location must belong to its city and later validation cannot skip an earli
 
 test('the optional FAQ step keeps the same draft for review and accepts five complete questions',()=>{
  const draft=data();
- assert.deepEqual(PUBLICATION_STEPS.map(step=>step.label),['Tipo','Fotos','Artículo','Ubicación','Preguntas frecuentes','Revisión']);
+ assert.deepEqual(PUBLICATION_STEPS.map(step=>step.label),['Tipo','Fotos','Artículo','Ubicación','Preguntas y respuestas frecuentes','Revisión']);
  assert.equal(publicationStepError(4,draft),'');
  const faq=FAQ_SUGGESTIONS.slice(0,4).map(question=>({question,answer:'  Sí.  '}));
  faq.push({question:'  ¿Se puede desarmar?  ',answer:'Sí, por partes.'});

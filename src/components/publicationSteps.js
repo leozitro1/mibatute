@@ -9,7 +9,7 @@ export const PUBLICATION_STEPS = [
   { label:'Fotos', title:'Muéstralo tal como está', hint:'Agrega entre 1 y 4 fotos reales. La primera será la portada. No incluyas datos de contacto.' },
   { label:'Artículo', title:'Cuéntanos qué vas a publicar', hint:'Describe su estado con honestidad, especialmente si tiene daños o sirve para repuestos.' },
   { label:'Ubicación', title:'¿Dónde se puede recoger?', hint:'Publicamos ciudad, localidad y la referencia general que agregues. La dirección exacta se acuerda después por el chat.' },
-  { label:'Preguntas frecuentes', title:'Preguntas frecuentes', hint:'Paso opcional' },
+  { label:'Preguntas y respuestas frecuentes', title:'Preguntas y respuestas frecuentes', hint:'Paso opcional' },
   { label:'Revisión', title:'Revisa antes de publicar', hint:'Comprueba las fotos, los datos y si tu publicación requiere un crédito.' },
 ];
 

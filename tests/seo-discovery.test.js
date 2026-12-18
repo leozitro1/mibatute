@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {join} from 'node:path';
 import {PGlite} from '@electric-sql/pglite';
 import {makePublicSeo} from '../server/publicSeo.js';
-import {catalogPageRoute,homeDiscoveryGroups} from '../src/seo/catalogDiscovery.js';
+import {catalogPageRoute} from '../src/seo/catalogDiscovery.js';
 import {prepareSeoShell} from '../scripts/build-seo.mjs';
 
 test('build leaves the root available for the server rewrite and marks the shell noindex',async()=>{
@@ -29,7 +29,6 @@ test('canonical catalog paths reject filters, malformed pages and extra segments
  assert.equal(catalogPageRoute('/ciudad/bogota/pagina/1').explicitFirst,true);
  for(const path of ['/ciudad/bogota/pagina/0','/ciudad/bogota/pagina/02','/categoria/a/b/c','/ciudad/bogota/pagina/-1'])
   assert.equal(catalogPageRoute(path),null);
- assert.equal(homeDiscoveryGroups({cities:[{path:'//evil.test',label:'No'}]}).length,0);
 });
 
 test('forward migration discovers active cities and paginates only public inventory',async()=>{
@@ -109,8 +108,8 @@ test('server emits initial links, self-canonicals, 404 and first-page redirects'
   await handler({method:'GET',url},res);return {status:res.statusCode,headers,body};};
  const home=await get('/');
  assert.match(home.body,/<h1>Mercaremate<\/h1>/);
- assert.match(home.body,/<a href="\/ciudad\/bogota">Bogotá<\/a>/);
- assert.match(home.body,/<a href="\/categoria\/hogar">Hogar<\/a>/);
+ assert.doesNotMatch(home.body,/Explora Mercaremate|aria-label="Explorar catálogo"/);
+
  const first=await get('/ciudad/bogota');
  assert.match(first.body,/href="\/ciudad\/bogota\/pagina\/2"/);
  const second=await get('/ciudad/bogota/pagina/2');
