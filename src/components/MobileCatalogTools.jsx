@@ -37,6 +37,7 @@ export default function MobileCatalogTools({ search, onSearch, value, onChange, 
     row.scrollTo({left:value.subcategory && active ? Math.max(0,active.offsetLeft-(row.clientWidth-active.offsetWidth)/2) : 0,behavior:'smooth'});
   },[value.category,value.subcategory]);
 
+  const filterButton = <button type="button" className="mobile-catalog-filter-button" onClick={showFilters} aria-haspopup="dialog"><SlidersHorizontal size={17} aria-hidden="true" />Filtros{chips.length > 0 && <span>{chips.length}</span>}</button>;
   const priceError=catalogPriceError(draft);
   const searchForm = <div className="relative" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setSearchFocused(false);}}>
       <form role="search" onSubmit={event => {event.preventDefault();rememberSearch(search);setSearchFocused(false);searchInput.current?.blur();onSubmitSearch?.();}} className="mobile-catalog-search">
@@ -58,6 +59,7 @@ export default function MobileCatalogTools({ search, onSearch, value, onChange, 
       <button type="button" className="mobile-catalog-location" onClick={showFilters} aria-haspopup="dialog">
         <MapPin size={15} aria-hidden="true" /><span>{value.city}{value.city!==ALL_CITIES&&(value.locality !== 'Todas' ? ` · ${value.locality}` : ' · Todas las localidades')}</span><ChevronDown size={14} aria-hidden="true" />
       </button>
+        {filterAccessory && filterButton}
         {filterAccessory}
       </div>
       {!filterAccessory && <div className="mobile-catalog-kinds" role="group" aria-label="Tipo de artículo">
@@ -78,12 +80,12 @@ export default function MobileCatalogTools({ search, onSearch, value, onChange, 
         {selectedSubcategories.map(subcategory => <button key={subcategory} type="button" aria-pressed={value.subcategory === subcategory}
           onClick={() => onChange(patchMobileFilters(value,{subcategory}))}>{subcategory}</button>)}
       </div>}
-      <div className="mobile-catalog-actions">
-        <button type="button" className="mobile-catalog-filter-button" onClick={showFilters} aria-haspopup="dialog"><SlidersHorizontal size={17} aria-hidden="true" />Filtros{chips.length > 0 && <span>{chips.length}</span>}</button>
+      {(!filterAccessory || chips.length > 0) && <div className="mobile-catalog-actions">
+        {!filterAccessory && filterButton}
         {chips.length > 0 && <div className="mobile-catalog-chips" role="group" aria-label="Filtros aplicados">
           {chips.map(chip => <button key={chip.key} type="button" aria-label={`Quitar filtro: ${chip.label}`} onClick={() => onChange(patchMobileFilters(value,chip.patch))}>{chip.label}<X size={14} aria-hidden="true" /></button>)}
         </div>}
-      </div>
+      </div>}
     </section>
 
     <dialog ref={dialog} className="mobile-catalog-sheet" aria-labelledby={titleId}

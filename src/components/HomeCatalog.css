@@ -567,3 +567,12 @@
     font-size: .875rem;
   }
 }
+
+@media (max-width: 767px) {
+  .catalog-mobile-filter-row { gap: 5px; }
+  .catalog-mobile-filter-row .mobile-catalog-location { flex: 1 1 0; min-width: 0; padding-inline: 6px; }
+  .catalog-mobile-filter-row .mobile-catalog-location span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .catalog-mobile-filter-row .mobile-catalog-filter-button { min-height: 40px; padding: 5px 8px; gap: 4px; font-size: 12px; }
+  .catalog-mobile-filter-row .catalog-saves--favorites { flex-shrink: 0; margin-inline-start: 0; }
+  .catalog-mobile-filter-row .catalog-saves > summary { min-width: 40px; min-height: 40px; padding-inline: 7px; }
+}

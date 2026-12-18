@@ -1137,3 +1137,36 @@
   color: var(--brand-green);
   background: var(--brand-light);
 }
+
+.member-center .member-favorites-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 16px;
+  text-align: center;
+  border: 1px solid var(--border-neutral);
+  border-radius: 12px;
+  background: var(--page-background);
+}
+.member-favorites-empty-icon { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--brand-light); color: var(--brand-green); }
+.member-favorites-empty h3 { color: var(--brand-dark); font-size: 16px; font-weight: 650; }
+.member-favorites-empty p { max-width: 270px; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.member-center .member-favorites-empty .member-favorites-explore { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 6px 14px; margin-top: 4px; border-radius: 8px; border: 1px solid #c9dfcf; background: var(--brand-light); color: var(--brand-green); font-weight: 650; font-size: 12px; }
+.member-center .member-favorites > ul:empty { display: none; }
+.member-center .member-favorites .catalog-saved-item { background: var(--card-background); transition: border-color .15s; }
+.member-center .member-favorites .catalog-saved-item:hover { border-color: #c9dfcf; }
+
+.member-publication-heading { display:flex; align-items:baseline; gap:6px; position:relative; }
+.member-publication-help { position:relative; }
+.member-publication-help > summary { display:grid; place-items:center; width:30px; height:30px; color:var(--brand-green); cursor:pointer; list-style:none; border-radius:8px; }
+.member-publication-help > summary::-webkit-details-marker { display:none; }
+.member-publication-help > summary:hover, .member-publication-help[open] > summary { background:var(--brand-light); }
+.member-publication-help-content { position:absolute; top:calc(100% + 4px); left:0; z-index:8; width:min(300px,calc(100vw - 48px)); padding:12px; background:var(--card-background); border:1px solid #c9dfcf; border-radius:10px; box-shadow:0 6px 20px rgb(18 61 43 / 12%); font-size:12px; line-height:1.45; color:var(--text-muted); }
+.member-publication-help-content h3 { font-size:14px; font-weight:650; color:var(--brand-dark); margin-bottom:5px; }
+.member-publication-help-content ul { display:grid; gap:6px; margin-block:8px; }
+.member-publication-help-content strong { color:var(--brand-dark); }
+.member-publication-help-content .member-data-button { min-height:36px; font-size:12px; }
+@media (max-width:767px) {
+  .member-publication-help { position:static; }
+  .member-publication-help-content { left:0; top:100%; }
+}

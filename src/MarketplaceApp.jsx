@@ -2053,10 +2053,16 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     return (
       <>
         {favoritesLoading ? <p role="status">Cargando favoritos…</p>
-          : !favoriteReadFailure && <p>{uidForFavorites
+          : !favoriteReadFailure && (!inProfile || visibleFavorites.length > 0) && <p>{uidForFavorites
             ? `${visibleFavorites.length} ${visibleFavorites.length === 1 ? 'artículo guardado' : 'artículos guardados'}`
             : `${favorites.length}/${FAVORITES_LIMIT} guardados en este navegador`}</p>}
-        {!favoritesLoading && !favoriteReadFailure && !visibleFavorites.length && <p>Guarda artículos con el corazón.</p>}
+        {!favoritesLoading && !favoriteReadFailure && !visibleFavorites.length && (inProfile ?
+          <div className="member-favorites-empty">
+            <span className="member-favorites-empty-icon"><Heart size={28} aria-hidden="true" /></span>
+            <h3>Tus favoritos estarán aquí</h3>
+            <p>Guarda los artículos que te gusten para encontrarlos fácilmente después.</p>
+            <a href="/" className="member-favorites-explore">Ver publicaciones</a>
+          </div> : <p>Guarda artículos con el corazón.</p>)}
         {favoriteReadFailure && <p role="alert">{favoriteReadFailure} <button type="button"
           onClick={() => void refreshFavorites(uidForFavorites)}>Reintentar</button></p>}
         <ul>

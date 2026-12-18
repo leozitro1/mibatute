@@ -97,3 +97,17 @@
   .staff-synonym-form, .staff-package-statistics > li { grid-template-columns:1fr; }
   .staff-settings-body .staff-settings-fields .staff-settings-number { flex-basis: calc(50% - 5px); }
 }
+
+.staff-synonym-form small { font-weight: 400; }
+.staff-synonym-preview { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.staff-synonym-preview span { padding: 4px 10px; border-radius: 16px; background: var(--brand-light); color: var(--brand-dark); overflow-wrap: anywhere; }
+.staff-synonym-list { display: grid; gap: 8px; min-width: 0; }
+.staff-synonym-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid var(--border-neutral); overflow-wrap: anywhere; }
+.staff-synonym-row strong { color: var(--brand-dark); }
+.staff-synonym-row .staff-button { flex-shrink: 0; }
+.staff-synonym-row > div:first-child { min-width: 0; }
+.staff-synonym-actions { display: flex; gap: 5px; flex-shrink: 0; }
+.staff-synonym-actions .staff-button { display: inline-flex; align-items: center; justify-content: center; width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; }
+.staff-synonym-toggle.is-active { background: var(--brand-light); color: var(--brand-dark); border-color: var(--brand-green); }
+.staff-synonym-delete { color: #a33131; }
+.staff-synonym-search { max-width: none; }

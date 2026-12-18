@@ -2513,6 +2513,14 @@ export default function UserProfile({
     && !accountMarketPaused(user, publicationNow) && !archivedPublications?.has(String(getArticuloId(article)));
   const activePublications = publications.map(getArtEffective).filter(article => (!donationView || !isVentaArticulo(article)) && isActivePublication(article));
   const featuredPublications = activePublications.filter(article => article.is_featured).length;
+  const openPurchases = rescatesSorted.filter(row => isVentaArticulo(row.articulo)
+    && !row.purchaseArchived && !row.purchaseArchiveKey && !row.purchaseCanceled
+    && !saleCancellation(row) && row._chatStatus !== 'closed'
+    && normEstado(row.articulo?.estado || row.articulo?.status) !== 'entregado');
+  const activePurchaseCount = openPurchases.filter(row =>
+    row._purchaseRequest?.outcome === 'accepted' || row._chatStatus === 'open').length;
+  const pendingPurchaseSummaryCount = openPurchases.filter(row =>
+    row._purchaseRequest?.outcome === 'pending' || row._chatStatus === 'pending').length;
   const pendingProfileRatings = section === 'reputacion' && ratingsLoaded ? [
     ...publications.map(getArtEffective).flatMap(article => {
       const articleId = getArticuloId(article);
@@ -2658,7 +2666,21 @@ export default function UserProfile({
             </div>
           </nav>
           <section className="member-panel" data-member-section={section} aria-labelledby="member-section-heading">
-            <h2 id="member-section-heading" ref={sectionHeadingRef} tabIndex={-1} className="member-section-heading">{caption}</h2>
+            <div className={section === 'publicaciones' ? 'member-publication-heading' : undefined}>
+              <h2 id="member-section-heading" ref={sectionHeadingRef} tabIndex={-1} className="member-section-heading">{caption}</h2>
+              {section === 'publicaciones' && <details className="member-publication-help">
+                <summary aria-label="Ayuda sobre créditos para publicaciones" title="Ayuda sobre créditos"><CircleHelp size={20} aria-hidden="true" /></summary>
+                <div className="member-publication-help-content">
+                  <h3>¿Cómo conseguir más créditos?</h3>
+                  <p>Usa tus créditos para publicar más, renovar o destacar tus artículos.</p>
+                  <ul>
+                    <li><strong>Invita y gana.</strong> Recibe un crédito por cada persona que se registre con tu enlace y confirme su correo, hasta el límite del programa.</li>
+                    <li><strong>Recargas.</strong> Consulta los paquetes y la disponibilidad de recargas en Mis créditos.</li>
+                  </ul>
+                  <button type="button" className="member-data-button" onClick={() => selectSection('creditos', true)}>Ir a Mis créditos</button>
+                </div>
+              </details>}
+            </div>
             {donationView && <div role="group" aria-label="Donaciones" className="member-donation-nav">
               <button type="button" aria-pressed={section === 'donaciones'} onClick={() => selectSection('donaciones')}>Mis donaciones ofrecidas</button>
               <button type="button" aria-pressed={section === 'postulaciones'} onClick={() => selectSection('postulaciones')}>Mis postulaciones</button>
@@ -3288,6 +3310,11 @@ export default function UserProfile({
 
               {activeTab === "rescates" && (
                 <>
+                  {!donationView && !cargandoRescates && !rescatesError && <p className="profile-publication-summary">
+                    {activePurchaseCount} {activePurchaseCount === 1 ? 'compra activa' : 'compras activas'}
+                    <span aria-hidden="true"> · </span>
+                    {pendingPurchaseSummaryCount} {pendingPurchaseSummaryCount === 1 ? 'solicitud pendiente' : 'solicitudes pendientes'}
+                  </p>}
                   <ProfileListFilters archiveFilter donationOnly={donationView} value={purchaseFilters} onChange={donationView ? changeDonationFilters : setRescateFilters} rescates
                     count={filteredRescates.length} total={rescatesSorted.length} />
 
