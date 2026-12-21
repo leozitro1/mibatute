@@ -279,7 +279,9 @@ export default function ProductCard({
             className={`px-3 py-1 rounded-md text-xs font-bold transition ${
               isDisabled
                 ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed"
-                : "text-forest-green border border-forest-green hover:bg-forest-green hover:text-white"
+                : modeNorm === "donacion" && !isReserved
+                  ? "product-donation-want border"
+                  : "text-forest-green border border-forest-green hover:bg-forest-green hover:text-white"
             }`}
             title={
               isUserBlocked

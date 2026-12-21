@@ -576,3 +576,14 @@
   .catalog-mobile-filter-row .catalog-saves--favorites { flex-shrink: 0; margin-inline-start: 0; }
   .catalog-mobile-filter-row .catalog-saves > summary { min-width: 40px; min-height: 40px; padding-inline: 7px; }
 }
+
+.home-catalog .product-card-actions .product-donation-want {
+  background: #f0e6fa;
+  color: #70439a;
+  border-color: #ddc9ef;
+}
+.home-catalog .product-card-actions .product-donation-want:hover {
+  background: #e5d3f5;
+  color: #5d3285;
+  border-color: #c9ade4;
+}
