@@ -26,3 +26,25 @@
 .member-center .profile-list-filters input[type=search] { background: #f7f8fa; }
 .member-center .profile-list-reset { min-height: 44px; }
 .member-center .profile-list-filters .profile-list-summary { min-height: 24px; }
+
+.profile-list-summary .profile-type-legend { margin: 0; flex-wrap: wrap; gap: 5px; }
+.profile-list-filters .profile-list-summary:has(.profile-type-legend) { gap: 10px; flex-wrap: wrap; }
+
+@media (max-width: 1023px) {
+  .profile-list-filters[data-has-featured=true] .profile-list-summary:has(.profile-type-legend) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 1023px) {
+  .profile-list-filters[data-has-featured=true] .profile-list-toolbar:has(.profile-type-legend) .profile-list-featured {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    min-height: 30px;
+  }
+  .member-panel[data-member-section=publicaciones] .profile-list-summary:has(.profile-type-legend) {
+    white-space: normal;
+  }
+}

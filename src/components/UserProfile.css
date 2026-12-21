@@ -1170,3 +1170,16 @@
   .member-publication-help { position:static; }
   .member-publication-help-content { left:0; top:100%; }
 }
+
+.profile-type-chip[data-type="Venta"] {
+  background: #e2efff;
+  color: #235a96;
+  box-shadow: inset 0 0 0 1px #bed7f2;
+}
+.profile-type-chip[data-type="Donación"] {
+  background: #f0e6fa;
+  color: #70439a;
+  box-shadow: inset 0 0 0 1px #ddc9ef;
+}
+
+.profile-type-legend { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; }

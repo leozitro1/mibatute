@@ -941,7 +941,7 @@ function ProfileAccordionToggle({ photo, title, price, typeLabel, statusLabel, s
         <strong className="profile-publication-toggle-title">{title}</strong>
         {featured && <span className="sr-only">Destacada</span>}
         <span className="profile-publication-toggle-badges">
-          <span className="profile-type-chip">{typeLabel}</span>
+          <span className="profile-type-chip" data-type={typeLabel}>{typeLabel}</span>
           <span className="profile-state-chip" data-state={status}>{statusLabel}</span>
           {activityLabel && <span className="profile-toggle-attention">{activityLabel}</span>}
         </span>
@@ -3243,7 +3243,7 @@ export default function UserProfile({
                               <span className="profile-state-chip" data-state={badgeStatus}>
                                 {statusLabel}
                               </span>
-                              <span className="profile-type-chip">{tipoUI.label}</span>
+                              <span className="profile-type-chip" data-type={tipoUI.label}>{tipoUI.label}</span>
                               {isFeatured && <span className="profile-feature-chip">Destacada</span>}
                             </div>
                             <div className="profile-row-metadata">
@@ -3465,7 +3465,7 @@ export default function UserProfile({
                                 <strong className="profile-row-price">{articleValue}</strong>
                                 {canceledPurchase ? <span className="profile-state-chip" data-state="cancelado">Cancelada</span>
                                   : !rejectedRescate && <span className="profile-state-chip" data-state={estado}>{statusUI.label}</span>}
-                                <span className="profile-type-chip">{tipoUI.label}</span>
+                                <span className="profile-type-chip" data-type={tipoUI.label}>{tipoUI.label}</span>
                                 {!isVenta && String(ganadorId || "") === String(user?.id || "") && (estado === "reservado" || estado === "entregado") && (
                                   <span className="profile-state-chip profile-recipient-chip" data-state="disponible">{isEntregadoRescate ? '¡Recibiste esto!' : '¡Fuiste elegido!'}</span>
                                 )}

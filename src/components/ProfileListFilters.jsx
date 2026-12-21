@@ -35,7 +35,11 @@ export default function ProfileListFilters({ value, onChange, rescates = false, 
           Solo destacados
         </label>}
         <div className="profile-list-summary">
-
+        {publicationAdministration && <div className="profile-type-legend" aria-label="Tipos de publicación">
+          <span className="profile-type-chip" data-type="Donación">Donación</span>
+          <span className="profile-type-chip" data-type="Venta">Venta</span>
+          <span className="profile-feature-chip">Destacada</span>
+        </div>}
         <span aria-live="polite" className="text-xs text-gray-500">{count} de {total} {salesStates ? 'operaciones' : 'artículos'}</span>
         {active && <button type="button" onClick={() => onChange({ ...defaults })}
           className="profile-list-reset inline-flex items-center gap-1.5 text-xs font-semibold text-forest-green" title="Limpiar filtros"><RotateCcw size={14} />Limpiar</button>}
