@@ -1,7 +1,15 @@
-.app-update-banner { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left)); background: #fb8500; color: #301900; }
-.app-update-banner > svg { flex-shrink: 0; }
-.app-update-banner > div { flex: 1; min-width: 0; }
-.app-update-banner strong { font-size: 13px; font-weight: 700; }
-.app-update-banner p { margin-top: 3px; font-size: 12px; line-height: 1.4; }
-.app-update-banner button { flex-shrink: 0; max-width: 112px; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid #301900; background: #fff5e7; color: #301900; font-size: 12px; font-weight: 700; line-height: 1.4; }
-.app-update-banner button:focus-visible { outline: 2px solid #301900; outline-offset: 3px; }
+.app-update-banner { position: fixed; z-index: 39; right: max(16px, env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 3px; max-width: calc(100vw - 32px); padding: 4px; background: #edf5eb; border: 1px solid #c8ddc4; border-radius: 12px; color: #245b3d; box-shadow: 0 4px 16px #152b241a; }
+.app-update-banner button { display: flex; align-items: center; justify-content: center; min-height: 40px; border-radius: 8px; font-size: 12px; }
+.app-update-text { min-width: 0; padding: 0 7px; font-size: 12px; line-height: 1.25; }
+.app-update-refresh { flex-shrink: 0; gap: 6px; padding: 5px 10px; background: #245b3d; color: white; }
+.app-update-refresh strong { font-weight: 700; }
+.app-update-refresh svg, .app-update-dismiss { flex-shrink: 0; }
+.app-update-dismiss { width: 40px; }
+.app-update-refresh:hover { background: #19472e; }
+.app-update-dismiss:hover { background: #dcebd8; }
+.app-update-banner button:focus-visible { outline: 2px solid #245b3d; outline-offset: 2px; }
+@media (max-width: 767px) {
+  .app-update-banner { right: max(10px, env(safe-area-inset-right)); max-width: calc(100vw - 20px); }
+  .app-update-banner[data-app-mode=true] { bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .app-update-refresh { gap: 6px; }
+}

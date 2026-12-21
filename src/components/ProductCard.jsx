@@ -290,10 +290,10 @@ export default function ProductCard({
                 ? "Este artículo ya fue entregado"
                 : isReserved
                 ? (canViewReserved ? "Ver ficha" : "Este artículo está reservado")
-                : "Lo quiero"
+                : modeNorm === "venta" ? "Comprar" : "Lo quiero"
             }
           >
-            {isUserBlocked ? "Bloqueado" : isReviewing ? "En revisión" : isDelivered ? "Finalizado" : isReserved ? (canViewReserved ? "Ver ficha" : "En proceso") : "Lo quiero"}
+            {isUserBlocked ? "Bloqueado" : isReviewing ? "En revisión" : isDelivered ? "Finalizado" : isReserved ? (canViewReserved ? "Ver ficha" : "En proceso") : modeNorm === "venta" ? "Comprar" : "Lo quiero"}
           </button>
         </div>
 

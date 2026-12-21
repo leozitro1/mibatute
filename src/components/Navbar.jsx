@@ -333,6 +333,7 @@ export default function Navbar({
 
   return (
     <>
+      <AppUpdateBanner active appMode={appMode} />
       <LocalNoticeBanner notice={settingsOpen && localNotices.banner?.preview ? null : localNotices.banner} onClose={localNotices.dismissBanner} onView={() => {
         const notice = localNotices.banner;
         const target = !notice?.preview && notifications.find(item => localNotices.matchesBanner(item));
@@ -344,7 +345,7 @@ export default function Navbar({
         {realtimeStatus === 'RECOVERING' ? 'Actualizando tus avisos…' : 'Reconectando tus notificaciones…'}
       </p>}
       <nav ref={appHeader} data-app-header-held-open={openNotifs || settingsOpen || showLogoutConfirm ? 'true' : undefined} className={`bg-white border-b border-gray-200 sticky top-0 z-50${appMode ? ' navbar-app-mode' : ''}${isProfile ? ' navbar-profile' : ''}${mobileCatalogHome ? ' navbar-mobile-catalog' : ''}`}>
-        <AppUpdateBanner active={appMode} />
+
         <div className="navbar-layout max-w-7xl mx-auto px-3 sm:px-4 py-3 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 sm:gap-4">
           {isProfile && <div ref={profileHeaderRef} className="navbar-profile-identity" />}
           <button
