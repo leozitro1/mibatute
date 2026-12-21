@@ -62,6 +62,7 @@ import { queryArticlesWithCondition } from "./supabase/articleQuery";
 
 import useProductTaxonomy from "./data/useProductTaxonomy.js";
 import useLocations from "./data/useLocations.js";
+import { explicitCatalogCity, readCityPreference, resolveCatalogCity, saveCityPreference } from "./seo/citySelection.js";
 import { supabase } from "./supabase/supabaseClient";
 import { readAccountProfile, publicationAccessError, articleOwnerMarketPaused } from './supabase/accountProfile.js';
 import { searchMetric } from './analytics/metrics.js';
@@ -286,7 +287,7 @@ function isInReview(article) {
 
 export default function MarketplaceApp() {
   const CATEGORY_TREE = useProductTaxonomy();
-  const { ACTIVE_COLOMBIA_DATA: COLOMBIA_DATA } = useLocations();
+  const { ACTIVE_COLOMBIA_DATA: COLOMBIA_DATA, ready: locationsReady } = useLocations();
   const mobileApp = useMobileApp();
   const publicationNow = usePublicationClock();
   const [products, setProducts] = useState([]);
@@ -430,7 +431,6 @@ export default function MarketplaceApp() {
     if (favorites !== catalogSaves.favorites) updateCatalogSaves({ ...catalogSaves, favorites });
   }, [catalogSaves, products, selectedProduct, publicationNow, updateCatalogSaves]);
   const seoPage=readPublicPage(window.location.pathname);
-  const seoContinuation=seoPage?.pagination?.page > 1 && currentView === 'home';
   const sharedArticleRef = useRef(sharedArticleId(window.location.href));
   const [sharedArticleError, setSharedArticleError] = useState("");
   const directArticleRef=useRef(null);
@@ -461,8 +461,24 @@ export default function MarketplaceApp() {
   const [selectedSubcategory, setSelectedSubcategory] = useState(seoPage?.filters?.subcategory ?? "");
   const [expandedCategory, setExpandedCategory] = useState(null);
 
-  const [selectedCity, setSelectedCity] = useState(seoPage?.filters?.city ?? (seoPage?.filters?.category ? ALL_CITIES : seoPage?.article?.city || "Bogotá"));
-  const [selectedLocality, setSelectedLocality] = useState("Todas");
+  const [rememberedCity, setRememberedCity] = useState(readCityPreference);
+  const [manualCity, setManualCity] = useState('');
+  const seoContinuation=seoPage?.pagination?.page > 1 && currentView === 'home' && !manualCity;
+  const cityReady = locationsReady && !loading;
+  const selectedCity = resolveCatalogCity({
+    cities: COLOMBIA_DATA, manualCity,
+    explicitCity: explicitCatalogCity(seoPage, new URL(window.location.href)),
+    rememberedCity, profileCity: currentUser?.ciudad, ipCity: seoPage?.ipCity,
+    allowAll: !!seoPage?.filters?.category,
+  });
+  const setSelectedCity = city => {
+    setManualCity(city);
+    setRememberedCity(city);
+    saveCityPreference(city);
+  };
+  const [preferredLocality, setSelectedLocality] = useState("Todas");
+  const selectedLocality = COLOMBIA_DATA.find(row=>row.city===selectedCity)?.localities.includes(preferredLocality)
+    ? preferredLocality : "Todas";
 
   const [quickTipo, setQuickTipo] = useState("todo"); // todo | donacion | venta | destacado
   const [onlyVerified, setOnlyVerified] = useState(false);
@@ -513,7 +529,7 @@ export default function MarketplaceApp() {
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  const listingCampaigns = useSponsorSlots('listing', {city:selectedCity,locality:selectedLocality,category:selectedCategory}, currentView==='home' && !selectedSeller);
+  const listingCampaigns = useSponsorSlots('listing', {city:selectedCity,locality:selectedLocality,category:selectedCategory}, cityReady && currentView==='home' && !selectedSeller);
   const mobileListing = mobileCatalog || mobileApp;
   const visibleCampaigns = listingCampaigns.filter(campaign => (!mobileListing || campaign.badge !== 'desktop-local-preview') && listingCampaignMatches(campaign, debouncedSearch))
     .slice(0, mobileListing ? 1 : 2);
@@ -530,12 +546,12 @@ export default function MarketplaceApp() {
     quickTipo, onlyVerified, minCondition, hiddenAdsOwnerId, sortOrder, priceRange, featuredSeed, currentUser?.id, mobileListing, mobileApp, sponsorSlotCount, selectedSeller]);
   const homeFilterKey = JSON.stringify([homeFilters, currentUser?.id]);
   useEffect(() => {
-    if (seoContinuation || homeBusy || homeError || searchTerm !== debouncedSearch || currentView !== 'home' || document.visibilityState !== 'visible') return;
+    if (!cityReady || seoContinuation || homeBusy || homeError || searchTerm !== debouncedSearch || currentView !== 'home' || document.visibilityState !== 'visible') return;
     const timer = setTimeout(() => {
       if (document.visibilityState === 'visible') recordMarketMetric(searchMetric(homeFilters, homePage.total));
     }, 1200);
     return () => clearTimeout(timer);
-  }, [homeFilters, homePage.total, homeBusy, homeError, searchTerm, debouncedSearch, currentView, seoContinuation]);
+  }, [homeFilters, homePage.total, homeBusy, homeError, searchTerm, debouncedSearch, currentView, seoContinuation, cityReady]);
   // Reset even when returning to a filter combination visited on another page.
   if (pageSelection.key !== homeFilterKey) {
     setPageSelection({ key: homeFilterKey, page: 1 });
@@ -1290,6 +1306,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
   // =========================================================
 
   const load = useCallback(async ({ refreshPersonal = false, reuseCached = false } = {}) => {
+    if (!cityReady) return;
     const request = ++homeRequestRef.current;
     homeSearchAbort.current?.abort();
     const controller = new AbortController();
@@ -1419,7 +1436,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     } finally {
       if (request === homeRequestRef.current) setHomeBusy(false);
     }
-  }, [homeFilters, requestedPage, currentUser?.id, isUserBlocked]);
+  }, [homeFilters, requestedPage, currentUser?.id, isUserBlocked, cityReady]);
 
   // ✅ Carga inicial única — sin polling agresivo
   // Se recarga solo cuando el usuario vuelve a la pestaña (visibilitychange)
@@ -1427,7 +1444,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
   const lastLoadRef = useRef(0);
 
   useEffect(() => {
-    if (loading) return;
+    if (!cityReady) return;
     let alive = true;
 
     const run = async (refreshPersonal = false) => {
@@ -1462,7 +1479,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       document.removeEventListener("visibilitychange", handleVisibility);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load, loading, seoContinuation]);
+  }, [load, cityReady, seoContinuation]);
 
   // One receive-only private user topic serves bell, profile, balance and chat state.
   // Keep callbacks current without tearing down a channel on every UI update.
@@ -1615,7 +1632,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     ? catalogTopic(detailCity, detailCategory || 'Todo')
     : catalogTopic(selectedCity, selectedCategory);
   useEffect(() => {
-    if (currentView !== 'home') return;
+    if (!cityReady || currentView !== 'home') return;
     let active = true, refreshTimer;
     const stop = subscribeVisibleCatalog(supabase, {
       topic: catalogSignalTopic,
@@ -1640,7 +1657,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       },
     });
     return () => { active = false; clearTimeout(refreshTimer); stop(); };
-  }, [currentView, catalogSignalTopic, invalidateOpenFaq]);
+  }, [currentView, catalogSignalTopic, invalidateOpenFaq, cityReady]);
 
   useEffect(() => {
     notificationRefreshRef.current = { uid: null, at: 0, pending: null };
@@ -2019,7 +2036,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     ].filter(group => group.items.length);
   }, [catalogProposal, isUserBlocked, selectedProduct, loadedPublicItems]);
 
-  if (loading) {
+  if (!cityReady) {
     return <div className="h-screen flex items-center justify-center font-black uppercase">Cargando Mercaremate...</div>;
   }
 
@@ -2458,8 +2475,10 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                 Te invitaron a Mercaremate. Explora el mercado o crea tu cuenta cuando quieras.
               </p>}
               <Suspense fallback={<div role="status" className="py-12 text-center">Cargando...</div>}>
-              {currentView === "home" && (seoPage?.pagination?.page > 1 ? (
-                <CatalogContinuation page={seoPage} items={seoPage.seoItems || []} pagination={seoPage.pagination} />
+              {currentView === "home" && (seoContinuation ? (
+                <CatalogContinuation page={seoPage} items={seoPage.seoItems || []} pagination={seoPage.pagination}
+                  cities={mobileApp ? (seoPage.filters?.category ? [{city:ALL_CITIES},...COLOMBIA_DATA] : COLOMBIA_DATA) : undefined}
+                  selectedCity={selectedCity} onCityChange={city=>{setSelectedCity(city);setSelectedLocality("Todas");}} />
               ) : (
                 <div className={`animate-in fade-in duration-500${mobileApp ? ' mobile-app-catalog' : ''}`}>
                   {mobileApp && <MobileCatalogTools search={searchTerm} onSearch={setSearchTerm}
@@ -2471,7 +2490,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                     onChange={next => {
                       if(next.city!==selectedCity||next.locality!==selectedLocality)setSelectedSeller(null);
                       setSelectedCategory(next.category);setSelectedSubcategory(next.subcategory);setExpandedCategory(null);
-                      setSelectedCity(next.city);setSelectedLocality(next.locality);setQuickTipo(next.kind);
+                      if(next.city!==selectedCity)setSelectedCity(next.city);setSelectedLocality(next.locality);setQuickTipo(next.kind);
                       setOnlyVerified(next.onlyVerified);setMinCondition(next.minCondition);setConditionDraft(next.minCondition);
                       setSortOrder(next.sort);setPriceRange(previous => previous.minPrice === next.minPrice && previous.maxPrice === next.maxPrice ? previous : {minPrice:next.minPrice,maxPrice:next.maxPrice});setHiddenAdsOwnerId(next.hideOwn ? currentUser?.id : null);
                     }}
@@ -2480,7 +2499,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                   {!catalogProposal && homeBanner}
                   {catalogProposal && (
                     <div className="catalog-proposal-bar">
-                      {!selectedSeller&&<h1>{seoPage?.label || `Encuentra lo que buscas en ${selectedCity}`}</h1>}
+                      {!selectedSeller&&<h1>{(seoPage?.filters?.city && seoPage.filters.city!==selectedCity ? null : seoPage?.label) || `Encuentra lo que buscas en ${selectedCity}`}</h1>}
                       <div className="catalog-proposal-types" role="group" aria-label="Tipo de publicación">
                         {PUBLICATION_TYPES.map(({ key, label, icon }) => (
                           <button key={key} type="button" aria-pressed={quickTipo === key} onClick={() => setQuickTipo(key)}>
@@ -2824,7 +2843,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                       <SocialBar />
                     </div>
                   )}
-                  <CatalogPagination pagination={seoPage?.pagination} />
+                  <CatalogPagination pagination={manualCity ? undefined : seoPage?.pagination} />
                 </div>
               ))}
 

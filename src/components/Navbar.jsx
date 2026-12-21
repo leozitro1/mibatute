@@ -417,7 +417,7 @@ export default function Navbar({
               {searchAccessory}
               <div className="navbar-search-city relative flex min-h-11 shrink-0 items-center gap-1.5 border-l border-gray-200 pl-2 pr-2 sm:pl-3">
                 <MapPin size={15} className="shrink-0 text-forest-green" aria-hidden="true" />
-                <StyledSelect align="end" value={currentCity} onChange={(e) => onCityChange?.(e.target.value)}
+                <StyledSelect searchable align="end" value={currentCity} onChange={(e) => onCityChange?.(e.target.value)}
                   className="min-h-11 min-w-0 max-w-28 bg-transparent pr-4 text-xs font-medium text-gray-700 outline-none appearance-none cursor-pointer focus-visible:outline-2 focus-visible:outline-forest-green"
                   aria-label="Seleccionar ciudad">
                   {allCities&&<option value={ALL_CITIES}>Todas</option>}

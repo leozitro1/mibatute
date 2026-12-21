@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { ARTICLE_ID, SITE_URL, PUBLIC_INDEX_ENABLED, productPath } from '../src/seo/publicSite.js';
 import { metadataFor, organization } from '../src/seo/metadata.js';
+import { vercelCityHint } from '../src/seo/citySelection.js';
 import { articleImage } from '../src/seo/articleImage.js';
 import {catalogPageRoute,catalogPageInfo,SEO_PAGE_SIZE} from '../src/seo/catalogDiscovery.js';
 
@@ -92,7 +93,7 @@ export function renderPublicSeo(template,page,indexEnabled=false) {
     ${page.graph?.map(item=>`<script data-public-seo-graph type="application/ld+json">${json(item)}</script>`).join('')??''}`;
   return template.replace(/<!-- seo:start -->[\s\S]*?<!-- seo:end -->/,()=>head)
     .replace('<div id="root"></div>',()=>`<div id="root"><main class="seo-initial">${page.content}</main></div>
-      <script id="public-seo-page" type="application/json">${json({path:page.path,filters:page.filters,label:page.label,links:page.links,pagination:page.pagination,seoItems:page.seoItems,article:page.seed,index,staticOnly:page.staticOnly,unavailable:page.unavailable})}</script>`);
+      <script id="public-seo-page" type="application/json">${json({path:page.path,filters:page.filters,label:page.label,links:page.links,pagination:page.pagination,seoItems:page.seoItems,article:page.seed,ipCity:page.ipCity,index,staticOnly:page.staticOnly,unavailable:page.unavailable})}</script>`);
 }
 
 export function makePublicSeo({url,key,template,indexEnabled=PUBLIC_INDEX_ENABLED,client}) {
@@ -163,6 +164,7 @@ export function makePublicSeo({url,key,template,indexEnabled=PUBLIC_INDEX_ENABLE
      content:'<h1>Página no disponible</h1><a href="/">Volver al catálogo</a>'};
    }
    if(uri.searchParams.size)page.index=false;
+   page.ipCity=vercelCityHint(req.headers);
    return send(status,'text/html',renderPublicSeo(await template(uri.pathname),page,indexEnabled),indexEnabled&&page.index);
   } catch {
    return send(503,'text/plain','No pudimos consultar el catálogo. Intenta de nuevo.');

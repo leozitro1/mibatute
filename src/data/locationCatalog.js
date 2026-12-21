@@ -15,7 +15,7 @@ export function locationSnapshot(rows) {
 
 // Share and coalesce reads across the whole app. No polling or Realtime channel.
 export function createLocationCatalog(client, now = Date.now) {
-  let snapshot = locationSnapshot(ACTIVE_COLOMBIA_DATA), expires = 0, pending;
+  let snapshot = {...locationSnapshot(ACTIVE_COLOMBIA_DATA), ready:false}, expires = 0, pending;
   const listeners = new Set();
   return {
     getSnapshot: () => snapshot,
@@ -25,15 +25,21 @@ export function createLocationCatalog(client, now = Date.now) {
       if (!force && now() < expires) return Promise.resolve(snapshot);
       pending = (async () => {
         try {
-          const { data, error } = await client.rpc('market_location_catalog');
+          const request = client.rpc('market_location_catalog');
+          const { data, error } = await (typeof request.abortSignal === 'function' && typeof AbortSignal.timeout === 'function'
+            ? request.abortSignal(AbortSignal.timeout(8000)) : request);
           if (error) throw error;
-          snapshot = locationSnapshot(data);
+          snapshot = {...locationSnapshot(data), ready:true};
           expires = now() + 5 * 60_000;
           listeners.forEach(listener => listener());
           return snapshot;
         } catch (error) {
           // Retain the last working catalog and avoid a retry storm on a network failure.
           expires = now() + 60_000;
+          if (!snapshot.ready) {
+            snapshot = {...snapshot, ready:true};
+            listeners.forEach(listener => listener());
+          }
           throw error;
         } finally { pending = undefined; }
       })();

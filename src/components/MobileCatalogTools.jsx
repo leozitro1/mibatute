@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, MapPin, SlidersHorizontal, ChevronDown, X, LayoutGrid } from 'lucide-react';
 import CategoryIcon from './CategoryIcon.jsx';
+import StyledSelect from './StyledSelect.jsx';
 import useDetailScroll from './useDetailScroll.js';
 import { patchMobileFilters, resetMobileFilters, mobileFilterChips } from './mobileCatalogFilters.js';
 import './MobileCatalogTools.css';
@@ -94,7 +95,7 @@ export default function MobileCatalogTools({ search, onSearch, value, onChange, 
       <form onSubmit={event => {event.preventDefault();if(!priceError){onChange(draft);setOpen(false);}}}>
         <header><div><h2 id={titleId}>Filtra las publicaciones</h2><p>Elige dónde y qué quieres ver.</p></div><button type="button" aria-label="Cerrar filtros" onClick={() => setOpen(false)}><X size={21} /></button></header>
         <div className="mobile-catalog-sheet-body">
-          <label htmlFor={`${fieldId}-city`}>Ciudad<select id={`${fieldId}-city`} value={draft.city} onChange={event => change({city:event.target.value})}>{cities.map(city => <option key={city.city}>{city.city}</option>)}</select></label>
+          <div className="mobile-catalog-city-field"><label htmlFor={`${fieldId}-city`}>Ciudad</label><StyledSelect searchable id={`${fieldId}-city`} value={draft.city} onChange={event => change({city:event.target.value})}>{cities.map(city => <option key={city.city} value={city.city}>{city.city}</option>)}</StyledSelect></div>
           <label htmlFor={`${fieldId}-locality`}>Localidad<select id={`${fieldId}-locality`} value={draft.locality} onChange={event => change({locality:event.target.value})}><option value="Todas">Todas las localidades</option>{localities.map(locality => <option key={locality}>{locality}</option>)}</select></label>
           <label htmlFor={`${fieldId}-category`}>Categoría<select id={`${fieldId}-category`} value={draft.category} onChange={event => change({category:event.target.value})}><option value="Todo">Todas las categorías</option>{categories.map(category => <option key={category.key} value={category.key}>{category.label || category.key}</option>)}</select></label>
           {subcategories.length > 0 && <label htmlFor={`${fieldId}-subcategory`}>Subcategoría<select id={`${fieldId}-subcategory`} value={draft.subcategory} onChange={event => change({subcategory:event.target.value})}><option value="">Todas</option>{subcategories.map(subcategory => <option key={subcategory} value={subcategory}>{categories.find(c => c.key === draft.category)?.children?.find(s => s.key === subcategory)?.label || subcategory}</option>)}</select></label>}

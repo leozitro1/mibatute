@@ -47,3 +47,5 @@
   .mobile-app-catalog .home-catalog aside > div:first-child { display: none; }
   .mobile-app-catalog .home-own-filter { display: none; }
 }
+.mobile-catalog-city-field { display: grid; gap: 7px; font-size: 13px; font-weight: 500; }
+.mobile-catalog-city-field .site-select-trigger { min-height: 48px; background: var(--page-background); font-size: 16px; }
