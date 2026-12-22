@@ -11,5 +11,5 @@
   .sale-safety-dialog textarea { font-size:16px !important; }
 }
 
-.sale-safety-extra-actions { display:flex; justify-content:center; padding:12px 20px; }
-.sale-safety-extra-action { color:#a22e32; justify-content:center; min-height:44px; padding-inline:14px; }
+.sale-safety-extra-actions { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding:12px 20px; }
+@media(min-width:640px) { .sale-safety-extra-actions { grid-template-columns:repeat(3,minmax(0,1fr)); } }

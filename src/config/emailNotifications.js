@@ -2,7 +2,7 @@ export const EMAIL_EVENTS = [
   ['advertising_approved', 'Pauta aprobada', 'Aviso al anunciante cuando se aprueba su solicitud.'],
   ['account_verified', 'Cuenta verificada', 'Confirmación después de aprobar manualmente la verificación de cuenta.'],
   ['published', 'Publicación creada', 'Confirmación para quien publica.'],
-  ['purchase_accepted', 'Compra aceptada', 'Aviso al comprador al aceptar su solicitud.'],
+  ['purchase_accepted', 'Estado de solicitud de compra', 'Aviso al comprador cuando se acepta, rechaza, vence o se cierra su solicitud.'],
   ['donation_selected', 'Beneficiario de donación', 'Aviso a la persona cuya postulación fue seleccionada.'],
   ['donation_delivered', 'Donación entregada', 'Aviso al beneficiario al confirmar la entrega.'],
   ['donation_credit', 'Créditos por donación', 'Aviso al donante cuando se abona la bonificación.'],

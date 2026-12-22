@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { closedDonation, closedPurchase, queryMisRescates, isRescateVisible, canOpenRescateChat, saleCancellation, isRescateSaleLocked, donationRejection } from "../src/supabase/rescatesQuery.js";
+import { isWithdrawnPurchase, closedDonation, closedPurchase, queryMisRescates, isRescateVisible, canOpenRescateChat, saleCancellation, isRescateSaleLocked, donationRejection } from "../src/supabase/rescatesQuery.js";
 
 function mockClient(results, calls = []) {
   return {
@@ -203,4 +203,11 @@ test('an archived donation application stays separate from a newer application t
   const closed=closedDonation(result.data.find(row=>row.id==='old'),'u1');
   assert.equal(closed.closedAt,Date.parse(closedAt));
   assert.equal(closedDonation(result.data.find(row=>row.id==='new'),'u1'),null);
+});
+
+
+test('withdrawn buyer requests remain identifiable in the live and retained archive',()=>{
+  assert.equal(isWithdrawnPurchase({_chatStatus:'closed',_purchaseRequest:{outcome:'canceled'}}),true);
+  assert.equal(isWithdrawnPurchase({_withdrawnByBuyer:true}),true);
+  for(const outcome of ['pending','accepted','rejected','expired','unavailable']) assert.equal(isWithdrawnPurchase({_chatStatus:'closed',_purchaseRequest:{outcome}}),false);
 });

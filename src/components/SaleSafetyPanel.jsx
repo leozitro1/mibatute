@@ -9,6 +9,14 @@ import { transitionSale } from '../supabase/saleTransaction';
 const actionButton = 'flex min-h-12 min-w-0 items-center gap-3 rounded-xl border bg-white px-3 py-2 text-left text-sm font-semibold leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-green disabled:cursor-not-allowed disabled:opacity-50 sm:flex-col sm:justify-center sm:gap-2 sm:text-center';
 const reportButton = `${actionButton} border-[#d9e3d5] text-forest-green enabled:hover:border-forest-green enabled:hover:bg-[#f3f8f4]`;
 const reportIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-forest-green/10';
+const cancelButton = `${actionButton} border-[#edc6c3] text-[#b42318] enabled:hover:bg-[#fff1f0]`;
+const cancelIcon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#fff1f0]';
+
+export function SaleSafetyExtraAction({action,busy=false}) {
+  return <button type="button" className={cancelButton} disabled={busy || action.disabled} onClick={action.run}>
+    <span className={cancelIcon}><CircleX size={18} aria-hidden="true" /></span>{action.label}
+  </button>;
+}
 const actions = {
   deliver: { label: 'Marcar entregado', confirm: 'Confirmar entrega', pending: 'Guardando…' },
   cancel: { label: 'Cancelar venta', limit: 500, confirm: 'Confirmar cancelación', pending: 'Cancelando…' },
@@ -16,7 +24,7 @@ const actions = {
   reportArticle: { label: 'Reportar publicación', limit: 400, confirm: 'Enviar reporte', pending: 'Enviando…' },
 };
 
-export default function SaleSafetyPanel({ articleId, chatId = null, onUpdated, onOpenChat, canMarkDelivered }) {
+export default function SaleSafetyPanel({ articleId, chatId = null, onUpdated, onOpenChat, canMarkDelivered, extraAction }) {
   const [state, setState] = useState(null);
   const [form, setForm] = useState('');
   const [reason, setReason] = useState('');
@@ -99,6 +107,7 @@ export default function SaleSafetyPanel({ articleId, chatId = null, onUpdated, o
   return <section className="mx-4 my-3 rounded-xl border border-[#dce6d7] bg-[#f7f9f5] p-3 text-xs text-gray-600" aria-label="Acciones de seguridad">
     <div className="flex items-center justify-between gap-2"><strong className="flex items-center gap-1.5 text-[#315b28]"><ShieldCheck size={15} aria-hidden="true" />Acciones</strong><button type="button" className="profile-delivery-button profile-delivery-chat w-11" disabled={busy} onClick={refresh} aria-label="Actualizar acciones de seguridad"><RefreshCw size={16} aria-hidden="true" /></button></div>
     {!state && !error && <p className="mt-2" role="status">Comprobando reserva…</p>}
+    {!state && extraAction && <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3"><SaleSafetyExtraAction action={extraAction} busy={busy}/></div>}
     {state && <>
       <p className="mt-2">{state.active ? 'Esta reserva está activa.' : state.paused ? 'Existe una revisión anterior pendiente. Contacta a Mercaremate desde el buzón.' : 'Esta reserva ha finalizado.'}</p>
       {state.cancelReason && <p className="mt-2">Motivo de cancelación: {state.cancelReason}</p>}
@@ -114,8 +123,8 @@ export default function SaleSafetyPanel({ articleId, chatId = null, onUpdated, o
             <span className={reportIcon}><CheckCircle2 size={18} aria-hidden="true" /></span>
             {actions.deliver.label}
           </button>}
-          {!state.isBuyer && <button type="button" className={`${actionButton} border-[#edc6c3] text-[#b42318] enabled:hover:bg-[#fff1f0]`} disabled={busy || !state.active || state.paused} onClick={() => open('cancel')}>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#fff1f0]"><CircleX size={18} aria-hidden="true" /></span>
+          {!state.isBuyer && <button type="button" className={cancelButton} disabled={busy || !state.active || state.paused} onClick={() => open('cancel')}>
+            <span className={cancelIcon}><CircleX size={18} aria-hidden="true" /></span>
             {actions.cancel.label}
           </button>}
           <button type="button" className={reportButton} disabled={busy} onClick={() => open('reportUser')}>
@@ -126,6 +135,7 @@ export default function SaleSafetyPanel({ articleId, chatId = null, onUpdated, o
             <span className={reportIcon}><Flag size={18} aria-hidden="true" /></span>
             {actions.reportArticle.label}
           </button>
+          {extraAction && <SaleSafetyExtraAction action={extraAction} busy={busy}/>}
         </div>
         {!state.isBuyer && <p className="mt-2">Solo el comprador puede reportar este anuncio.</p>}
       </>}

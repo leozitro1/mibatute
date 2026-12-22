@@ -1,6 +1,7 @@
 import RatingExperience from './RatingExperience.jsx';
 import ReputationSummary from './ReputationSummary.jsx';
 import PurchaseConfirmation from './PurchaseConfirmation.jsx';
+import { purchaseMessageIssue } from './articleValidation.js';
 import {createSellerReputationReader} from './sellerReputation.js';
 import useProductTaxonomy from '../data/useProductTaxonomy.js';
 import { categoryFields } from '../data/productTaxonomy.js';
@@ -546,11 +547,11 @@ export default function ProductDetail({
   };
 
   const contactSeller = async () => {
-    if (submitLock.current || !onContactSeller) return;
+    if (submitLock.current || !onContactSeller || purchaseMessageIssue(purchaseConfirmation?.message)) return;
     submitLock.current = true;
     setIsSubmitting(true);
     try {
-      const result = await onContactSeller(item, purchaseConfirmation.quantity, purchaseConfirmation.price);
+      const result = await onContactSeller(item, purchaseConfirmation.quantity, purchaseConfirmation.price, purchaseConfirmation.message);
       if (!result?.success) alert(result?.error || 'No se pudo confirmar tu solicitud.');
       else setPurchaseConfirmation(null);
     } finally {
@@ -1079,9 +1080,16 @@ export default function ProductDetail({
 
           {purchaseConfirmation && <PurchaseConfirmation title="Solicitar compra" product={titulo}
             quantity={purchaseConfirmation.quantity} price={purchaseConfirmation.price} busy={isSubmitting}
-            onClose={() => setPurchaseConfirmation(null)} onConfirm={contactSeller} confirmLabel="Enviar solicitud">
+            onClose={() => setPurchaseConfirmation(null)} onConfirm={contactSeller} confirmLabel="Enviar solicitud" confirmDisabled={!!purchaseMessageIssue(purchaseConfirmation.message)}>
             <p>El vendedor tiene <strong>36 horas</strong> para responder. Puedes cancelar antes de que acepte.</p>
             <p>Enviar la solicitud no genera un cobro. Si el vendedor acepta, acuerdan el pago y la entrega directamente.</p>
+            <label className="purchase-message-field">¿Quieres decirle algo al vendedor? (Opcional)
+              <textarea rows={3} value={purchaseConfirmation.message} placeholder="Puedo recogerlo hoy y acepto el precio publicado."
+                onChange={event=>setPurchaseConfirmation(previous=>({...previous,message:Array.from(event.target.value).slice(0,200).join('')}))} />
+              <span className="purchase-message-count">{Array.from(purchaseConfirmation.message).length}/200</span>
+            </label>
+            <small>Por tu privacidad, no incluyas números de teléfono, correos electrónicos, redes sociales ni enlaces externos. Podrás conversar mediante el chat de Mercaremate cuando el vendedor acepte tu solicitud.</small>
+            {purchaseMessageIssue(purchaseConfirmation.message) && <p role="alert" className="purchase-message-error">{purchaseMessageIssue(purchaseConfirmation.message)}</p>}
           </PurchaseConfirmation>}
           {!requestPreview && !staffPreview && !isGift && onContactSeller && isAvailable && !isOwner && !isUnderReview && !isPausado && (
             <div className="mt-auto space-y-3 pt-6 border-t">
@@ -1093,7 +1101,7 @@ export default function ProductDetail({
                 <span>Total: {formatSalePrice(Number(priceRaw) * interestQuantity)}</span>
               </label>}
               <button
-                onClick={() => setPurchaseConfirmation({ quantity: interestQuantity, price: Number(priceRaw) })}
+                onClick={() => setPurchaseConfirmation({ quantity: interestQuantity, price: Number(priceRaw), message: '' })}
                 disabled={isSubmitting || availableUnits === 0}
                 className="w-full bg-forest-green text-white py-4 rounded-2xl font-black text-lg hover:shadow-xl hover:-translate-y-1 transition-all disabled:opacity-50"
                 type="button"

@@ -93,7 +93,23 @@ begin
  select (purchase_request->>'id')::uuid into req from public.chats where id=c1;
  assert (public.resolve_purchase_request(c1,'cancel',req)->>'closed')::boolean;
  assert (select purchase_request->>'outcome' from public.chats where id=c1)='canceled';
+ perform set_config('request.jwt.claim.sub',seller::text,true);
+ assert not exists(select 1 from jsonb_array_elements(public.profile_seller_sales(true,'all',1,null,second_article)->'rows') item where item->>'id'=req::text);
+ assert not exists(select 1 from jsonb_array_elements(public.profile_seller_sales('all',1,null,second_article)->'rows') item where item->>'id'=req::text);
+ assert not public.profile_sale_can_archive(req);
+ perform set_config('request.jwt.claim.sub',buyer::text,true);
+ assert (select request_count from public.purchase_request_limits where article_id=second_article and buyer_id=buyer)=1;
+ update public.purchase_request_limits set withdrawn_at=clock_timestamp()-interval '23 hours' where article_id=second_article and buyer_id=buyer;
+ begin
+  perform public.request_sale_purchase(second_article,1,50000,'Puedo recogerlo hoy.');
+  raise exception 'Se aceptó una nueva solicitud antes de 24 horas';
+ exception when raise_exception then
+  if sqlerrm not like 'Debes esperar 24 horas%' then raise;end if;
+ end;
+ update public.purchase_request_limits set withdrawn_at=clock_timestamp()-interval '24 hours' where article_id=second_article and buyer_id=buyer;
  assert (public.request_sale_purchase(second_article,1,50000)->>'id')::uuid=c1;
+ assert (public.request_sale_purchase(second_article,1,50000)->>'alreadyPending')::boolean;
+ assert (select request_count from public.purchase_request_limits where article_id=second_article and buyer_id=buyer)=2;
  select (purchase_request->>'id')::uuid into other_req from public.chats where id=c1;
  assert req<>other_req;
  insert into public.sale_contact_permits values(second_article,buyer,txid_current());
@@ -104,6 +120,14 @@ begin
  perform public.expire_purchase_requests();
  perform public.expire_purchase_requests();
  assert (select count(*) from public.activity_notifications where articulo_id=second_article and title='Solicitud sin respuesta')=1;
+ perform set_config('request.jwt.claim.sub',buyer::text,true);
+ begin
+  perform public.request_sale_purchase(second_article,1,50000,'');
+  raise exception 'Se aceptó una tercera solicitud';
+ exception when raise_exception then
+  if sqlerrm not like 'Ya realizaste el máximo de dos solicitudes%' then raise;end if;
+ end;
+ assert (select request_count from public.purchase_request_limits where article_id=second_article and buyer_id=buyer)=2;
  perform set_config('request.jwt.claim.sub',buyer2::text,true);
  c2:=(public.request_sale_purchase(second_article,1,50000)->>'id')::uuid;
  select (purchase_request->>'id')::uuid into other_req from public.chats where id=c2;
@@ -115,6 +139,9 @@ begin
 
  -- An expired sale with free stock remains reserved until the last accepted chat closes.
  expiring_article:=second_article;
+ -- Isolate the earlier retry-limit scenario from the subsequent inventory lifetime fixture.
+ delete from public.purchase_request_limits where article_id=expiring_article;
+ perform set_config('request.jwt.claim.sub',seller::text,true);
  perform public.sale_inventory_manage(expiring_article,'add',2,false);
  update public.cupos set saldo=1 where usuario_id=seller;
  perform public.confirm_article_feature(expiring_article,1,
@@ -188,6 +215,8 @@ begin
  -- Isolate the rolling-window check from the earlier functional cases.
  update public.sale_welcome_entitlements set purchase_requests_at='{}' where owner_id=buyer2;
  for attempt in 1..15 loop
+  -- This synthetic loop isolates the independent global 15/hour limiter from the per-article policy.
+  delete from public.purchase_request_limits where article_id=article and buyer_id=buyer2;
   perform set_config('request.jwt.claim.sub',buyer2::text,true);
   c2:=(public.request_sale_purchase(article,1,50000)->>'id')::uuid;
   purchase_chat:=coalesce(purchase_chat,c2);
@@ -209,6 +238,7 @@ begin
    assert (select purchase_request->>'outcome' from public.chats where id=c2)='expired';
   end case;
  end loop;
+ delete from public.purchase_request_limits where article_id=article and buyer_id=buyer2;
  perform set_config('request.jwt.claim.sub',buyer2::text,true);
  begin
   perform public.request_sale_purchase(article,1,50000);

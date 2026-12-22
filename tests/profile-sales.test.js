@@ -27,6 +27,9 @@ test('sales cards keep separate operations and only show actions valid for the s
   const summary=patch=>renderToStaticMarkup(createElement(SaleSummary,{row:{...sale,...patch}}));
   const detail=summary({state:'finished',activity_at:'2026-01-01T15:00:00Z'});
   assert.match(detail,/mesa.jpg.*Mesa.*Finalizada.*Compradora Alba.*Última actividad.*2 unidades.*Precio unitario.*20[.,]000.*Total.*40[.,]000/s);
+  const activeDetail=summary({state:'negotiating',activity_at:'2026-01-01T15:00:00Z'});
+  assert.doesNotMatch(activeDetail,/Última actividad|Cantidad/);
+  assert.match(activeDetail,/Compradora Alba.*Precio unitario.*20[.,]000.*Total.*40[.,]000/s);
   const canceled=summary({state:'canceled',purchase_request:{outcome:'expired'},quantity:1,unit_price:null,image_url:null,reason:'Sin respuesta'});
   assert.match(canceled,/profile-sale-placeholder.*Solicitud vencida.*1 unidad<.*Sin valor registrado.*Sin respuesta/s);
   assert.doesNotMatch(canceled,/Precio unitario|Última actividad/);

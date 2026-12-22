@@ -62,6 +62,10 @@ export function canOpenRescateChat(row, userId, hasChat = false) {
   return String(winner || "") === String(userId) && ["reservado", "entregado"].includes(status);
 }
 
+export function isWithdrawnPurchase(row) {
+  return row?._withdrawnByBuyer === true || (row?._chatStatus === 'closed' && row?._purchaseRequest?.outcome === 'canceled');
+}
+
 export const PURCHASE_ARCHIVE_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function closedPurchase(row, userId) {

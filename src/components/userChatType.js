@@ -11,3 +11,8 @@ export function userChatType(row,userId) {
     ? {key:buyer ? 'purchases' : 'sales',label:buyer ? 'Compra' : 'Venta'}
     : {key:'donations',label:'Donación'};
 }
+
+export function isWithdrawnBuyerChat(row,userId) {
+  return !!userId && row?.buyer_id===userId && (row.chat_status || row.status)==='closed'
+    && row.purchase_request?.outcome==='canceled';
+}

@@ -606,17 +606,21 @@ export default function MarketplaceApp() {
   useEffect(() => {
     const target = {
       mensajes: { tab: 'buzon', inboxView: 'users' },
+      ventas: { tab: 'ventas' },
+      compras: { tab: 'rescates' },
       buzon: { tab: 'buzon', inboxView: 'system' },
       publicaciones: { tab: 'publicaciones' },
       creditos: { tab: 'creditos' },
       cuenta: { tab: 'datos' },
     }[emailDestination];
-    if (loading || !Object.hasOwn({mensajes:1,buzon:1,publicaciones:1,creditos:1,cuenta:1},emailDestination)) return;
+    if (loading || !Object.hasOwn({mensajes:1,buzon:1,publicaciones:1,creditos:1,cuenta:1,ventas:1,compras:1},emailDestination)) return;
     if (!currentUser?.id) { setIsAuthOpen(true); return; }
-    setProfileNotificationTarget(target);
+    const purchaseChatId = new URLSearchParams(window.location.search).get('solicitud');
+    setProfileNotificationTarget(purchaseChatId && /^[a-f0-9-]{36}$/i.test(purchaseChatId) ? {...target,purchaseChatId} : target);
     setCurrentView('profile');
     const url = new URL(window.location.href);
     url.searchParams.delete('aviso');
+    url.searchParams.delete('solicitud');
     window.history.replaceState(window.history.state,'',url);
     setEmailDestination(null);
   }, [loading,currentUser?.id,emailDestination]);
@@ -1782,14 +1786,14 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     load({ refreshPersonal: true });
   };
 
-  const handleSaleContact = async (item, quantity, price) => {
+  const handleSaleContact = async (item, quantity, price, message) => {
     if (!getActiveUid()) {
       setSelectedProduct(null);
       setIsAuthOpen(true);
       return { success: true };
     }
     const { data, error } = await supabase.rpc('request_sale_purchase', {
-      p_article: getArticuloId(item), p_quantity: quantity, p_price: price,
+      p_article: getArticuloId(item), p_quantity: quantity, p_price: price, p_message: message || null,
     });
     if (error) return { success: false, error: error.message };
     setSelectedProduct(null);

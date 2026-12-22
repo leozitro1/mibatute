@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import SaleSafetyPanel from './SaleSafetyPanel.jsx';
+import SaleSafetyPanel, { SaleSafetyExtraAction } from './SaleSafetyPanel.jsx';
 import './SaleSafetyDialog.css';
 
 export default function SaleSafetyDialog({ articleId, chatId, title, onUpdated, onOpenChat, canMarkDelivered, onClose, showSafety = true, extraAction, headingLabel = 'Acciones' }) {
@@ -13,6 +13,7 @@ export default function SaleSafetyDialog({ articleId, chatId, title, onUpdated, 
     if (!node.open) node.showModal();
     return () => { if (node.open) node.close(); if (previous?.isConnected) previous.focus(); };
   }, []);
+  const purchaseAction=extraAction && {...extraAction,run:()=>{onClose();extraAction.run();}};
   return createPortal(<dialog ref={dialog} className="sale-safety-dialog" aria-labelledby={heading}
     onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose(); }}
     onKeyDown={event => event.stopPropagation()}
@@ -24,11 +25,8 @@ export default function SaleSafetyDialog({ articleId, chatId, title, onUpdated, 
       </header>
       <div className="sale-safety-dialog-content">
         {showSafety && <SaleSafetyPanel articleId={articleId} chatId={chatId} onUpdated={onUpdated} canMarkDelivered={canMarkDelivered}
-          onOpenChat={onOpenChat && (() => { onClose(); onOpenChat(); })} />}
-        {extraAction && <div className="sale-safety-extra-actions"><button type="button" className="profile-row-message sale-safety-extra-action" disabled={extraAction.disabled}
-          onClick={() => { onClose(); extraAction.run(); }}>
-          <X size={16} aria-hidden="true" />{extraAction.label}
-        </button></div>}
+          extraAction={purchaseAction} onOpenChat={onOpenChat && (() => { onClose(); onOpenChat(); })} />}
+        {!showSafety && purchaseAction && <div className="sale-safety-extra-actions"><SaleSafetyExtraAction action={purchaseAction}/></div>}
       </div>
       <footer><button type="button" className="profile-delivery-button profile-delivery-chat" onClick={onClose}>Cerrar</button></footer>
     </div>

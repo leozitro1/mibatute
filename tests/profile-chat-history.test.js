@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
-import {userChatType} from '../src/components/userChatType.js';
+import {userChatType,isWithdrawnBuyerChat} from '../src/components/userChatType.js';
 const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 
 test('chat type is relative to the participant and distinguishes donations from paid transactions',()=>{
@@ -90,8 +90,23 @@ test('profile chat history is participant-only, paginated, includes closed chats
   await assert.rejects(byType('all',0),/válida/);await assert.rejects(byType('all',1,null),/válido/);
   await asUser(2);assert.equal((await byType('sales',2)).rows.length,1,'Seller sees the same purchases as sales');
   await asUser(4);assert.deepEqual((await byType()).rows,[]);
+  await db.exec(`reset role;alter table chats add column purchase_request jsonb;
+   update chats set purchase_request='{"outcome":"canceled"}' where id='${id(300)}';`);
+  const withdrawalSql=await readFile(new URL('../supabase/migrations/20270201020000_hide_withdrawn_buyer_chats.sql',import.meta.url),'utf8');
+  await db.exec(withdrawalSql);
+  await asUser(2);
+  for(const history of [await read(),await filtered(1,false),await byType('purchases',1,false)]) assert.ok(!history.rows.some(row=>row.chat_id===id(300)));
+  await asUser(1);assert.ok((await byType('sales',1,false)).rows.some(row=>row.chat_id===id(300)));
   await db.exec(`reset role;update usuarios set is_blocked=true where id='${id(1)}'`);
   await asUser(1);await assert.rejects(byType(),/cuenta/);
   await db.exec('reset role;set role anon');await assert.rejects(byType(),/permission/);
  }finally{await db.close();}
+});
+
+
+test('a buyer withdrawal disappears immediately from the conversation list',()=>{
+ const row={buyer_id:'buyer',seller_id:'seller',chat_status:'closed',purchase_request:{outcome:'canceled'}};
+ assert.equal(isWithdrawnBuyerChat(row,'buyer'),true);
+ assert.equal(isWithdrawnBuyerChat(row,'seller'),false);
+ assert.equal(isWithdrawnBuyerChat({...row,purchase_request:{outcome:'rejected'}},'buyer'),false);
 });

@@ -51,3 +51,13 @@ export function locationReferenceIssue(value='',rules=[]) {
  if(String(value||'').length>100)return 'La referencia de ubicación debe tener máximo 100 caracteres.';
  return publicationTextIssue(value,rules);
 }
+
+export function purchaseMessageIssue(value='') {
+ if (Array.from(String(value)).length > 200) return 'El mensaje debe tener máximo 200 caracteres.';
+ const folded=normalizePublicationText(value);
+ if (publicationTextIssue(value) || /\b(?:whatsapp|whats app|wasap|wsp|wpp|telegram|instagram|facebook|tiktok|twitter|discord|linkedin|snapchat)\b/.test(folded)
+  || /(?:^|[\s(])@[a-z0-9_][a-z0-9_.]*/.test(folded)
+  || /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:dev|shop|store|biz|cc|tv|gg|cloud)(?:\b|\/)/.test(folded)
+  || [...folded.matchAll(/(?<![a-z0-9])\+?\d(?:[\s().-]*\d){6,14}(?![a-z0-9])/g)].some(match=>/^(?:57)?60[1245678]\d{7}$/.test(match[0].replace(/\D/g,'')))) return 'No incluyas datos de contacto ni enlaces externos.';
+ return null;
+}

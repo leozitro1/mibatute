@@ -1,10 +1,11 @@
 import {listenMarketSignals} from './marketSignals.js';
 import { useEffect, useRef, useState } from 'react';
+import { CircleX, CheckCircle2, MessageCircle } from 'lucide-react';
 import ChatPickupAgreement from './ChatPickupAgreement.jsx';
 import RatingExperience from './RatingExperience.jsx';
 import { supabase } from '../supabase/supabaseClient';
 
-export default function ChatSaleInventory({ chat, article, userId, canAct, pickupTarget, onActivityChange, embeddedReservation, onInventoryChange }) {
+export default function ChatSaleInventory({ chat, article, userId, canAct, pickupTarget, onActivityChange, embeddedReservation, onInventoryChange, onOpenConversation }) {
   const [state, setState] = useState(null);
   const [readError, setReadError] = useState(false);
   const [quantity, setQuantity] = useState(1);
@@ -101,21 +102,26 @@ export default function ChatSaleInventory({ chat, article, userId, canAct, picku
     setReason('');
     setReasonAction(null);
   }
-  if (!state) return embeddedReservation && (readError
-    ? <p role="status">No se pudo consultar la reserva. <button type="button" onClick={()=>readRef.current?.()}>Reintentar</button></p>
-    : <p role="status">Consultando la reserva…</p>);
+  if (!state) return embeddedReservation && <>
+    {readError
+      ? <p role="status">No se pudo consultar la reserva. <button type="button" onClick={()=>readRef.current?.()}>Reintentar</button></p>
+      : <p role="status">Consultando la reserva…</p>}
+    {readError && onOpenConversation && <button type="button" className="sale-operation-action" onClick={onOpenConversation}><MessageCircle size={20} aria-hidden="true"/>Abrir conversación</button>}
+  </>;
   const reservation = state.reservation;
   const active = reservation?.id && (reservation.active ?? !reservation.ended_at);
   const canManage = canAct && (!embeddedReservation || reservation?.id === embeddedReservation);
-  return <details className="border-b border-gray-100 px-4 py-2 text-sm" open={Boolean(active || reasonAction)}>
-    <summary className="cursor-pointer font-semibold">{active ? `Reserva de ${reservation.quantity} unidades` : 'Reserva y venta'}</summary>
-    <div className="mt-2 flex flex-wrap items-center gap-2">
-      <span>{state.interest || 1} de interés · {state.available} disponibles</span>
-      <button type="button" className="font-semibold text-forest-green" onClick={()=>readRef.current?.()}>Actualizar</button>
+  const Container=embeddedReservation?'div':'details';
+  const actionClass=embeddedReservation?'sale-operation-action':'rounded-lg border border-gray-200 px-2 py-1 text-forest-green disabled:opacity-50';
+  return <Container className={embeddedReservation?'sale-operation-controls':'border-b border-gray-100 px-4 py-2 text-sm'} open={embeddedReservation?undefined:Boolean(active || reasonAction)}>
+    {!embeddedReservation && <summary className="cursor-pointer font-semibold">{active ? `Reserva de ${reservation.quantity} unidades` : 'Reserva y venta'}</summary>}
+    <div className={embeddedReservation?'sale-operation-actions':'mt-2 flex flex-wrap items-center gap-2'}>
+      {!embeddedReservation && <><span>{state.interest || 1} de interés · {state.available} disponibles</span>
+      <button type="button" className="font-semibold text-forest-green" onClick={()=>readRef.current?.()}>Actualizar</button></>}
       {canManage && active && <>
-        {seller && <button className="rounded-lg border border-gray-200 px-2 py-1 text-forest-green disabled:opacity-50" disabled={busy} onClick={()=>setReasonAction('cancel')}>Cancelar reserva</button>}
-        {seller && <button className="rounded-lg border border-gray-200 px-2 py-1 text-forest-green disabled:opacity-50" disabled={busy}
-          onClick={()=>{if (window.confirm('¿Confirmas la venta de las unidades reservadas?')) void move('deliver');}}>{embeddedReservation ? 'Marcar entregado' : 'Confirmar venta'}</button>}
+        {seller && <button type="button" className={`${actionClass}${embeddedReservation?' sale-operation-cancel':''}`} disabled={busy} onClick={()=>setReasonAction('cancel')}>{embeddedReservation && <CircleX size={20} aria-hidden="true"/>}{embeddedReservation ? 'Cancelar venta' : 'Cancelar reserva'}</button>}
+        {seller && <button type="button" className={`${actionClass}${embeddedReservation?' sale-operation-deliver':''}`} disabled={busy}
+          onClick={()=>{if (window.confirm('¿Confirmas la venta de las unidades reservadas?')) void move('deliver');}}>{embeddedReservation && <CheckCircle2 size={20} aria-hidden="true"/>}{embeddedReservation ? 'Marcar entregado' : 'Confirmar venta'}</button>}
       </>}
       {canManage && !embeddedReservation && seller && !active && state.available > 0 && <>
         <label>Cantidad <input type="number" min="1" max={state.available} value={quantity}
@@ -124,6 +130,7 @@ export default function ChatSaleInventory({ chat, article, userId, canAct, picku
       </>}
       {!seller && reservation?.canceled_by === chat.seller_id && <button className="rounded-lg border border-gray-200 px-2 py-1 text-forest-green disabled:opacity-50"
         disabled={busy} onClick={()=>setReasonAction('review')}>Solicitar revisión de la cancelación</button>}
+      {embeddedReservation && onOpenConversation && <button type="button" className="sale-operation-action" disabled={busy} onClick={onOpenConversation}><MessageCircle size={20} aria-hidden="true"/>Abrir conversación</button>}
       {!active && reservation?.fulfilled_at && <button type="button" className="member-data-button"
         onClick={() => setRating(reservation.id)}>Calificar venta</button>}
     </div>
@@ -144,5 +151,5 @@ export default function ChatSaleInventory({ chat, article, userId, canAct, picku
     {rating && <RatingExperience article={{ id: articleId, title: article.title ?? article.titulo ?? 'Artículo',
       image: article.image_url ?? article.imagen_url_principal }} reservation={rating} onClose={() => setRating(null)} />}
     {message && <p role="status">{message}</p>}
-  </details>;
+  </Container>;
 }

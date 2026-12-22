@@ -97,3 +97,8 @@
 @media (max-width: 420px) {
   .purchase-confirmation-actions > button { flex: 1 1 auto; }
 }
+
+.purchase-message-field { display:grid; gap:5px; color:var(--brand-dark); font-weight:600; }
+.purchase-message-field textarea { width:100%; min-height:72px; padding:10px; border:1px solid var(--border-control); border-radius:var(--radius-control); resize:vertical; font-weight:400; }
+.purchase-message-count { text-align:right; color:var(--text-muted); font-size:12px; font-weight:400; }
+.purchase-message-error { color:#a12625; font-weight:600; }

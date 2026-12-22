@@ -6,7 +6,7 @@ import {supabase} from '../supabase/supabaseClient';
 import {listenMarketSignals} from './marketSignals.js';
 import useMobileApp from './useMobileApp.js';
 import SaleSafetyButton from './SaleSafetyButton.jsx';
-import { USER_CHAT_FILTERS, userChatType } from './userChatType.js';
+import { USER_CHAT_FILTERS, userChatType, isWithdrawnBuyerChat } from './userChatType.js';
 import ChatRetentionNotice from './ChatRetentionNotice.jsx';
 
 const requestDeadlineFormat = new Intl.DateTimeFormat('es-CO', {
@@ -55,7 +55,7 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,select
    if(['entregado','delivered'].includes(signal.article.status))setRevision(value=>value+1);
   }
   if(signal.kind==='chat'&&signal.chat?.id){
-   setData(previous=>({...previous,rows:signal.action==='DELETE'?previous.rows.filter(row=>row.chat_id!==signal.chat.id):previous.rows.map(row=>row.chat_id===signal.chat.id?{...row,chat_status:signal.chat.status??row.chat_status,...(['open','pending'].includes(signal.chat.status)&&!['entregado','delivered'].includes(row.article_status)?{deletion_after:null,deletion_held:false}:{})}:row)}));
+   setData(previous=>({...previous,rows:signal.action==='DELETE'||isWithdrawnBuyerChat(signal.chat,userId)?previous.rows.filter(row=>row.chat_id!==signal.chat.id):previous.rows.map(row=>row.chat_id===signal.chat.id?{...row,chat_status:signal.chat.status??row.chat_status,purchase_request:signal.chat.purchase_request??row.purchase_request,...(['open','pending'].includes(signal.chat.status)&&!['entregado','delivered'].includes(row.article_status)?{deletion_after:null,deletion_held:false}:{})}:row)}));
    loaded.current=null;
    if(signal.action==='INSERT'||['closed','open'].includes(signal.chat.status))setRevision(value=>value+1);
   }
@@ -63,7 +63,7 @@ export default function UserConversationInbox({userId,isActive,onOpenChat,select
  }),[userId]);
  const currentData=data.key===filterKey?data:{rows:[],hasMore:false};
  const waiting=busy||(isActive&&data.key!==filterKey&&!error);
- const rows=currentData.rows.filter(row=>(!onlyOpen||((row.chat_status==='pending'&&row.purchase_request)||(row.chat_status==='open'&&!['entregado','delivered'].includes(row.article_status))))
+ const rows=currentData.rows.filter(row=>!isWithdrawnBuyerChat(row,userId)&&(!onlyOpen||((row.chat_status==='pending'&&row.purchase_request)||(row.chat_status==='open'&&!['entregado','delivered'].includes(row.article_status))))
   &&(selectedKind==='all'||userChatType(row,userId)?.key===selectedKind));
  const open=async (row, trigger)=>{
   if (row.chat_id === selectedChatId) return;

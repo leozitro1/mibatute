@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, MessageCircle, Package } from 'lucide-react';
+import { Archive, ArchiveRestore, MessageCircle, Package, ShieldCheck, Clock3, ChevronDown } from 'lucide-react';
 import { supabase } from '../supabase/supabaseClient';
 import { formatCOP } from '../config/creditPricing.js';
 import { listenMarketSignals } from './marketSignals.js';
@@ -13,6 +13,8 @@ import ProfileRatingAction from './ProfileRatingAction.jsx';
 import ProfileListFilters from './ProfileListFilters.jsx';
 import { DEFAULT_SALES_FILTERS } from './profileFilters.js';
 import './ProfileSales.css';
+import ReputationSummary from './ReputationSummary.jsx';
+import { useProfilePhotoBatch } from '../imagekit/useProfilePhoto.js';
 
 const filters = [
   ['all', 'Todas'], ['pending', 'Pendientes'],
@@ -46,10 +48,10 @@ export function SaleSummary({ row }) {
     </div>
     <dl>
       <div><dt>Comprador</dt><dd>{row.other_name || 'Sin registrar'}</dd></div>
-      {Number.isFinite(activity) && <div><dt>Última actividad</dt><dd>
+      {row.state!=='negotiating' && Number.isFinite(activity) && <div><dt>Última actividad</dt><dd>
         <time dateTime={row.activity_at}>{date.format(activity)}</time>
       </dd></div>}
-      <div><dt>Cantidad</dt><dd>{row.quantity} {row.quantity === 1 ? 'unidad' : 'unidades'}</dd></div>
+      {row.state!=='negotiating' && <div><dt>Cantidad</dt><dd>{row.quantity} {row.quantity === 1 ? 'unidad' : 'unidades'}</dd></div>}
       {row.unit_price != null && <div><dt>Precio unitario</dt><dd>{formatCOP(Number(row.unit_price))}</dd></div>}
       {row.unit_price == null && row.publication_price != null
         ? <div className="sale-summary-total"><dt>Precio</dt><dd>{formatCOP(Number(row.publication_price))}</dd></div>
@@ -98,7 +100,56 @@ export function SellerSaleRow({ row, readOnly, onDetails, onDecision, onChat, on
   </li>;
 }
 
-export default function ProfileSales({ userId, readOnly, onOpenChat, onRefreshCount, target }) {
+function groupPendingSales(rows) {
+  const groups=new Map();
+  for (const row of rows) {
+    const key=row.state==='pending' && row.purchase_request ? `pending:${row.article_id}` : row.id;
+    if (!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(row);
+  }
+  return [...groups.entries()];
+}
+
+function BuyerPhoto({url,name}) {
+  const [broken,setBroken]=useState('');
+  return <span className="purchase-buyer-avatar">{url && broken!==url?<img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={()=>setBroken(url)}/>:name?.[0]?.toUpperCase()||'U'}</span>;
+}
+
+export function PendingPurchaseGroup({rows,photos={},now,readOnly,onDecision,focused=false}) {
+  const article=rows[0];
+  return <li className="purchase-candidate-group">
+    <details className="purchase-candidate-disclosure" open={focused || undefined}>
+      <summary className="purchase-candidate-heading">
+        <SalePhoto src={article.image_url}/>
+        <span className="purchase-candidate-heading-copy">
+          <strong className="purchase-candidate-title">{article.title}</strong>
+          <span className="profile-row-summary">
+            <strong className="profile-row-price">{formatCOP(Number(article.publication_price ?? article.unit_price))}</strong>
+            <span className="profile-state-chip purchase-candidate-alert" data-state="pending">{rows.length} {rows.length===1?'solicitud pendiente':'solicitudes pendientes'}</span>
+          </span>
+          <span className="purchase-candidate-names">{rows.map(row=>row.other_name || 'Comprador').join(' · ')}</span>
+        </span>
+        <ChevronDown className="purchase-candidate-chevron" size={20} aria-hidden="true"/>
+      </summary>
+    <ul className="purchase-candidate-list">{rows.map(row=>{
+      const minutes=Math.max(0,Math.ceil((Date.parse(row.purchase_request.expires_at)-now)/60000));
+      const remaining=minutes>0?`${Math.floor(minutes/60)} h ${minutes%60} min`:'Plazo vencido';
+      return <li key={row.id} className="purchase-candidate-row">
+        <BuyerPhoto url={photos[row.buyer_photo]} name={row.other_name}/>
+        <div className="purchase-candidate-info"><strong>{row.other_name||'Comprador'}</strong>
+          <span className="purchase-candidate-trust"><ReputationSummary userId={row.buyer_id} reputation={{promedio:row.buyer_rating,total:row.buyer_rating_count}}/>{row.buyer_verified?<span className="purchase-verified"><ShieldCheck size={14}/> Verificada</span>:<span>Sin verificar</span>}</span>
+          {row.purchase_request.message && <p className="purchase-candidate-message">{row.purchase_request.message}</p>}
+          <span className="profile-row-metadata">{row.quantity} {row.quantity===1?'unidad':'unidades'} · <strong>{saleAmount(row)}</strong></span>
+          <span className="purchase-candidate-time"><Clock3 size={14}/>{remaining}</span>
+        </div>
+        {!readOnly && <div className="purchase-candidate-actions"><button type="button" className="profile-row-primary" disabled={!minutes} onClick={()=>onDecision(row,'accept')}>Aceptar</button><button type="button" className="profile-row-message" disabled={!minutes} onClick={()=>onDecision(row,'reject')}>Rechazar</button></div>}
+      </li>;
+    })}</ul>
+    </details>
+  </li>;
+}
+
+export default function ProfileSales({ userId, readOnly, onOpenChat, onRefreshCount, target, now=Date.now() }) {
   const [selection,setSelection]=useState({...DEFAULT_SALES_FILTERS,page:1});
   const [query,setQuery]=useState('');
   const [summary,setSummary]=useState(null);
@@ -121,7 +172,7 @@ export default function ProfileSales({ userId, readOnly, onOpenChat, onRefreshCo
   useEffect(()=>{
     const controller=new AbortController();
     supabase.rpc('profile_seller_sales',{
-      p_status:status,p_page:page,p_chat:chatId,p_article:articleId,p_buyer:buyerId,p_search:query,
+      p_group_pending:true,p_status:status,p_page:page,p_chat:chatId,p_article:articleId,p_buyer:buyerId,p_search:query,
       p_activity:activity,p_sort:sort,
     })
       .abortSignal(controller.signal).then(({data:result,error:failure})=>{
@@ -198,6 +249,8 @@ export default function ProfileSales({ userId, readOnly, onOpenChat, onRefreshCo
 
   const waiting=data?.key!==readKey;
   const current=waiting ? [] : data.rows;
+  const photos=useProfilePhotoBatch(current.filter(row=>row.state==='pending').map(row=>row.buyer_photo));
+  const choose=(row,action)=>{setMessage('');setDecision({row:{...row,interested_units:row.quantity},action});};
   return <>
     {summary && <p className="profile-publication-summary">
       {summary.active} {summary.active === 1 ? 'venta activa' : 'ventas activas'}
@@ -211,8 +264,8 @@ export default function ProfileSales({ userId, readOnly, onOpenChat, onRefreshCo
       {error && <p role="alert">{error} <button type="button" className="profile-row-message" onClick={refresh}>Reintentar</button></p>}
       {message && !decision && <p role="status">{message}</p>}
       {waiting ? <p role="status">Cargando ventas…</p> : !error && (current.length ? <ul className="profile-sales-list">
-        {current.map(row=><SellerSaleRow key={row.id} row={row} readOnly={readOnly} onDetails={setDetails}
-          onDecision={(row,action)=>{setMessage('');setDecision({row:{...row,interested_units:row.quantity},action});}}
+        {groupPendingSales(current).map(([key,rows])=>key.startsWith('pending:') ? <PendingPurchaseGroup key={key} rows={rows} photos={photos} now={now} readOnly={readOnly} onDecision={choose} focused={!!focusTarget}/> : <SellerSaleRow key={key} row={rows[0]} readOnly={readOnly} onDetails={setDetails}
+          onDecision={choose}
           onChat={openChat} onRate={setRating} onArchive={row=>{setArchiveError('');setArchive(row);}} />)}
       </ul> : <p>{focusTarget ? 'La operación ya no está disponible.' : 'No hay ventas con esos filtros.'}</p>)}
       {!focusTarget && (page>1 || data?.hasMore) && <nav className="user-conversations-pages" aria-label="Páginas de ventas">
@@ -237,12 +290,13 @@ export default function ProfileSales({ userId, readOnly, onOpenChat, onRefreshCo
           details.direct_sale && details.chat_available
             ? <ChatSaleInventory chat={{id:details.chat_id,seller_id:userId}}
                 article={articleOf(details)} userId={userId} canAct
-                embeddedReservation={details.reservation} onInventoryChange={()=>{setDetails(null);refresh();}} />
+                embeddedReservation={details.reservation} onInventoryChange={()=>{setDetails(null);refresh();}}
+                onOpenConversation={()=>{setDetails(null);void openChat(details);}} />
             : <SaleSafetyPanel articleId={details.article_id} chatId={details.chat_id || null}
                 canMarkDelivered onUpdated={() => { setDetails(null); refresh(); }} />
         )}
         {details.state==='negotiating' && !details.reservation && <p className="profile-row-metadata">Esta venta todavía no tiene una reserva para gestionar.</p>}
-        {details.state==='negotiating' && details.chat_available &&
+        {details.state==='negotiating' && details.chat_available && (readOnly || !details.reservation || !details.direct_sale) &&
           <button type="button" className="member-data-button" onClick={()=>{setDetails(null);void openChat(details);}}>
             <MessageCircle size={17} aria-hidden="true" /> Abrir conversación
           </button>}

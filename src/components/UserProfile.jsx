@@ -94,7 +94,7 @@ import {
 
 // ✅ servicio para Mis Compras
 import { obtenerMisRescates } from "../supabase/rescatesService";
-import { canOpenRescateChat, isRescateVisible, saleCancellation, isRescateSaleLocked, donationRejection, closedPurchase, closedDonation, PURCHASE_ARCHIVE_MS } from "../supabase/rescatesQuery";
+import { canOpenRescateChat, isRescateVisible, saleCancellation, isRescateSaleLocked, donationRejection, closedPurchase, closedDonation, PURCHASE_ARCHIVE_MS, isWithdrawnPurchase } from "../supabase/rescatesQuery";
 import { saleSafetyAction, saleSafetyStatus } from "../supabase/saleSafety";
 import { isSaleArticle } from "../supabase/articleContext";
 import { preferLatestArticle, articleHistoryExpiresAt } from "./articleState";
@@ -1772,7 +1772,7 @@ export default function UserProfile({
         const closed = closedPurchase(row,user?.id) || closedDonation(row,user?.id);
         if (!closed) return row;
         const choice = purchaseArchiveChoices?.userId === user.id ? purchaseArchiveChoices.choices.get(closed.key) : undefined;
-        return {...row, purchaseArchiveKey:closed.key, purchaseCanceled:closed.canceled, purchaseArchived:choice ?? (ahora >= closed.closedAt + PURCHASE_ARCHIVE_MS)};
+        return {...row, purchaseArchiveKey:closed.key, purchaseCanceled:closed.canceled, purchaseArchived:choice ?? (isWithdrawnPurchase(row) || ahora >= closed.closedAt + PURCHASE_ARCHIVE_MS)};
       })
       .filter((r) => {
         if (r.purchaseArchiveKey) return true;
@@ -2350,6 +2350,16 @@ export default function UserProfile({
         return;
       }
 
+      if (isVentaArticulo(art) && rescate._purchaseRequest?.outcome === 'pending' && rescate._chatId) {
+        const {data,error} = await supabase.rpc('resolve_purchase_request', {
+          p_chat:rescate._chatId, p_action:'cancel', p_request:rescate._purchaseRequest.id,
+        });
+        if (error) throw error;
+        if (!data?.closed && !data?.expired) throw new Error('No se pudo retirar la solicitud.');
+        if (data.closed) setRescates(previous=>previous.filter(row=>row._chatId!==rescate._chatId));
+        setRescatesReload(value=>value+1);
+        return;
+      }
       const result = await eliminarSolicitudCompradorYChat({
         articuloId,
         compradorId: user.id,
@@ -2390,7 +2400,7 @@ export default function UserProfile({
       }
     } catch (e) {
       console.error(e);
-      alert("No se pudo eliminar de Mis Compras. Revisa la consola.");
+      alert(e?.message || "No se pudo eliminar de Mis Compras.");
     } finally {
       setCancelandoId(null);
     }
@@ -2960,7 +2970,7 @@ export default function UserProfile({
             }} />
 
             <div className="profile-activity-body py-4 space-y-4">
-              {section === 'ventas' && <ProfileSales key={user.id} userId={user.id} target={salesTarget}
+              {section === 'ventas' && <ProfileSales key={user.id} userId={user.id} target={salesTarget} now={publicationNow}
                 readOnly={isUserBlocked || Date.parse(user.ban_until)>publicationNow}
                 onOpenChat={onOpenChat} onRefreshCount={refreshSalesCount} />}
               {activeTab === "buzon" && (
