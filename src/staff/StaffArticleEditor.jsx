@@ -6,7 +6,8 @@ import { articleImages, CORRECTION_REASONS, correctionReason } from './moderatio
 import ArticleFaqEditor from '../components/ArticleFaqEditor.jsx';
 import { articleFaqIssue, cleanArticleFaq } from '../components/articleFaq.js';
 import usePublicationRules from '../components/usePublicationRules.js';
-import { detectContactoProhibido } from '../components/articleValidation.js';
+import { combinedIssue } from '../components/contentPolicy.js';
+import { validatePublicationText } from '../components/articleValidation.js';
 
 export default function StaffArticleEditor({article,onClose,onSaved,onReady}) {
   const dialog=useRef(null),request=useRef(null),inFlight=useRef(false);
@@ -22,9 +23,9 @@ export default function StaffArticleEditor({article,onClose,onSaved,onReady}) {
     request.current.then(result=>{if(active){setData(result);setTitle(result.title||'');setDescription(result.description||'');setImages(articleImages(result));setFaq(result.faq ?? []);onReady();}}).catch(err=>{if(active)setError(err.message);});
     return()=>{active=false;};
   },[article.id,onReady]);
-  const contactError=detectContactoProhibido(title)||detectContactoProhibido(description);
+  const contactError=data && (validatePublicationText(title,description,rules,data)||combinedIssue({title,description,faq},data));
   const faqChanged = data && JSON.stringify(faq) !== JSON.stringify(data.faq ?? []);
-  const faqError = faqChanged && articleFaqIssue(faq,rules);
+  const faqError = faqChanged && articleFaqIssue(faq,rules,data.faq);
   const protectedArticle=['reservado','entregado'].includes(data?.status);
   const selectedReason=correctionReason(reason);
   const fullReason=correctionReason(reason,details);
@@ -49,7 +50,7 @@ export default function StaffArticleEditor({article,onClose,onSaved,onReady}) {
       {protectedArticle&&<p role="alert" className="staff-error">Las publicaciones reservadas o entregadas están protegidas.</p>}
       <label htmlFor="staff-edit-article-title">Título</label><input id="staff-edit-article-title" value={title} onChange={event=>{setTitle(event.target.value);setError('');}} minLength={3} maxLength={150} required disabled={busy||protectedArticle} />
       <label htmlFor="staff-edit-description">Descripción</label><textarea id="staff-edit-description" value={description} onChange={event=>{setDescription(event.target.value);setError('');}} maxLength={5000} disabled={busy||protectedArticle} />
-      {contactError&&<p role="alert" className="staff-error">Retira los datos de contacto del título y la descripción.</p>}
+      {contactError&&<p role="alert" className="staff-error">{contactError}</p>}
       <ArticleFaqEditor faq={faq} onChange={setFaq} disabled={busy||protectedArticle} />
       {faqError&&<p role="alert" className="staff-error">{faqError}</p>}
       <h3 className="mt-6 text-sm font-bold">Fotos</h3>

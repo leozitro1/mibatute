@@ -37,7 +37,7 @@ function faqTextIssue(value, rules) {
   return publicationTextIssue(value, rules);
 }
 
-export function articleFaqIssue(faq, rules = []) {
+export function articleFaqIssue(faq, rules = [], previous = []) {
   if (!Array.isArray(faq) || faq.length > FAQ_LIMIT) return 'Puedes agregar hasta cinco preguntas frecuentes.';
   const used = new Set();
   for (const [index, entry] of faq.entries()) {
@@ -51,8 +51,9 @@ export function articleFaqIssue(faq, rules = []) {
     const key = faqQuestionKey(question);
     if (used.has(key)) return `${label}: esta pregunta ya está agregada.`;
     used.add(key);
-    const issue = faqTextIssue(question, rules) || faqTextIssue(answer, rules);
-    if (issue) return `${label}: ${issue.replace('Corrige el título o la descripción y usa el chat interno', 'Usa el chat interno')}`;
+    const questionIssue = question !== previous?.[index]?.question && faqTextIssue(question, rules);
+    const issue = questionIssue || (answer !== previous?.[index]?.answer && faqTextIssue(answer, rules));
+    if (issue) return (questionIssue ? label : 'Respuesta '+(index+1))+': '+issue;
   }
   return '';
 }

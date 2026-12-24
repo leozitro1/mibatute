@@ -12,7 +12,7 @@ import "./ProductCondition.css";
 
 
 
-export default function ArticleFields({ formData, setFormData, categories, disabled = false, lockMode = false, section = 'all', hideMode = false, preserveLocation = false, lockIdentity = false }) {
+export default function ArticleFields({ previous, formData, setFormData, categories, disabled = false, lockMode = false, section = 'all', hideMode = false, preserveLocation = false, lockIdentity = false }) {
   const { LOCATIONS } = useLocations();
   const fieldId = useId();
   const CATEGORY_TREE = categories;
@@ -25,9 +25,9 @@ export default function ArticleFields({ formData, setFormData, categories, disab
   const localities = LOCATIONS[formData.city] || [];
   const condition = productCondition(formData.conditionScore) || productCondition(8);
   const rules=usePublicationRules();
-  const titleError=publicationTextIssue(formData.title,rules);
+  const titleError=previous?.title!==formData.title&&publicationTextIssue(formData.title,rules);
   const referenceError=locationReferenceIssue(formData.locationReference,rules);
-  const descError=publicationTextIssue(formData.description,rules);
+  const descError=previous?.description!==formData.description&&publicationTextIssue(formData.description,rules);
   return <div className="space-y-4">
             <p id={`${fieldId}-contact-policy`} className="rounded-xl border border-amber-100 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{PUBLICATION_CONTACT_NOTICE}</p>
             {section!=='location'&&<>

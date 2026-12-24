@@ -2,7 +2,7 @@ import { articleFaqIssue } from './articleFaq.js';
 import { taxonomyError } from '../data/productTaxonomy.js';
 import {isValidSalePrice, SALE_PRICE_ERROR} from '../config/salePrice.js';
 import { LOCATIONS } from '../data/locations.js';
-import {validatePublicationText,locationReferenceIssue} from './articleValidation.js';
+import {validatePublicationText,locationReferenceIssue,attributeIssue} from './articleValidation.js';
 
 export const PUBLICATION_STEPS = [
   { label:'Tipo', title:'¿Qué quieres publicar?', hint:'Elige un tipo de publicación para continuar.' },
@@ -21,7 +21,7 @@ export function publicationStepError(step,{selectedMode,formData,files,categorie
     const category=categories.find(item=>item.key===formData.category);
     if(!category||!category.subs.includes(formData.subcategory))return 'Selecciona una categoría y subcategoría válidas.';
     if(selectedMode==='venta'&&!isValidSalePrice(formData.price))return SALE_PRICE_ERROR;
-    const attributesIssue=taxonomyError(categories,formData,value=>validatePublicationText(value,'',rules));
+    const attributesIssue=taxonomyError(categories,formData,value=>attributeIssue(value,rules));
     if(attributesIssue)return attributesIssue;
     if(!formData.description.trim())return 'Describe el artículo, su estado y los detalles que debe conocer quien lo recibe.';
     return validatePublicationText(formData.title,formData.description,rules)||'';

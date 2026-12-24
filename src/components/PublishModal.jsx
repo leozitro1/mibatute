@@ -1,3 +1,4 @@
+import { combinedIssue } from './contentPolicy.js';
 import { formatSalePrice, isValidSalePrice, SALE_PRICE_ERROR } from '../config/salePrice.js';
 // src/components/PublishModal.jsx
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
@@ -477,7 +478,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
     if(!quote.sufficient){setStepError('Revisa tu saldo o quita el destacado antes de publicar.');return;}
 
     // ✅ Validar que la descripción no tenga datos de contacto
-    const contactError = validatePublicationText(formData.title,formData.description,cachedPublicationRules());
+    const contactError = validatePublicationText(formData.title,formData.description,cachedPublicationRules()) || combinedIssue(formData);
     if (contactError) {
       setStep(2);setStepError(contactError);
       return;

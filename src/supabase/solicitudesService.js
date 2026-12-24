@@ -1,3 +1,4 @@
+import { contentIssue } from '../components/contentPolicy.js';
 // src/supabase/solicitudesService.js
 import { supabase } from "./supabaseClient";
 import { applyForDonation } from './donationApplications.js';
@@ -123,18 +124,6 @@ export function enmascararContenido(texto = "") {
   });
 
   return out;
-}
-
-function _buildViolationMessage(v) {
-  if (!v?.hasViolation) return null;
-
-  if (v.hasContact) {
-    return "🚫 Por seguridad, no permitimos compartir teléfonos, WhatsApp, correos ni links. Usa el chat de Mercaremate.";
-  }
-  if (v.hasAbuse) {
-    return "🚫 Tu mensaje contiene lenguaje ofensivo. Por favor ajústalo para poder enviarlo.";
-  }
-  return "🚫 Tu mensaje contiene contenido no permitido.";
 }
 
 export const MAX_POSTULACIONES_POR_ARTICULO = 5;
@@ -303,22 +292,8 @@ export const crearPostulacionConLimite = async ({ articuloId, usuarioId, justifi
 
     // ✅ filtro anti-contacto / malas palabras en la justificación
     const just = String(justificacion || "").trim();
-    const v = detectarContenidoNoPermitido(just);
-    if (v?.hasViolation) {
-      return {
-        success: false,
-        error: _buildViolationMessage(v),
-        code: v.hasContact ? "CONTACT_INFO_NOT_ALLOWED" : "ABUSIVE_CONTENT_NOT_ALLOWED",
-        meta: {
-          phones: v.phones,
-          emails: v.emails,
-          urls: v.urls,
-          contactHits: v.contactHits,
-          badHits: v.badHits,
-          masked: enmascararContenido(just),
-        },
-      };
-    }
+    const issue = contentIssue(just, 'donacion');
+    if (issue) return { success:false, error:'Justificación: '+issue };
 
     return await applyForDonation(supabase, { articleId: aid, message: just, useCredit });
   } catch (e) {

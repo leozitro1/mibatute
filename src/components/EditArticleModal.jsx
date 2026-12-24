@@ -1,3 +1,4 @@
+import { combinedIssue } from './contentPolicy.js';
 import { taxonomyError } from '../data/productTaxonomy.js';
 // src/components/EditArticleModal.jsx
 import SaleInventory from "./SaleInventory.jsx";
@@ -13,7 +14,7 @@ import { X, Camera, Loader2, Trash2, Plus, RefreshCw } from "lucide-react";
 import ArticleFields from "./ArticleFields";
 import ArticleFaqEditor from "./ArticleFaqEditor.jsx";
 import { articleFaqIssue, cleanArticleFaq } from "./articleFaq.js";
-import {validatePublicationText,locationReferenceIssue} from './articleValidation.js';
+import {validatePublicationText,locationReferenceIssue,attributeIssue} from './articleValidation.js';
 import {cachedPublicationRules} from '../supabase/publicationRules.js';
 import PhotoOrderControls from "./PhotoOrderControls.jsx";
 import { movePhoto,orderPhotos } from "./photoOrder.js";
@@ -88,7 +89,8 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
 
     setLoading(true);
 
-    const contactError = validatePublicationText(formData.title,formData.description,cachedPublicationRules()) || locationReferenceIssue(formData.locationReference,cachedPublicationRules());
+    const previous = getEditableArticle(fullArticle || article);
+    const contactError = validatePublicationText(formData.title,formData.description,cachedPublicationRules(),previous) || combinedIssue(formData,previous) || locationReferenceIssue(formData.locationReference,cachedPublicationRules());
     if (contactError) {
       setLoading(false);
       return alert(contactError);
@@ -98,11 +100,11 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
       return alert("Selecciona ciudad y localidad.");
     }
     const taxonomyIssue = categories.some(row => row.key === formData.category)
-      ? taxonomyError(categories,formData,value=>validatePublicationText(value,'',cachedPublicationRules())) : '';
+      ? taxonomyError(categories,formData,value=>attributeIssue(value,cachedPublicationRules())) : '';
     if (taxonomyIssue) { setLoading(false); return alert(taxonomyIssue); }
     const hasFaq = Object.hasOwn(fullArticle ?? {}, 'faq');
     const faqChanged = hasFaq && JSON.stringify(formData.faq) !== JSON.stringify(fullArticle.faq);
-    const faqError = faqChanged && articleFaqIssue(formData.faq,cachedPublicationRules());
+    const faqError = faqChanged && articleFaqIssue(formData.faq,cachedPublicationRules(),previous.faq);
     if (faqError) { setLoading(false); return alert(faqError); }
     const { faq, ...fields } = formData;
     const originalMode = getEditableArticle(fullArticle || article).mode;
@@ -326,7 +328,7 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
 
           {orderChanged&&<p className="text-sm text-forest-green" role="status">Tienes un nuevo orden de fotos pendiente de guardar.</p>}
           {inventory}
-          <ArticleFields formData={formData} setFormData={setFormData} categories={categories} preserveLocation lockIdentity={(fullArticle || article)?.inventory_limit != null}
+          <ArticleFields previous={getEditableArticle(fullArticle || article)} formData={formData} setFormData={setFormData} categories={categories} preserveLocation lockIdentity={(fullArticle || article)?.inventory_limit != null}
             disabled={refreshBusy || loading || addingBusy || !!imgBusyId} lockMode />
           {Object.hasOwn(fullArticle ?? {}, 'faq') && <ArticleFaqEditor faq={formData.faq}
             onChange={faq=>setFormData(previous=>({...previous,faq}))} disabled={imageBusy} />}

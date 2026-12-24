@@ -34,7 +34,7 @@ import ProfileAvatar from './ProfileAvatar.jsx';
 import { isPurchaseReserved } from './catalogVisibility.js';
 import { isPublicationUnavailable } from './articleLifetime.js';
 
-import { detectarContenidoNoPermitido, buildViolationMessage } from "../utils/contentFilter";
+import { contentIssue } from "./contentPolicy.js";
 
 const FALLBACK_IMAGE =
   "data:image/svg+xml;utf8," +
@@ -509,9 +509,9 @@ export default function ProductDetail({
       return;
     }
 
-    const v = detectarContenidoNoPermitido(text);
-    if (v?.hasViolation) {
-      alert(buildViolationMessage(v) || "Contenido no permitido.");
+    const issue = contentIssue(text,"donacion");
+    if (issue) {
+      alert("Justificación: " + issue);
       submitLock.current = false;
       return;
     }
@@ -1035,8 +1035,8 @@ export default function ProductDetail({
                     onChange={(e) => {
                       const val = e.target.value;
                       setMessage(val);
-                      const v = detectarContenidoNoPermitido(val.trim());
-                      setMsgContactError(v?.hasViolation ? (buildViolationMessage(v) || "Contenido no permitido.") : null);
+                      const issue = contentIssue(val.trim(),"donacion");
+                      setMsgContactError(issue);
                     }}
                     placeholder="Ej: Soy artesano y me sirve para una escultura..."
                     className={`w-full border-2 rounded-2xl p-4 text-sm outline-none h-24 resize-none ${
