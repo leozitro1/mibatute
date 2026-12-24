@@ -2074,7 +2074,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     return (
       <>
         {favoritesLoading ? <p role="status">Cargando favoritos…</p>
-          : !favoriteReadFailure && (!inProfile || visibleFavorites.length > 0) && <p>{uidForFavorites
+          : inProfile && !favoriteReadFailure && visibleFavorites.length > 0 && <p>{uidForFavorites
             ? `${visibleFavorites.length} ${visibleFavorites.length === 1 ? 'artículo guardado' : 'artículos guardados'}`
             : `${favorites.length}/${FAVORITES_LIMIT} guardados en este navegador`}</p>}
         {!favoritesLoading && !favoriteReadFailure && !visibleFavorites.length && (inProfile ?
@@ -2083,7 +2083,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
             <h3>Tus favoritos estarán aquí</h3>
             <p>Guarda los artículos que te gusten para encontrarlos fácilmente después.</p>
             <a href="/" className="member-favorites-explore">Ver publicaciones</a>
-          </div> : <p>Guarda artículos con el corazón.</p>)}
+          </div> : <p className="catalog-favorites-empty"><Heart size={14} aria-hidden="true" />Usa tu corazón para guardar algo bueno.</p>)}
         {favoriteReadFailure && <p role="alert">{favoriteReadFailure} <button type="button"
           onClick={() => void refreshFavorites(uidForFavorites)}>Reintentar</button></p>}
         <ul>
@@ -2108,7 +2108,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                   onError={event => { event.currentTarget.hidden = true; }} />}
               </span>
               <span className="catalog-saved-item-copy">
-                <strong>{favorite.title}</strong>
+                <strong className={inProfile ? undefined : "catalog-favorite-title"} title={favorite.title}>{favorite.title}</strong>
                 {price && <span className="member-favorite-price">{price}</span>}
                 {location && <small><MapPin size={13} aria-hidden="true" />{location}</small>}
                 {favoriteState && <small className="member-favorite-state">{favoriteState}</small>}

@@ -415,6 +415,7 @@
 .catalog-saves--favorites ul,
 .catalog-saved-search-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -438,6 +439,18 @@
 
 .catalog-saves-panel :is(a, button).catalog-saved-item-link:hover strong { text-decoration: underline; }
 
+.catalog-saves-panel .catalog-favorites-empty {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.catalog-favorites-empty svg { flex-shrink: 0; color: var(--brand-green); }
+
 .catalog-saved-thumbnail {
   position: relative;
   display: grid;
@@ -457,6 +470,12 @@
 }
 
 .catalog-saved-item-copy { min-width: 0; overflow-wrap: anywhere; }
+.catalog-saves-panel .catalog-favorite-title {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .catalog-saved-item-copy small { display: flex; align-items: center; gap: 4px; color: var(--text-muted); }
 .catalog-saved-item-copy small svg { flex-shrink: 0; }
 

@@ -22,7 +22,7 @@ export function correctionReason(code,details='') {
   return extra?`${label}: ${extra}`:label;
 }
 export { ARTICLE_CATEGORIES } from '../data/categories.js';
-export const EMPTY_ARTICLE_FILTERS={mode:'',city:'',locality:'',status:'',category:'',chat:'',featured:'',owner_id:''};
+export const EMPTY_ARTICLE_FILTERS={mode:'',city:'',locality:'',status:'',category:'',chat:'',purchase_requests:'',featured:'',owner_id:''};
 
 export function articleImages(article) {
   const images=Array.isArray(article?.imagenes)?article.imagenes:[];

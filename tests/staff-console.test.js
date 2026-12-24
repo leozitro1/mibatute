@@ -246,8 +246,24 @@ test('staff authorization, MFA sessions, moderation and audit are enforced in Po
       assert.equal((await rpc('staff_queue',['audit','chat.audit'])).total,3);
       await act('staff',admin,'permissions',{permissions:['moderation','reports','users','chat_audit']});
       await open(admin);assert.equal((await rpc('staff_article_chat_audit',[id(13),'Revision autorizada'])).total,1);
+      await db.exec(`reset role;alter table public.chats add column purchase_request jsonb;
+        update public.chats set purchase_request=jsonb_build_object('outcome','accepted','message','Puedo recogerlo hoy','expires_at',now()+interval '36 hours') where id='${id(40)}';`);
+      await db.exec(await readFile(new URL('../supabase/migrations/20270201040000_staff_purchase_request_messages.sql',import.meta.url),'utf8'));
+      await open(admin);
+      await assert.rejects(rpc('staff_purchase_request_messages',[id(13),'']),/motivo/);
+      await db.exec('reset role');
+      await db.exec(await readFile(new URL('../supabase/migrations/20270201050000_staff_purchase_request_filter.sql',import.meta.url),'utf8'));
+      await open(admin);
+      const purchaseFilter=async type=>rpc('staff_queue',['articles','',1,JSON.stringify({purchase_requests:type})]);
+      for(const type of ['any','message']) {const result=await purchaseFilter(type);assert.equal(result.total,1);assert.equal(result.rows[0].id,id(13));}
+      assert.equal((await purchaseFilter('pending')).total,0);
+      const requests=await rpc('staff_purchase_request_messages',[id(13),'Revision autorizada']);
+      assert.equal(requests.total,1);assert.equal(requests.rows[0].message,'Puedo recogerlo hoy');
+      assert.equal(requests.rows[0].outcome,'accepted');assert.deepEqual(Object.keys(requests.rows[0]).sort(),['buyer_name','id','message','outcome','requested_at']);
+      await asUser(user);await assert.rejects(rpc('staff_purchase_request_messages',[id(13),'Revision autorizada']),/autorizado/);
       await asUser(master);await act('staff',admin,'permissions',{permissions:['moderation','reports','users']});
       await open(admin);await assert.rejects(rpc('staff_article_chat_audit',[id(13),'Revision autorizada']),/autorizado/);
+      await assert.rejects(rpc('staff_purchase_request_messages',[id(13),'Revision autorizada']),/autorizado/);
     });
     await t.test('Super Admin changes permissions, revokes sessions immediately and requires recent MFA',async()=>{
       await open(master);await open(admin);await asUser(master);

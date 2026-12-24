@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Mail, Plus, RefreshCw, Send, Trash2, CheckCircle2, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Mail, Plus, RefreshCw, Send, MessageCircle, Trash2, CheckCircle2, RotateCcw } from 'lucide-react';
 import { supabase } from '../supabase/supabaseClient';
 import { SUPPORT_NOTICE_EVENT } from './supportSignals.js';
+import { CONTACT_EMAIL } from '../config/availability.js';
 import './SupportInbox.css';
 import { AttentionDot } from '../staff/StaffAttention.jsx';
 import StaffSellerClaim from '../staff/StaffSellerClaim.jsx';
@@ -132,6 +133,17 @@ export default function SupportInbox({client=supabase,isStaff=false,managedRealt
     <div className="support-heading"><div><h2>{heading || (isStaff?'Mensajes de usuarios':'Contacta a Mercaremate')}</h2><p>{isStaff?'Admin y superadmin comparten estas conversaciones.':'Una conversación nueva cada 24 horas. Puedes responder en los hilos existentes.'}</p></div>
       <button type="button" className="support-icon-button" onClick={()=>invalidate()} disabled={loading||sending} aria-label="Actualizar conversaciones" title="Actualizar conversaciones"><RefreshCw size={17} /></button>
     </div>
+    {!isStaff && !activeId && !composing && <div className="support-feedback">
+      <p>Seguimos mejorando Mercaremate. ¿Qué te gustaría que fuera más fácil? Cuéntanos tu idea por correo.</p>
+      <a className="support-button" href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Una idea para mejorar Mercaremate')}`}>
+        <Mail size={16} aria-hidden="true" />Ayúdanos a mejorar
+      </a>
+      <div className="support-feedback-channels">
+        <button type="button" className="support-button" disabled><Send size={16} aria-hidden="true" />Telegram</button>
+        <button type="button" className="support-button" disabled><MessageCircle size={16} aria-hidden="true" />WhatsApp</button>
+        <small>Próximamente</small>
+      </div>
+    </div>}
     {isStaff&&!activeId&&<div className="support-status-filter" role="group" aria-label="Estado de los casos">
       {[['all','Todos'],['open','Casos abiertos'],['closed','Casos cerrados']].map(([value,label])=><button key={value} type="button" aria-pressed={status===value} disabled={sending} onClick={()=>{if(status===value)return;setCaseStatus(value);setPageSelection({query,status:value,quick,page:1});setList(newList);setError('');}}>{label}</button>)}
     </div>}
