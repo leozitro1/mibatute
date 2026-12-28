@@ -144,3 +144,21 @@ test('the exhausted filter uses zero available and reserved units on current sal
   assert.deepEqual(ids(filterProfileItems(rows, filters({ status: 'agotado' }), { now })), ['agotada']);
   assert.deepEqual(ids(filterProfileItems(rows, filters({ status: 'vencido' }), { now })), ['vencida']);
 });
+
+test('Con descuento combina ofertas vigentes con destacados y búsqueda en Mis publicaciones', () => {
+  const sale = { mode: 'venta', estado: 'disponible', inventory_available: 1, title: 'Bicicleta',
+    created_at: '2026-09-01', sale_offer: { active: true, amount: 90000 } };
+  const rows = [
+    { ...sale, id: 'active', is_featured: true },
+    { ...sale, id: 'other', title: 'Mesa' },
+    { ...sale, id: 'pending', sale_offer: { active: false } },
+    { ...sale, id: 'retired', sale_offer: { active: true, retired: true } },
+    { ...sale, id: 'paused', estado: 'pausado' },
+    { ...sale, id: 'sold', inventory_available: 0 },
+    { ...sale, id: 'gift', mode: 'donacion' },
+  ];
+  const options = { publicationAdministration: true, now: Date.parse('2026-09-15') };
+  assert.deepEqual(ids(filterProfileItems(rows, filters({ discounted: true }), options)), ['active', 'other']);
+  assert.deepEqual(ids(filterProfileItems(rows, filters({ discounted: true, featured: true, search: 'bicicleta' }), options)), ['active']);
+  assert.equal(filterProfileItems(rows, DEFAULT_PROFILE_FILTERS, options).length, rows.length);
+});

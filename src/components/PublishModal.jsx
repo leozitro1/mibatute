@@ -12,6 +12,7 @@ import { publishArticle } from "../supabase/articleService";
 import useLocations from "../data/useLocations.js";
 import { productCondition } from "./productCondition.js";
 import { articleSize } from "../data/articleSizes.js";
+import {offerAmount} from "./offerAmount.js";
 import ArticleFields from "./ArticleFields";
 import ArticleFaq from "./ArticleFaq.jsx";
 import ArticleFaqEditor from "./ArticleFaqEditor.jsx";
@@ -456,6 +457,11 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
 
     const modeNorm3 = normalizeMode(formData.mode);
 
+    if (modeNorm3==='venta' && formData.offer && !offerAmount(formData.price,formData.offer.rate)) {
+      setStep(2);
+      setStepError('Usa un precio entero que permita reducir al menos un peso.');
+      return;
+    }
     if (modeNorm3 === "venta" && !isValidSalePrice(formData.price)) {
       return alert(SALE_PRICE_ERROR);
     }
@@ -509,6 +515,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
         estado_producto: formData.conditionScore,
         catalog_attributes: formData.catalogAttributes || {},
         faq: formData.faq,
+        offer: modeNorm3==="venta"?formData.offer:undefined,
         inventory_added: Math.min(formData.inventoryQuantity || 1, inventoryLimit),
         max_inventory_unlock_cost: quote.unlockCost ? authorizedUnlockCost : null,
         size_class: formData.sizeClass || null,
@@ -590,7 +597,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
             {stepError&&<p className="publish-step-error" role="alert">{stepError}</p>}
             {step===0&&<div className="publish-mode-options" role="group" aria-label="Tipo de publicación">
               <button type="button" disabled={isSubmitting} aria-pressed={selectedMode==='venta'} onClick={()=>{setSelectedMode('venta');setFormData(previous=>({...previous,mode:'venta'}));setUsePublicationCredit(false);setStepError('');}}><Tag size={25} aria-hidden="true"/><strong>Venta</strong><span>Publica un artículo al precio que tú decidas. Acuerda el pago directamente con el comprador.</span><small>{publicationLimit?.freeLimit ?? 3} cupos gratuitos permanentes. Las ventas adicionales usan créditos.</small><em>{selectedMode==='venta'?'Seleccionada':'Elegir venta'}</em></button>
-              <button type="button" disabled={isSubmitting || donationLimitReached} aria-describedby={donationLimitReached ? "publish-donation-limit" : undefined} aria-pressed={selectedMode==='donacion'} onClick={()=>{setSelectedMode('donacion');setFormData(previous=>({...previous,mode:'donacion',price:''}));setUsePublicationCredit(false);setStepError('');}}><Gift size={25} aria-hidden="true"/><strong>Donación</strong><span>No botes lo que ya no usas: materiales sobrantes, electrodomésticos o herramientas dañadas, papel y más.</span><small>Hasta {publicationLimit?.donationLimit ?? 2} donaciones activas gratis. Recibe créditos al confirmar una entrega.</small><em>{selectedMode==='donacion'?'Seleccionada':'Elegir donación'}</em></button>
+              <button type="button" disabled={isSubmitting || donationLimitReached} aria-describedby={donationLimitReached ? "publish-donation-limit" : undefined} aria-pressed={selectedMode==='donacion'} onClick={()=>{setSelectedMode('donacion');setFormData(previous=>({...previous,mode:'donacion',offer:null,price:''}));setUsePublicationCredit(false);setStepError('');}}><Gift size={25} aria-hidden="true"/><strong>Donación</strong><span>No botes lo que ya no usas: materiales sobrantes, electrodomésticos o herramientas dañadas, papel y más.</span><small>Hasta {publicationLimit?.donationLimit ?? 2} donaciones activas gratis. Recibe créditos al confirmar una entrega.</small><em>{selectedMode==='donacion'?'Seleccionada':'Elegir donación'}</em></button>
             </div>}
             {step===0 && donationLimitReached && <p id="publish-donation-limit" role="status" className="publish-step-error">{donationLimitNotice}</p>}
             {step===1&&<>
@@ -656,6 +663,9 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
               <h4>{formData.title}</h4><strong className="publish-review-price">{selectedMode==='venta'?`${formatSalePrice(formData.price)} por unidad · ${Math.min(formData.inventoryQuantity || 1, inventoryLimit)} unidades`:'Gratis'}</strong>
               <dl><dt>Categoría</dt><dd>{CATEGORY_TREE.find(c => c.key === formData.category)?.label || formData.category} · {CATEGORY_TREE.find(c => c.key === formData.category)?.children?.find(c => c.key === formData.subcategory)?.label || formData.subcategory}</dd>{formData.conditionScore != null && CATEGORY_TREE.find(c => c.key === formData.category)?.condition !== 'none' && <><dt>Estado</dt><dd>{formData.conditionScore}/10 · {productCondition(formData.conditionScore)?.label}</dd></>}<dt>Tamaño</dt><dd>{articleSize(formData.sizeClass)?.label || "Sin especificar"}</dd><dt>Ubicación</dt><dd>{formData.city}, {formData.locality}{formData.locationReference?.trim() && <span className="block mt-1">{formData.locationReference.trim()}</span>}</dd></dl>
               <p className="publish-review-description">{formData.description}</p>
+              {selectedMode==='venta' && formData.offer && <p>
+                {formData.offer.days===0?'Descuento inmediato':'Descuento en '+formData.offer.days+' días'} · {formData.offer.rate} % · {formatSalePrice(offerAmount(formData.price,formData.offer.rate))} por unidad
+              </p>}
               <ArticleFaq faq={formData.faq} />
               <div className="publish-review-edit"><button type="button" onClick={()=>goToStep(1)}>Editar fotos</button><button type="button" onClick={()=>goToStep(2)}>Editar artículo</button><button type="button" onClick={()=>goToStep(3)}>Editar ubicación</button><button type="button" onClick={()=>goToStep(4)}>Editar preguntas</button></div>
             </section>

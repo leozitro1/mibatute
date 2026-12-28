@@ -8,6 +8,7 @@
 .profile-list-active { width:6px;height:6px;border-radius:50%;background:var(--brand-green);flex-shrink:0; }
 .profile-list-featured { min-height:44px;cursor:pointer;justify-self:start;white-space:nowrap; }
 .profile-list-featured input { flex-shrink:0; }
+.profile-list-featured label { cursor:pointer; min-height:30px; }
 @media(min-width:1024px) {
   .profile-list-toolbar { grid-template-columns:minmax(0,1fr) auto auto; }
   .profile-list-filters[data-has-featured=true] .profile-list-toolbar { grid-template-columns:minmax(0,1fr) auto auto auto; }

@@ -1,3 +1,4 @@
+import {OfferPrice} from './Offers.jsx';
 import { MAX_POSTULACIONES_POR_ARTICULO } from '../supabase/solicitudesService.js';
 import { formatSalePrice } from '../config/salePrice.js';
 import './ProductCardSummary.css';
@@ -71,7 +72,7 @@ export default function ProductCard({
   description,
   location,
   mode,
-  price,
+  price, offer,
   inventoryAvailable,
   // ✅ NUEVO: estado del producto (1–10)
   conditionScore,
@@ -268,7 +269,7 @@ export default function ProductCard({
         </div>
 
         <div className="product-card-actions flex items-center justify-between gap-2">
-          <span className="listing-price">{formattedPrice}
+          <span className="listing-price"><OfferPrice offer={offer}>{formattedPrice}</OfferPrice>
             {modeNorm === 'venta' && !isReserved && inventoryAvailable > 1 && <small className="block text-xs font-normal">por unidad · {inventoryAvailable} disponibles</small>}
           </span>
 

@@ -1,3 +1,4 @@
+import {OfferPrice} from './Offers.jsx';
 import RatingExperience from './RatingExperience.jsx';
 import ReputationSummary from './ReputationSummary.jsx';
 import PurchaseConfirmation from './PurchaseConfirmation.jsx';
@@ -853,7 +854,7 @@ export default function ProductDetail({
             <div className="product-detail-price mb-6">
               <div className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-forest-green/10 border border-forest-green/20">
                 <span className="text-[10px] font-black uppercase tracking-widest text-forest-green">Precio por unidad</span>
-                <span className="text-lg font-black text-gray-900">{priceCOP}</span>
+                <span className="text-lg font-black text-gray-900"><OfferPrice offer={item.sale_offer}>{priceCOP}</OfferPrice></span>
               </div>
               <span className="mt-2 block px-4 text-right text-xs text-gray-600">
                 Disponibles: <strong className="font-bold tabular-nums text-forest-green">{availableUnits}</strong>

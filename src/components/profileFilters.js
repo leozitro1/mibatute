@@ -4,7 +4,7 @@ import { isPublicationUnavailable } from './articleLifetime.js';
 import { saleCancellation, donationRejection } from '../supabase/rescatesQuery.js';
 
 export const DEFAULT_PROFILE_FILTERS = Object.freeze({
-  search: '', status: 'todos', type: 'todos', activity: 'todos', featured: false, sort: 'priority',
+  search: '', status: 'todos', type: 'todos', activity: 'todos', featured: false, discounted: false, sort: 'priority',
 });
 
 export const DEFAULT_SALES_FILTERS = Object.freeze({
@@ -101,6 +101,11 @@ export function filterProfileItems(items, filters, {
     if (!(matchesStatus[filters.status] ?? (item.status === filters.status))) return false;
     if (filters.type !== 'todos' && item.sale !== (filters.type === 'venta')) return false;
     if (filters.featured && !item.isFeatured) return false;
+    if (publicationAdministration && filters.discounted) {
+      const offer = item.article.sale_offer;
+      if (!item.sale || item.status !== 'disponible' || item.article.inventory_available === 0
+        || !offer || offer.retired || offer.active === false) return false;
+    }
     if (filters.activity === 'unread' && !item.hasUnread) return false;
     if (filters.activity === 'chat' && !item.hasChat) return false;
     if (filters.activity === 'requests' && !item.hasRequests) return false;

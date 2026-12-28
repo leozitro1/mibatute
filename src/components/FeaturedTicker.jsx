@@ -1,3 +1,4 @@
+import {OfferPrice} from './Offers.jsx';
 import { formatSalePrice } from '../config/salePrice.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Star, Users, Clock } from 'lucide-react';
@@ -145,7 +146,7 @@ export default function FeaturedTicker({ items = [], onItemClick, category = 'To
               </p>
               <h3 className="text-sm font-semibold text-gray-800" title={title}>{title}</h3>
               <p className="listing-price mt-2">
-                {isSale ? formatSalePrice(item.price ?? item.precio) : 'GRATIS'}
+                <OfferPrice offer={item.sale_offer}>{isSale ? formatSalePrice(item.price ?? item.precio) : 'GRATIS'}</OfferPrice>
               </p>
             </div>
           </button>;

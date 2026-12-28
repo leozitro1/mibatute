@@ -9,7 +9,7 @@ export function getEditableArticle(article = {}) {
     category: article.category || article.categoria || "",
     subcategory: article.subcategory || article.subcategoria || "",
     mode: mode.includes("venta") ? "venta" : "donacion",
-    price: article.price ?? article.precio ?? "",
+    price: (!article.sale_offer?.retired ? article.sale_offer?.original : null) ?? article.price ?? article.precio ?? "",
     is_featured: !!(article.is_featured ?? article.isFeatured),
     sizeClass: article.size_class || "",
     conditionScore: Object.hasOwn(article, 'estado_producto') ? article.estado_producto : 8,

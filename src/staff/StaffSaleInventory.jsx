@@ -1,3 +1,4 @@
+import StaffOffers from './StaffOffers.jsx';
 import StaffReputationSettings from './StaffReputationSettings.jsx';
 import { useEffect, useState } from 'react';
 import { ChevronDown, SlidersHorizontal } from 'lucide-react';
@@ -71,6 +72,7 @@ export default function StaffSaleInventory() {
     finally { setBusy(''); }
   }
   return <StaffSettingsPanel title="Configuración comercial" icon={SlidersHorizontal}>
+    <StaffOffers/>
     {!config && !message && <p role="status">Cargando configuración…</p>}
     {config && <form onSubmit={save} className="staff-settings-stack staff-commercial-form">
       {groups.map(([title, group]) => <fieldset key={title} className="staff-settings-fields" disabled={busy === 'config'}>

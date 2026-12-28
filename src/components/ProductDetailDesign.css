@@ -26,7 +26,7 @@
 .mb-design-preview .product-detail-price { margin-bottom: 20px; }
 .mb-design-preview .product-detail-price > div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; border-radius: 12px; background: var(--brand-light); border-color: #e0e8d8; padding: 14px 16px; }
 .mb-design-preview .product-detail-price > div > span:first-child { font-size: 12px; font-weight: 500; }
-.mb-design-preview .product-detail-price > div > span:last-child { font-size: clamp(1.5rem, 4vw, 2rem); font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.2; color: var(--brand-dark); letter-spacing: -.03em; overflow-wrap: anywhere; }
+.mb-design-preview .product-detail-price > div > span:last-child { font-size: clamp(1.5rem, 4vw, 2rem); font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.2; color: var(--brand-dark); letter-spacing: .015em; overflow-wrap: anywhere; }
 .mb-design-preview .product-detail-price > p { font-size: 11px; font-weight: 400; line-height: 1.5; }
 .mb-design-preview .product-detail-information .product-detail-description { padding: 18px 0; border-block: 1px solid #e5eadf; border-radius: 0; background: transparent; margin-bottom: 18px; }
 .mb-design-preview .product-detail-information > .border-t { border-color: #e5eadf; }

@@ -1,5 +1,6 @@
+import PublicationActions from './PublicationActions.jsx';
 import ReputationDialog from './ReputationDialog.jsx';
-import { Archive, ArchiveRestore } from 'lucide-react';
+import { Archive, ArchiveRestore, ClipboardList } from 'lucide-react';
 import { commercialDate, creditLabel, publicationStatus } from '../supabase/publicationCredits.js';
 import { republishArticle } from '../supabase/articleRepublication.js';
 import ProfileAvatar from './ProfileAvatar.jsx';
@@ -902,25 +903,6 @@ async function fetchProfileFallback(userId) {
   };
 }
 
-function ProfileRowActions({ name, title, children }) {
-  return <details className="profile-row-menu" name={name}
-    onKeyDown={event => {
-      if (event.key !== 'Escape' || !event.currentTarget.open) return;
-      event.stopPropagation();
-      event.currentTarget.open = false;
-      event.currentTarget.querySelector('summary')?.focus();
-    }}>
-    <summary aria-label={`Acciones de ${title}`} title="Acciones">Acciones</summary>
-    <div className="profile-row-menu-panel" onClick={event => {
-      const button = event.target.closest('button');
-      if (!button || button.disabled || button.hasAttribute('data-sale-safety')) return;
-      const details = event.currentTarget.parentElement;
-      details.open = false;
-      details.querySelector('summary')?.focus();
-    }}>{children}</div>
-  </details>;
-}
-
 function ProfileRowPhoto({ src, featured }) {
   return <span className="profile-row-photo">
     <img src={src} alt="" loading="lazy" onError={event => {
@@ -979,6 +961,7 @@ export default function UserProfile({
   onOpenChat,
   onDelete,
   onArticuloReservado,
+  onOfferSaved,
   onArticuloDestacado,
 }) {
   const publicationNow = usePublicationClock();
@@ -3292,21 +3275,20 @@ export default function UserProfile({
                               {archivedPublications?.has(String(currentId)) ? <><ArchiveRestore size={15} aria-hidden="true" />Desarchivar</>
                                 : <><Archive size={15} aria-hidden="true" />Archivar</>}
                             </button>}
-                            {(canEdit && !editIsPrimary || canHighlight || canDelete
-                              || canViewRequests && canReactivate || canManage && canPause && !isPausado) && (
-                              <ProfileRowActions name={profileRowPanelId} title={titulo}>
-                                {canViewRequests && canReactivate && <button type="button" onClick={manage}>Ver solicitudes</button>}
-                                {canEdit && !editIsPrimary && <button type="button" onClick={edit}>Editar</button>}
-                                {canHighlight && <button type="button" disabled={!!destacandoId} onClick={() => toggleDestacado(art)}>Destacar</button>}
-                                {canManage && canPause && !isPausado && <button type="button" onClick={() => togglePausado(art0)}>Pausar</button>}
-                                {canDelete && <button type="button" className="profile-secondary-danger" disabled={!!isDeletingThis}
-                                  onClick={() => {
+                            <PublicationActions title={titulo} onOfferSaved={onOfferSaved}
+                              offerArticle={isVenta && canManage && canPause && !inventoryExhausted ? art : null}
+                              actions={[
+                                ...(canViewRequests && canReactivate ? [{ label: 'Ver solicitudes', icon: ClipboardList, run: manage }] : []),
+                                ...(canEdit && !editIsPrimary ? [{ label: 'Editar', icon: Pencil, run: edit }] : []),
+                                ...(canHighlight ? [{ label: 'Destacar', icon: Star, disabled: !!destacandoId, run: () => toggleDestacado(art) }] : []),
+                                ...(canManage && canPause && !isPausado ? [{ label: 'Pausar', icon: Pause, run: () => togglePausado(art0) }] : []),
+                                ...(canDelete ? [{ label: 'Eliminar', icon: Trash2, danger: true, disabled: !!isDeletingThis,
+                                  run: () => {
                                     if (isReservado && !window.confirm("¿Ya entregaste el artículo?\n\nTe recomendamos marcarlo como Entregado antes de borrar, así quien recibió el artículo sabe que todo quedó bien.")) return;
                                     if (isEntregado && !window.confirm("¿Eliminar esta publicación del historial?")) return;
                                     void eliminarPublicacion(art);
-                                  }}>Eliminar</button>}
-                              </ProfileRowActions>
-                            )}
+                                  } }] : []),
+                              ]} />
                           </div>
                         </article>
                       );

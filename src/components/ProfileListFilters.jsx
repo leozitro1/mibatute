@@ -30,10 +30,16 @@ export default function ProfileListFilters({ value, onChange, rescates = false, 
           <SlidersHorizontal size={16} aria-hidden="true" />Filtros{active && <span className="profile-list-active" aria-label="activos" />}
           <ChevronDown size={16} className={open ? 'rotate-180' : ''} aria-hidden="true" />
         </button>
-        {hasFeatured && <label className="profile-list-featured flex items-center gap-2 text-xs font-semibold text-gray-600">
+        {hasFeatured && <div className="profile-list-featured flex flex-wrap items-center gap-x-4">
+        <label className="flex items-center gap-2 text-xs font-semibold text-gray-600">
           <input type="checkbox" checked={value.featured} onChange={event => update('featured', event.target.checked)} className="h-4 w-4 accent-forest-green" />
           Solo destacados
+        </label>
+        {publicationAdministration && <label className="flex items-center gap-2 text-xs font-semibold text-gray-600">
+          <input type="checkbox" checked={value.discounted} onChange={event => update('discounted', event.target.checked)} className="h-4 w-4 accent-forest-green" />
+          Con descuento
         </label>}
+        </div>}
         <div className="profile-list-summary">
         {publicationAdministration && <div className="profile-type-legend" aria-label="Tipos de publicación">
           <span className="profile-type-chip" data-type="Donación">Donación</span>

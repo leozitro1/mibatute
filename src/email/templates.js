@@ -71,7 +71,8 @@ export function renderActivityEmail(item) {
  const purchase=item.purchase;
  const pending=purchase?.outcome==='pending';
  const closed=purchase && purchase.outcome!=='accepted' && !pending;
- const design=pending?{...content.request,label:'Nueva solicitud de compra',action:'Ver solicitud de compra',next:'Tienes 36 horas para responder dentro de Mercaremate.'}:closed?{...content.purchase_accepted,label:'Estado de tu solicitud',action:'Ver mis compras',next:'Consulta el estado en Mis compras.'}:content[item.kind]||{label:'Actividad de tu cuenta',action:'Entrar a Mercaremate',next:'Consulta los detalles dentro de tu cuenta.',tip:'No compartas contraseñas ni códigos de verificación. Entra siempre desde el sitio oficial de Mercaremate.'};
+ const offer=item.offer;
+ const design=offer?{...content.published,label:'Descuento activo',action:'Ver publicación',next:'El precio de las unidades disponibles ya se actualizó.'}:pending?{...content.request,label:'Nueva solicitud de compra',action:'Ver solicitud de compra',next:'Tienes 36 horas para responder dentro de Mercaremate.'}:closed?{...content.purchase_accepted,label:'Estado de tu solicitud',action:'Ver mis compras',next:'Consulta el estado en Mis compras.'}:content[item.kind]||{label:'Actividad de tu cuenta',action:'Entrar a Mercaremate',next:'Consulta los detalles dentro de tu cuenta.',tip:'No compartas contraseñas ni códigos de verificación. Entra siempre desde el sitio oficial de Mercaremate.'};
  const title=String(item.title||'Aviso de actividad').replace(/[\r\n]/g,' ').slice(0,160);
  const sections={
   account_verified:'cuenta',published:'publicaciones',request:'mensajes',sale:'mensajes',
@@ -82,24 +83,28 @@ export function renderActivityEmail(item) {
  const destination=new URL(SITE);
  if(item.kind==='advertising_approved') { destination.pathname='/publicidad'; destination.searchParams.set('vista','solicitudes'); }
  if(sections[item.kind])destination.searchParams.set('aviso',sections[item.kind]);
+ if(offer){
+  destination.search='';
+  destination.searchParams.set('articulo',offer.id);
+ }
  if(purchase) {
   destination.searchParams.set('aviso',pending?'ventas':closed?'compras':'mensajes');
   if(/^[a-f0-9-]{36}$/i.test(purchase.chatId||'')) destination.searchParams.set('solicitud',purchase.chatId);
  }
  const purchaseText=purchase?[purchase.product,pending&&`Comprador: ${purchase.buyer}`,`Cantidad: ${purchase.quantity}`,`Total: ${formatCOP(Number(purchase.total))}`].filter(Boolean).join(' · '):'';
  let purchaseImage='';
- try { const image=new URL(purchase?.image); if(image.protocol==='https:' && image.hostname==='ik.imagekit.io' && /\/mibatute\/articulos\//.test(image.pathname) && !image.search && !image.username && !image.password) purchaseImage=`<img src="${escapeHTML(image.href)}" alt="" width="120" style="border-radius:8px;max-width:100%">`; } catch { /* No public photo available. */ }
+ try { const image=new URL(offer?.image||purchase?.image); if(image.protocol==='https:' && image.hostname==='ik.imagekit.io' && /\/mibatute\/articulos\//.test(image.pathname) && !image.search && !image.username && !image.password) purchaseImage=`<img src="${escapeHTML(image.href)}" alt="" width="120" style="border-radius:8px;max-width:100%">`; } catch { /* No public photo available. */ }
  const digest=item.digest;
  const groups=item.kind==='expiry_digest'&&digest?[
   ['Próximas a vencer',digest.upcoming],['Vencidas',digest.expired],
  ].filter(([,rows])=>Array.isArray(rows)&&rows.length):[];
  const digestText=groups.map(([heading,rows])=>heading+'\n'+rows.map(row=>'- '+row.title+' · '+row.date).join('\n')).join('\n\n');
  const digestHtml=groups.map(([heading,rows])=>`<h2 style="font-size:18px">${heading}</h2><ul>${rows.map(row=>`<li>${escapeHTML(row.title)} · ${escapeHTML(row.date)}</li>`).join('')}</ul>`).join('');
- const detail=item.kind==='unread_digest'&&digest
+ const detail=offer?[offer.name,offer.product,'Antes '+formatCOP(offer.original),'Descuento '+offer.rate+' %','Ahora '+formatCOP(offer.amount)].filter(Boolean).join(' · '):item.kind==='unread_digest'&&digest
   ? `Mensajes nuevos sin leer: ${digest.messages}. Conversaciones pendientes: ${digest.conversations}.`
   : String(item.detail||'Hay una actualización en tu cuenta.').slice(0,500);
- const subject=pending?title:`Mercaremate · ${title}`;
- const promotion=item.kind==='published'?'Consulta en Mercaremate el costo vigente en créditos para destacar este anuncio hasta su vencimiento. Destacar es opcional y no garantiza una venta ni solicitudes.':null;
+ const subject=offer||pending?title:`Mercaremate · ${title}`;
+ const promotion=offer?(offer.featured?null:'Puedes destacar tu publicación por un crédito para darle más visibilidad.'):item.kind==='published'?'Consulta en Mercaremate el costo vigente en créditos para destacar este anuncio hasta su vencimiento. Destacar es opcional y no garantiza una venta ni solicitudes.':null;
  const text=`${title}\n\n${detail}${purchaseText?'\n\n'+purchaseText:''}${digestText?'\n\n'+digestText:''}\n\n${design.next}${promotion?'\n\n'+promotion:''}\n\n${design.action}: ${destination.href}\nAccede con tu cuenta y abre el apartado correspondiente.\n\nTu seguridad primero\n${design.tip}\n\nMercaremate no comparte automáticamente tus datos de contacto con la contraparte. Tú decides qué compartir por el chat.\n\nAviso automático de actividad de Mercaremate. Si necesitas ayuda, responde a este correo o escribe a ${CONTACT_EMAIL}.\n\n${SLOGAN}\n${operator.name} · NIT ${operator.nit}\n${SITE}`;
  const html=renderEmailLayout({
   subject, title, label:design.label, preheader:detail,

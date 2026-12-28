@@ -1,3 +1,4 @@
+import {CreateOffer} from './Offers.jsx';
 import { categoryFields } from '../data/productTaxonomy.js';
 import ProductAttributeFields from './ProductAttributeFields.jsx';
 import ArticleSizeField from "./ArticleSizeField.jsx";
@@ -122,6 +123,7 @@ export default function ArticleFields({ previous, formData, setFormData, categor
                   disabled={disabled || formData.mode !== "venta"}
                 />
               </div>}
+            {hideMode&&<CreateOffer form={formData} change={setFormData}/>}
             </div>}
 
             </>}

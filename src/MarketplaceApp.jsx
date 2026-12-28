@@ -1,3 +1,4 @@
+import {OfferOptions} from './components/offerContext.js';
 import { productCondition } from './components/productCondition.js';
 import { formatCOP } from './config/creditPricing.js';
 import {createFavoriteRefresh,FAVORITES_CHANGE_KEY} from './components/favoriteRefresh.js';
@@ -480,6 +481,7 @@ export default function MarketplaceApp() {
   const selectedLocality = COLOMBIA_DATA.find(row=>row.city===selectedCity)?.localities.includes(preferredLocality)
     ? preferredLocality : "Todas";
 
+  const [offers,setOffers]=useState(false);
   const [quickTipo, setQuickTipo] = useState("todo"); // todo | donacion | venta | destacado
   const [onlyVerified, setOnlyVerified] = useState(false);
   const [minCondition, setMinCondition] = useState(0);
@@ -515,11 +517,11 @@ export default function MarketplaceApp() {
   const personalArticlesRef = useRef({ uid: null, rows: null });
   const listingRef = useRef(null);
   const hasCatalogFilters = selectedCategory !== 'Todo' || !!selectedSubcategory || selectedLocality !== 'Todas'
-    || quickTipo !== 'todo' || onlyVerified || minCondition > 0 || sortOrder !== 'random' || !!selectedSeller || !!priceRange.minPrice || !!priceRange.maxPrice
+    || offers || quickTipo !== 'todo' || onlyVerified || minCondition > 0 || sortOrder !== 'random' || !!selectedSeller || !!priceRange.minPrice || !!priceRange.maxPrice
     || (!!currentUser?.id && hiddenAdsOwnerId === currentUser.id);
   const resetCatalogFilters = () => {
     setSelectedCategory('Todo');setSelectedSubcategory('');setExpandedCategory(null);
-    setSelectedLocality('Todas');setQuickTipo('todo');setOnlyVerified(false);
+    setOffers(false);setSelectedLocality('Todas');setQuickTipo('todo');setOnlyVerified(false);
     setMinCondition(0);setConditionDraft(0);setSortOrder('random');setPriceRange(EMPTY_PRICE_RANGE);setHiddenAdsOwnerId(null);
     setSelectedSeller(null);setPageSelection({key:'',page:1});
   };
@@ -535,7 +537,7 @@ export default function MarketplaceApp() {
     .slice(0, mobileListing ? 1 : 2);
   const sponsorSlotCount = visibleCampaigns.length;
   const homeFilters = useMemo(() => ({
-    sellerId: selectedSeller?.id || null,
+    offers, sellerId: selectedSeller?.id || null,
     ...priceRange,
     search: debouncedSearch, category: selectedCategory, subcategory: selectedSubcategory,
     city: selectedCity, locality: selectedLocality, kind: quickTipo, onlyActive: false, onlyVerified, minCondition,
@@ -543,7 +545,7 @@ export default function MarketplaceApp() {
     layout: mobileListing ? 'mobile' : 'desktop',
     desktopPageSize: mobileListing ? 12 - sponsorSlotCount : 20 - sponsorSlotCount, mobilePageRows: mobileApp ? 10 : 4, mobileUniformGrid: true,
   }), [debouncedSearch, selectedCategory, selectedSubcategory, selectedCity, selectedLocality,
-    quickTipo, onlyVerified, minCondition, hiddenAdsOwnerId, sortOrder, priceRange, featuredSeed, currentUser?.id, mobileListing, mobileApp, sponsorSlotCount, selectedSeller]);
+    offers, quickTipo, onlyVerified, minCondition, hiddenAdsOwnerId, sortOrder, priceRange, featuredSeed, currentUser?.id, mobileListing, mobileApp, sponsorSlotCount, selectedSeller]);
   const homeFilterKey = JSON.stringify([homeFilters, currentUser?.id]);
   useEffect(() => {
     if (!cityReady || seoContinuation || homeBusy || homeError || searchTerm !== debouncedSearch || currentView !== 'home' || document.visibilityState !== 'visible') return;
@@ -1335,6 +1337,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     }).abortSignal(controller.signal);
     if (controller.signal.aborted || request !== homeRequestRef.current) return;
     if (pageError) throw pageError;
+    if (homeFilters.offers && pageData.offerOptions?.filter===false) setOffers(false);
     if (homeFilters.sellerId && pageData?.sellerId !== homeFilters.sellerId) throw new Error('Falta activar el filtro de vendedor en el catálogo.');
     const sharedId = sharedArticleRef.current;
     // Resolve a shared link in the existing catalog request, even on another page/city.
@@ -1342,7 +1345,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     const pageIds = [...new Set([...pageData.ids, ...pageData.featuredIds, ...[sharedId,directId].filter(Boolean)])];
     // ✅ Solo columnas necesarias para el listado — sin select("*")
     const columns = `article_view_totals(view_count),id,seo_slug,titulo,title,mode,tipo,estado,status,size_class,
-         city,locality,description,catalog_attributes,inventory_available,inventory_reserved,price,interested_count,usuario_id,owner_id,
+         city,locality,description,catalog_attributes,inventory_available,inventory_reserved,price,sale_offer:sale_offers(amount,original,rate),interested_count,usuario_id,owner_id,
          updated_at,created_at,publication_expires_at,image_url,imagen_url_principal,imagenes,is_featured,
          category,categoria,subcategory,subcategoria,articulo_imagenes(id,url,position)`;
     const uid = currentUser?.id || null;
@@ -1361,7 +1364,11 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       throw error;
     }
 
-    const raw = [...new Map([...(data || []), ...personalArticlesRef.current.rows].map(item => [item.id, item])).values()];
+    const articlesById = new Map(personalArticlesRef.current.rows.map(item => [item.id,item]));
+    for (const row of data || []) {
+      articlesById.set(row.id,{...articlesById.get(row.id),...row});
+    }
+    const raw = [...articlesById.values()];
     const ownerIds = Array.from(new Set(raw.flatMap(it => [it?.usuario_id || it?.owner_id, it?.buyer_id]).filter(Boolean)));
 
     let ownersMap = {};
@@ -1393,6 +1400,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
 
       return {
         ...it,
+        price:it.sale_offer && it.sale_offer.active!==false && !it.sale_offer.retired ? it.sale_offer.amount : it.price,
         has_open_purchase: it.has_open_purchase ?? openPurchaseIds.has(it.id),
         isFeatured: !!(it?.isFeatured ?? it?.is_featured ?? it?.destacado ?? it?.featured ?? false),
         articulo_imagenes: imgsRel,
@@ -1408,7 +1416,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
 
     // The database already maintains interested_count; no applicants read is needed.
     if (request !== homeRequestRef.current) return;
-    listingCacheRef.current.set(cacheKey, { page: pageData, products: normalized });
+    if (pageData.reuseSafe !== false) listingCacheRef.current.set(cacheKey, { page: pageData, products: normalized });
     if (catalogVersion === catalogVersionRef.current) setCatalogChanged(false);
     setHomePage(pageData);
     productsRef.current = normalized;
@@ -2098,9 +2106,10 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
             const favoriteState = isPurchaseReserved(life, publicationNow) ? 'Reservado' : { 'no-disponible': 'No disponible', agotado: 'Agotado', pausado: 'Pausado', paused: 'Pausado',
               reservado: 'Reservado', reserved: 'Reservado', vendido: 'Vendido', sold: 'Vendido', entregado: 'Vendido', delivered: 'Vendido' }[life.status]
               || (isFavoriteFinished(life, publicationNow) ? 'Vencido' : inProfile && available ? 'Disponible' : '');
-            const publicPrice = article?.price ?? article?.precio;
-            const price = inProfile && article && (normTipo(article.mode || article.tipo) === 'donacion' ? 'Gratis'
-              : publicPrice != null && Number.isFinite(Number(publicPrice)) && Number(publicPrice) > 0 ? `${formatCOP(publicPrice)} COP` : '');
+            const publicPrice = article?.price ?? article?.precio ?? favorite.price;
+            const donation = article ? normTipo(article.mode || article.tipo) === 'donacion' : favorite.price === 0;
+            const price = !inProfile ? '' : donation ? 'Gratis'
+              : Number.isFinite(Number(publicPrice)) && Number(publicPrice) > 0 ? `${formatCOP(publicPrice)} COP` : '';
             const content = <>
               <span className="catalog-saved-thumbnail" aria-hidden="true">
                 <ImageOff size={20} />
@@ -2341,7 +2350,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
   );
 
   return (
-    <Suspense fallback={<div role="status" className="min-h-screen flex items-center justify-center">Cargando...</div>}>
+    <OfferOptions.Provider value={homePage.offerOptions}><Suspense fallback={<div role="status" className="min-h-screen flex items-center justify-center">Cargando...</div>}>
     <Routes>
       <Route path="/auth/callback" element={<AuthCallback />} />
       <Route path="/reset-password" element={<ResetPassword />} />
@@ -2510,6 +2519,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                             {icon}<span>{label}</span>
                           </button>
                         ))}
+                        {homePage.offerOptions?.filter&&<button className="offers-toggle" type="button" aria-pressed={offers} onClick={()=>setOffers(!offers)}><strong>%</strong> Ofertas</button>}
                         {hasCatalogFilters && <button type="button" className="catalog-reset-filters" onClick={resetCatalogFilters}>
                           <RotateCcw size={16} aria-hidden="true" /><span>Limpiar filtros</span>
                         </button>}
@@ -2670,6 +2680,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                         icon={<SlidersHorizontal size={18} className="shrink-0 text-forest-green" aria-hidden="true" />}
                         summary={PUBLICATION_TYPES.find(type => type.key === quickTipo)?.label}>
                         <div className="space-y-4">
+                          {homePage.offerOptions?.filter&&<label><input type="checkbox" checked={offers} onChange={()=>setOffers(!offers)}/> Ofertas</label>}
                           <div role="radiogroup" aria-label="Tipo de publicación" className="grid grid-cols-2 gap-2">
                             {PUBLICATION_TYPES.map(type => (
                               <label key={type.key} className="relative cursor-pointer min-w-0">
@@ -2801,7 +2812,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       location={resolvedLocation}
       category={CATEGORY_TREE.find(category => category.key === getCategoria(item))?.label || getCategoria(item)}
       mode={normTipo(item.mode || item.tipo || "donacion")}
-      price={item.price || 0}
+      offer={item.sale_offer} price={item.price || 0}
       inventoryAvailable={item.inventory_available}
       image={resolvedImage}
       isFeatured={item.isFeatured && !reservedPurchase}
@@ -2877,6 +2888,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                     if (articuloId) markSolicitudesSeenForArticulo(articuloId, through);
                   }}
                   onBack={() => setCurrentView("home")}
+                  onOfferSaved={() => load({refreshPersonal:true})}
                   onArticuloDestacado={(article) => {
                     const listing = withoutArticleFaq(article);
                     setProducts(prev => prev.map(item =>
@@ -3042,6 +3054,6 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
           window.history.replaceState(null,'',url.pathname+url.search+url.hash);setWompiReturn(null);
         }}/>}
       <LegalConsentDialog key={currentUser?.id||'anonymous'} userId={currentUser?.id} onLogout={handleLogout}/>
-    </Suspense>
+    </Suspense></OfferOptions.Provider>
   );
 }
