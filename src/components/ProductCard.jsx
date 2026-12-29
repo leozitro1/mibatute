@@ -5,6 +5,9 @@ import './ProductCardSummary.css';
 // src/components/ProductCard.jsx
 import { MapPin, Lock, Clock } from "lucide-react";
 import { productCondition } from './productCondition.js';
+import { coverFrameStyle } from './coverFrame.js';
+import StickerLayer from './StickerLayer.jsx';
+import './CoverFrameEditor.css';
 import { responsiveArticleImage, applyImageFallback } from '../imagekit/imageUrls.js';
 import UserTrustBadges from './UserTrustBadges.jsx';
 
@@ -79,6 +82,10 @@ export default function ProductCard({
   condition,
   estadoProducto,
 
+  coverFrame,
+  coverSticker,
+  reserveFavoriteSpace=false,
+  priority=false,
   image, // string | string[] | [{url}]
   isFeatured,
   ownerVerified = false,
@@ -201,13 +208,17 @@ export default function ProductCard({
       <div className={`product-card-photo relative h-48 shrink-0${photoAccessory ? " product-card-photo--with-accessory" : ""}`}>
         <img
           {...imageProps}
+          style={coverFrameStyle(coverFrame)}
           alt={title || "Artículo"}
           className={`w-full h-full object-cover ${isDisabled ? "opacity-90" : ""}`}
-          loading="lazy"
+          loading={priority?"eager":"lazy"}
+          fetchPriority={priority?"high":"auto"}
           decoding="async"
           onError={event => applyImageFallback(event.currentTarget, FALLBACK_SVG)}
         />
 
+        <StickerLayer value={coverSticker} mode={modeNorm} condition={conditionScore ?? condition ?? estadoProducto}
+          featured={isFeatured} hasAccessory={!!photoAccessory||reserveFavoriteSpace}/>
         <span
           className={`product-card-mode absolute top-2 left-2 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
             modeStyles[modeNorm] || "bg-gray-100 text-gray-700"

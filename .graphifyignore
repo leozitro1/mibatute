@@ -69,6 +69,7 @@ venv/
 public/
 docs/
 supabase/seed*
+supabase/baseline/current-schema-candidate.sql
 supabase/.temp/
 
 # Archivos omitidos por el filtro preventivo local

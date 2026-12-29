@@ -1,3 +1,10 @@
+import {useStickerSettings} from './stickerSettingsContext.js';
+import {visibleSticker} from './publicationStickers.js';
+import {setArticleCoverSticker} from '../supabase/coverSticker.js';
+import CoverFrameEditor from './CoverFrameEditor.jsx';
+import {DEFAULT_COVER_FRAME,normalizeCoverFrame} from './coverFrame.js';
+import {setArticleCoverFrame} from '../supabase/coverFrame.js';
+import {supabase} from '../supabase/supabaseClient.js';
 import { combinedIssue } from './contentPolicy.js';
 import { taxonomyError } from '../data/productTaxonomy.js';
 // src/components/EditArticleModal.jsx
@@ -44,13 +51,22 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
   const [addingBusy, setAddingBusy] = useState(false);
   const [refreshBusy, setRefreshBusy] = useState(false);
   const [imageOrder,setImageOrder] = useState([]);
+  const [frame,setFrame]=useState(DEFAULT_COVER_FRAME);
+  const [savedFrame,setSavedFrame]=useState(DEFAULT_COVER_FRAME);
+  const [editingFrame,setEditingFrame]=useState(false);
+  const [sticker,setSticker]=useState(null);
+  const [savedSticker,setSavedSticker]=useState(null);
+  const stickerSettings=useStickerSettings();
 
   const originalImages=useMemo(()=>[...((fullArticle||article)?.articulo_imagenes||[])].sort((a,b)=>(a.position??0)-(b.position??0)),[fullArticle,article]);
   const images=useMemo(()=>orderPhotos(originalImages,imageOrder),[originalImages,imageOrder]);
   const orderChanged=images.some((image,index)=>image.id!==originalImages[index]?.id);
   const preview=images[0]?.url||(fullArticle||article)?.imagen_url_principal||(fullArticle||article)?.image_url||'';
   const imageBusy=loading||addingBusy||!!imgBusyId||refreshBusy;
-  const reorderPhotos=(from,to)=>setImageOrder(movePhoto(images,from,to).map(image=>image.id));
+  const reorderPhotos=(from,to)=>{
+    if(from===0||to===0){setFrame(DEFAULT_COVER_FRAME);setEditingFrame(false);}
+    setImageOrder(movePhoto(images,from,to).map(image=>image.id));
+  };
 
   const remainingSlots = useMemo(() => Math.max(0, 4 - images.length), [images.length]);
 
@@ -65,7 +81,12 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
   useEffect(() => {
     if (!article || !isOpen) return;
     let alive = true;
-    Promise.resolve().then(()=>{if(alive){setFormData(getEditableArticle(article));setFullArticle(null);setImageOrder([]);setRefreshBusy(true);}});
+    Promise.resolve().then(()=>{if(alive){setFormData(getEditableArticle(article));setFullArticle(null);setImageOrder([]);setRefreshBusy(true);setEditingFrame(false);}});
+    supabase.from('articulos').select('cover_frame,cover_sticker').eq('id',article.id).maybeSingle().then(({data})=>{
+      if(!alive)return;
+      const next=normalizeCoverFrame(data?.cover_frame);
+      setFrame(next);setSavedFrame(next);setSticker(data?.cover_sticker||null);setSavedSticker(data?.cover_sticker||null);
+    });
     getArticleWithImages(article.id).then(res => {
       if (!alive) return;
       if (res.success) {
@@ -120,8 +141,17 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
       lockIdentity:(fullArticle || article)?.inventory_limit != null});
 
     if (result?.success) {
+      if(orderChanged||JSON.stringify(frame)!==JSON.stringify(savedFrame)){
+        const saved=await setArticleCoverFrame(article.id,frame);
+        if(!saved.success){setLoading(false);return alert('Se guardó la publicación, pero no el encuadre: '+saved.error);}
+      }
+      const nextSticker=visibleSticker(sticker,stickerSettings,{mode:originalMode,condition:formData.conditionScore,featured:!!(fullArticle||article)?.is_featured})?sticker:null;
+      if(orderChanged||JSON.stringify(sticker)!==JSON.stringify(savedSticker)){
+        const saved=await setArticleCoverSticker(article.id,nextSticker);
+        if(!saved.success){setLoading(false);return alert('Se guardó la publicación, pero no el sticker: '+saved.error);}
+      }
       alert("¡Cambios guardados!");
-      await onUpdateSuccess?.(result.data);
+      await onUpdateSuccess?.({...result.data,cover_sticker:nextSticker});
       onClose?.();
     } else {
       alert("Error al actualizar: " + (result?.error || "Error"));
@@ -233,6 +263,13 @@ export default function EditArticleModal({ isOpen, onClose, article, onUpdateSuc
             />
           </div>
 
+          {preview && <div>
+            <button type="button" className="rounded-lg border border-green-700 px-3 py-2 text-sm font-semibold text-green-800"
+              onClick={()=>setEditingFrame(!editingFrame)}>{editingFrame?'Cerrar editor':'Personalizar portada'}</button>
+            {editingFrame&&<div className="mt-3"><CoverFrameEditor src={preview} value={frame} onChange={setFrame}
+              sticker={sticker} onStickerChange={setSticker}
+              card={{title:formData.title,mode:formData.mode,price:formData.price,location:formData.city,condition:formData.conditionScore,isFeatured:!!(fullArticle||article)?.is_featured}}/></div>}
+          </div>}
           {/* ✅ Gestión de fotos */}
           <div>
             <div className="flex items-center justify-between mb-3">

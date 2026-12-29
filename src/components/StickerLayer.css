@@ -1,0 +1,15 @@
+.cover-sticker-layer{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
+.cover-sticker{position:absolute;overflow:hidden;display:block;pointer-events:none}
+.cover-sticker>img{position:absolute;max-width:none;height:auto;aspect-ratio:595.28 / 841.89;display:block;pointer-events:none}
+.cover-sticker--small{width:25%}
+.cover-sticker--medium{width:40%}
+.cover-sticker--top-left{left:4%;top:4%}
+.cover-sticker--top-right{right:4%;top:4%}
+.product-card-photo .cover-sticker--top-left{top:max(30px,12%)}
+.product-card-photo .cover-sticker--top-right[data-featured]{top:max(30px,12%)}
+.cover-sticker--bottom-left{left:4%;bottom:4%}
+.cover-sticker--bottom-right{right:4%;bottom:4%}
+.cover-sticker--bottom-right[data-accessory]{bottom:max(36px,12%)}
+.product-card-photo>.product-card-mode,.product-card-photo>.product-card-featured{z-index:3}
+.featured-ticker-card .cover-sticker--top-left{top:max(30px,12%)}
+.featured-ticker-card .featured-ticker-label{z-index:3}

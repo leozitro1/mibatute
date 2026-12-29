@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import {LEGAL_LINKS} from './legal/config.js';
 import { STAFF_PATHS } from './staff/routes.js';
+import {StickerSettingsProvider} from './components/StickerSettings.jsx';
 
 const LegalPage=lazy(()=>import('./pages/LegalPage.jsx'));
 const MarketplaceApp=lazy(()=>import('./MarketplaceApp.jsx'));
@@ -21,6 +22,6 @@ export default function App() {
   }
   const privatePath=pathname===STAFF_PATHS.admin||pathname===STAFF_PATHS.master;
   return <Suspense fallback={<div role="status" className="min-h-screen flex items-center justify-center">Cargando...</div>}>
-    {privatePath?<StaffConsole key={pathname} requireMaster={pathname===STAFF_PATHS.master} />:<MarketplaceApp />}
+    {privatePath?<StaffConsole key={pathname} requireMaster={pathname===STAFF_PATHS.master} />:<StickerSettingsProvider><MarketplaceApp /></StickerSettingsProvider>}
   </Suspense>;
 }

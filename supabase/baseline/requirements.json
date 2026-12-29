@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "extensions": [
+    [
+      "pg_cron",
+      "1.6.4",
+      "pg_catalog"
+    ],
+    [
+      "pg_net",
+      "0.20.4",
+      "public"
+    ],
+    [
+      "pg_stat_statements",
+      "1.11",
+      "extensions"
+    ],
+    [
+      "pg_trgm",
+      "1.6",
+      "public"
+    ],
+    [
+      "pgcrypto",
+      "1.3",
+      "extensions"
+    ],
+    [
+      "plpgsql",
+      "1.0",
+      "pg_catalog"
+    ],
+    [
+      "supabase_vault",
+      "0.3.1",
+      "vault"
+    ],
+    [
+      "unaccent",
+      "1.1",
+      "public"
+    ],
+    [
+      "uuid-ossp",
+      "1.1",
+      "extensions"
+    ]
+  ],
+  "publicDdlSha256": "e1b694de08c1beb1902fa5e1b785417baf6b02e6b8fd622405512aa5e21e312d"
+}

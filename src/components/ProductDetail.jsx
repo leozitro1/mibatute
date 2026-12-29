@@ -20,6 +20,7 @@ import { articleSize } from "../data/articleSizes.js";
 import { compactGalleryOnScroll, galleryAfterGesture } from './productGallery.js';
 import ArticleShareButton from './ArticleShareButton.jsx';
 import ArticlePhotoViewer from './ArticlePhotoViewer.jsx';
+import StickerLayer from './StickerLayer.jsx';
 import { imageKitVariant, responsiveArticleImage, applyImageFallback } from '../imagekit/imageUrls.js';
 import { donationStatus } from '../supabase/donationApplications.js';
 import { supabase } from "../supabase/supabaseClient";
@@ -685,6 +686,8 @@ export default function ProductDetail({
                     className="w-full h-full object-cover"
                     onError={event => applyImageFallback(event.currentTarget, FALLBACK_IMAGE)}
                   />
+                  {activeImg===0 && <StickerLayer value={item?.cover_sticker} mode={tipoNorm}
+                    condition={item?.estado_producto} featured={!!(item?.isFeatured||item?.is_featured)} />}
                 </button>
               </div>
             </>

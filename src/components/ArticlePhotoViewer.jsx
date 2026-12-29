@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import {imageKitVariant} from '../imagekit/imageUrls.js';
 
 export default function ArticlePhotoViewer({ images, activeIndex, title, fallbackImage, onChange, onClose }) {
   const dialogRef = useRef(null);
@@ -30,7 +31,7 @@ export default function ArticlePhotoViewer({ images, activeIndex, title, fallbac
       <button type="button" autoFocus onClick={onClose} aria-label="Cerrar foto" title="Cerrar foto" className="site-icon-close inline-flex items-center justify-center article-photo-viewer-close">
         <X size={24} />
       </button>
-      <img key={activeIndex} src={images[activeIndex]} alt={title} className="article-photo-viewer-image" onError={event => {
+      <img key={activeIndex} src={imageKitVariant(images[activeIndex],0)} alt={title} className="article-photo-viewer-image" onError={event => {
         if (event.currentTarget.dataset.fallbackApplied) return;
         event.currentTarget.dataset.fallbackApplied = '1';
         event.currentTarget.src = fallbackImage;

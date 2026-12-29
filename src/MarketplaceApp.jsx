@@ -11,7 +11,7 @@ import { cleanCatalogFavorites, favoriteLifecycle, isFavoriteFinished, isFavorit
 // src/App.jsx
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useState, useCallback, useRef } from "react";
 import { Routes, Route } from "react-router-dom";
-import { Clock, Heart, ImageOff, Trash2, Eye, EyeOff, ChevronLeft, ChevronRight, ChevronDown, LayoutGrid, MapPin, SlidersHorizontal, Gift, Tag, Star, BadgeCheck, RotateCcw } from "lucide-react";
+import { Clock, Heart, ImageOff, Trash2, Eye, EyeOff, ChevronLeft, ChevronRight, ChevronDown, LayoutGrid, MapPin, SlidersHorizontal, Gift, Tag, Star, BadgeCheck, RotateCcw, Ticket } from "lucide-react";
 import { articleShareUrl, sharedArticleId } from "./components/articleShare.js";
 import Navbar from "./components/Navbar";
 import Footer from './components/Footer.jsx';
@@ -482,6 +482,11 @@ export default function MarketplaceApp() {
     ? preferredLocality : "Todas";
 
   const [offers,setOffers]=useState(false);
+  const showOffersFilter = !selectedSeller && (selectedCategory !== 'Todo' || !!selectedSubcategory
+    || !!explicitCatalogCity(seoPage, new URL(window.location.href)) || !!manualCity && manualCity !== ALL_CITIES);
+  useEffect(() => {
+    if (!showOffersFilter) setOffers(false);
+  }, [showOffersFilter]);
   const [quickTipo, setQuickTipo] = useState("todo"); // todo | donacion | venta | destacado
   const [onlyVerified, setOnlyVerified] = useState(false);
   const [minCondition, setMinCondition] = useState(0);
@@ -1345,7 +1350,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
     const pageIds = [...new Set([...pageData.ids, ...pageData.featuredIds, ...[sharedId,directId].filter(Boolean)])];
     // ✅ Solo columnas necesarias para el listado — sin select("*")
     const columns = `article_view_totals(view_count),id,seo_slug,titulo,title,mode,tipo,estado,status,size_class,
-         city,locality,description,catalog_attributes,inventory_available,inventory_reserved,price,sale_offer:sale_offers(amount,original,rate),interested_count,usuario_id,owner_id,
+         city,locality,description,catalog_attributes,cover_frame,cover_sticker,inventory_available,inventory_reserved,price,sale_offer:sale_offers(amount,original,rate),interested_count,usuario_id,owner_id,
          updated_at,created_at,publication_expires_at,image_url,imagen_url_principal,imagenes,is_featured,
          category,categoria,subcategory,subcategoria,articulo_imagenes(id,url,position)`;
     const uid = currentUser?.id || null;
@@ -2519,7 +2524,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                             {icon}<span>{label}</span>
                           </button>
                         ))}
-                        {homePage.offerOptions?.filter&&<button className="offers-toggle" type="button" aria-pressed={offers} onClick={()=>setOffers(!offers)}><strong>%</strong> Ofertas</button>}
+                        {showOffersFilter && homePage.offerOptions?.filter && <button className="offers-toggle" type="button" aria-pressed={offers} onClick={()=>setOffers(!offers)}><Ticket size={17} aria-hidden="true" /> Ofertas</button>}
                         {hasCatalogFilters && <button type="button" className="catalog-reset-filters" onClick={resetCatalogFilters}>
                           <RotateCcw size={16} aria-hidden="true" /><span>Limpiar filtros</span>
                         </button>}
@@ -2680,7 +2685,7 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
                         icon={<SlidersHorizontal size={18} className="shrink-0 text-forest-green" aria-hidden="true" />}
                         summary={PUBLICATION_TYPES.find(type => type.key === quickTipo)?.label}>
                         <div className="space-y-4">
-                          {homePage.offerOptions?.filter&&<label><input type="checkbox" checked={offers} onChange={()=>setOffers(!offers)}/> Ofertas</label>}
+                          {showOffersFilter && homePage.offerOptions?.filter && <label><input type="checkbox" checked={offers} onChange={()=>setOffers(!offers)}/> Ofertas</label>}
                           <div role="radiogroup" aria-label="Tipo de publicación" className="grid grid-cols-2 gap-2">
                             {PUBLICATION_TYPES.map(type => (
                               <label key={type.key} className="relative cursor-pointer min-w-0">
@@ -2815,6 +2820,9 @@ if (!merged.nombre && (m.nombre || m.full_name || m.name)) merged.nombre = m.nom
       offer={item.sale_offer} price={item.price || 0}
       inventoryAvailable={item.inventory_available}
       image={resolvedImage}
+      coverFrame={item.cover_frame}
+      coverSticker={item.cover_sticker}
+      priority={index===0}
       isFeatured={item.isFeatured && !reservedPurchase}
       showReservedDetails={reservedPurchase}
       ownerVerified={item.owner_public?.account_verified===true}

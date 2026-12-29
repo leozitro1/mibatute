@@ -1,3 +1,4 @@
+import {storedImageDimensions} from '../imagekit/imageDimensions.js';
 import {isValidSalePrice, SALE_PRICE_ERROR} from '../config/salePrice.js';
 import { assertArticleEditable } from './articleEditing.js';
 // src/supabase/articleService.js
@@ -19,7 +20,7 @@ const MAX_IMAGES = 4;
 const MAX_ORIGINAL_MB = 8;
 
 // Normalización (lo que realmente subimos)
-const MAX_SIDE = 1600; // lado mayor
+const MAX_SIDE = 1200; // lado mayor
 const OUT_FORMAT = "image/webp"; // "image/webp" o "image/jpeg"
 const OUT_QUALITY = 0.82; // 0.75–0.85 recomendado
 
@@ -73,11 +74,7 @@ async function compressAndResizeImage(file) {
   const h = src.height;
 
   // 3) Escala manteniendo proporción
-  const maxDim = Math.max(w, h);
-  const scale = maxDim > MAX_SIDE ? MAX_SIDE / maxDim : 1;
-
-  const outW = Math.max(1, Math.round(w * scale));
-  const outH = Math.max(1, Math.round(h * scale));
+  const {width:outW,height:outH}=storedImageDimensions(w,h,MAX_SIDE);
 
   let canvas;
   try {
@@ -310,6 +307,8 @@ export async function publishArticle({ formData, files, user, useCredit = false,
     description: String(formData?.descripcion ?? formData?.description ?? "").trim(),
     estado_producto: formData.estado_producto === null ? null : estado_producto,
     catalog_attributes: formData.catalog_attributes || {},
+    cover_frame: formData.cover_frame,
+    cover_sticker: formData.cover_sticker,
     faq: cleanArticleFaq(faq),
     offer: mode==="venta"?formData.offer:undefined,
     inventory_added: mode === "venta" ? formData.inventory_added ?? 1 : undefined,

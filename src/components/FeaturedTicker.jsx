@@ -1,3 +1,5 @@
+import {coverFrameStyle} from './coverFrame.js';
+import StickerLayer from './StickerLayer.jsx';
 import {OfferPrice} from './Offers.jsx';
 import { formatSalePrice } from '../config/salePrice.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -126,9 +128,10 @@ export default function FeaturedTicker({ items = [], onItemClick, category = 'To
             disabled={inReview} aria-disabled={inReview} title={inReview ? 'Publicación en revisión' : undefined}
             onClick={() => { if (!inReview) onItemClick?.(item); }}
             className={`flex w-60 max-w-full shrink-0 snap-start flex-col overflow-hidden featured-ticker-card rounded-lg border bg-white text-left ${inReview ? 'cursor-not-allowed' : ''} focus-visible:outline-forest-green`}>
-            <div className="relative aspect-[4/3] w-full shrink-0 bg-gray-100">
+            <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-gray-100">
               {image && (nearby.has(String(item.id)) || typeof IntersectionObserver === 'undefined') &&
-                <img {...responsiveArticleImage(image, [240, 360, 480, 720], "auto, (max-width: 767px) calc((100vw - 44px) / 2), 240px")} alt={title} loading="lazy" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
+                <img style={coverFrameStyle(item.cover_frame)} {...responsiveArticleImage(image, [240, 360, 480, 720], "auto, (max-width: 767px) calc((100vw - 44px) / 2), 240px")} alt={title} loading="lazy" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
+              <StickerLayer value={item.cover_sticker} mode={item.mode||item.tipo} condition={item.estado_producto} featured/>
               <span className="featured-ticker-label absolute left-2 top-2">Destacado</span>
               {!isSale && <span
                 title={`${requestCount} ${requestCount === 1 ? 'solicitud de donación' : 'solicitudes de donación'}`}

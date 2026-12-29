@@ -2,12 +2,15 @@ import { combinedIssue } from './contentPolicy.js';
 import { formatSalePrice, isValidSalePrice, SALE_PRICE_ERROR } from '../config/salePrice.js';
 // src/components/PublishModal.jsx
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
-import { X, Trash2, Tag, Gift, Check, ArrowLeft, ArrowRight, Sparkles, Camera, Scan, ZoomOut, ZoomIn } from "lucide-react";
-import Cropper from "react-easy-crop";
+import { X, Trash2, Tag, Gift, Check, ArrowLeft, ArrowRight, Sparkles, Camera } from "lucide-react";
+import CoverFrameEditor from "./CoverFrameEditor.jsx";
+import {useStickerSettings} from './stickerSettingsContext.js';
+import {visibleSticker} from './publicationStickers.js';
+import {DEFAULT_COVER_FRAME} from "./coverFrame.js";
 import { supabase } from "../supabase/supabaseClient";
 import { publicationAccessError, readAccountProfile } from '../supabase/accountProfile.js';
 import { publicationStatus, publicationQuote, creditLabel, commercialDate } from "../supabase/publicationCredits.js";
-import { encodeCanvasImage } from '../imagekit/canvasImage.js';
+
 import { publishArticle } from "../supabase/articleService";
 import useLocations from "../data/useLocations.js";
 import { productCondition } from "./productCondition.js";
@@ -22,7 +25,7 @@ import { movePhoto } from "./photoOrder.js";
 import { PUBLICATION_STEPS, publicationStepError } from "./publicationSteps.js";
 import "./PublishModal.css";
 import { notifyCreditBalance } from "./creditBalance.js";
-import { photoFitZoom, photoCropDrawRect } from "./photoCropGeometry.js";
+
 import {validatePublicationText,locationReferenceIssue} from './articleValidation.js';
 import {cachedPublicationRules} from '../supabase/publicationRules.js';
 import SellerRegistration from './SellerRegistration.jsx';
@@ -34,9 +37,6 @@ import {checkSellerRegistration,SELLER_REGISTRATION_REQUIRED} from '../supabase/
 // ====== ESTÁNDAR FINAL (cuadrada) ======
 const MAX_FILES = 4;
 const MAX_ORIGINAL_MB = 8; // rechazo de originales gigantes
-const OUT_SIZE = 800; // 800x800 final
-const OUT_FORMAT = "image/webp";
-const OUT_QUALITY = 0.82;
 
 function bytesToMB(b) {
   return Math.round((b / (1024 * 1024)) * 100) / 100;
@@ -59,37 +59,7 @@ function getSubsForCategory(categoryTree, category) {
   return Array.isArray(found?.subs) ? found.subs : [];
 }
 
-async function createImageFromUrl(url) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.decoding = "async";
-    img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = url;
-  });
-}
 
-async function getCroppedSquareFile({ imageSrc, cropPixels, originalName }) {
-  const image = await createImageFromUrl(imageSrc);
-
-  const canvas = document.createElement("canvas");
-  canvas.width = OUT_SIZE;
-  canvas.height = OUT_SIZE;
-
-  const ctx = canvas.getContext("2d", { alpha: false });
-  if (!ctx) throw new Error("No se pudo procesar la imagen (canvas).");
-
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-
-  ctx.fillStyle = "#f3f4f6";
-  ctx.fillRect(0,0,OUT_SIZE,OUT_SIZE);
-  ctx.drawImage(image,...photoCropDrawRect({width:image.naturalWidth,height:image.naturalHeight},cropPixels,OUT_SIZE));
-
-  const base = String(originalName || "foto").replace(/\.[^.]+$/, "");
-  return encodeCanvasImage(canvas, { name: `${base}_sq`, type: OUT_FORMAT, quality: OUT_QUALITY });
-}
 
 export default function PublishModal({ isOpen, onClose, onPublish, currentCity, user, categories }) {
   const { LOCATIONS } = useLocations();
@@ -224,16 +194,11 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
     };
   }, [cropSrc]);
 
-  const [cropSrcName, setCropSrcName] = useState("foto");
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [cropGeometry,setCropGeometry] = useState({media:null,box:null});
-  const fitZoom = photoFitZoom(cropGeometry.media,cropGeometry.box);
-  const minZoom = Math.min(1,fitZoom??1);
-  const mediaLoaded = useCallback(media=>setCropGeometry(previous=>({...previous,media})),[]);
-  const cropSizeChanged = useCallback(box=>setCropGeometry(previous=>({...previous,box})),[]);
-  const fitPhoto = () => {if(fitZoom){setCrop({x:0,y:0});setZoom(fitZoom);}};
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
+  const [coverFrame,setCoverFrame]=useState(DEFAULT_COVER_FRAME);
+  const [coverSticker,setCoverSticker]=useState(null);
+  const stickerSettings=useStickerSettings();
+  const [draftFrame,setDraftFrame]=useState(DEFAULT_COVER_FRAME);
+  const [editingCover,setEditingCover]=useState(false);
   const [isCropping, setIsCropping] = useState(false);
 
 
@@ -249,12 +214,8 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
     // ⚠️ No revocar aquí: si revocas antes de que React deje de usar el src anterior,
     // el navegador spamea ERR_FILE_NOT_FOUND (blob inexistente).
     const url = URL.createObjectURL(file);
-    setCropGeometry(previous=>({...previous,media:null}));
     setCropSrc(url);
-    setCropSrcName(file?.name || "foto");
-    setCrop({ x: 0, y: 0 });
-    setZoom(1);
-    setCroppedAreaPixels(null);
+    setDraftFrame(DEFAULT_COVER_FRAME);
     setCropOpen(true);
   }, []);
 
@@ -333,7 +294,9 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
     setCropIndex(0);
     setCropOpen(false);
     setCropSrc("");
-    setCroppedAreaPixels(null);
+    setCoverFrame(DEFAULT_COVER_FRAME);
+    setCoverSticker(null);
+    setEditingCover(false);
     setIsCropping(false);
   };
 
@@ -343,25 +306,12 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
     onClose?.();
   };
 
-  const onCropComplete = useCallback((_, croppedPixels) => {
-    setCroppedAreaPixels(croppedPixels);
-  }, []);
-
   const finalizeCurrentCrop = async () => {
-    if (!cropSrc || !croppedAreaPixels) {
-      alert("No se pudo obtener el recorte. Intenta de nuevo.");
-      return;
-    }
-
+    if (!cropSrc || !cropQueue[cropIndex]) return;
     try {
       setIsCropping(true);
-
-      const outFile = await getCroppedSquareFile({
-        imageSrc: cropSrc,
-        cropPixels: croppedAreaPixels,
-        originalName: cropSrcName,
-      });
-
+      const outFile=cropQueue[cropIndex];
+      if (!files.length) setCoverFrame(draftFrame);
       // Agregar al listado final
       setFiles((prev) => [...prev, outFile]);
       const prevUrl = URL.createObjectURL(outFile);
@@ -392,7 +342,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
     setCropSrc("");
     setCropQueue([]);
     setCropIndex(0);
-    setCroppedAreaPixels(null);
+    if (!files.length) {setCoverFrame(DEFAULT_COVER_FRAME);setCoverSticker(null);}
   };
 
   // ✅ seleccionar múltiples + máx 4 -> abrir crop por cada una
@@ -424,9 +374,10 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
     setCropIndex(0);
   };
 
-  const reorderPhotos = (from,to) => {setFiles(previous=>movePhoto(previous,from,to));setPreviews(previous=>movePhoto(previous,from,to));};
+  const reorderPhotos = (from,to) => {if(from===0||to===0)setCoverFrame(DEFAULT_COVER_FRAME);setFiles(previous=>movePhoto(previous,from,to));setPreviews(previous=>movePhoto(previous,from,to));};
 
   const removePhoto = (index) => {
+    if(index===0){setCoverFrame(DEFAULT_COVER_FRAME);if(files.length===1)setCoverSticker(null);}
     setFiles((prev) => prev.filter((_, i) => i !== index));
     setPreviews((prev) => {
       const copy = [...prev];
@@ -539,8 +490,8 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
       };
 
       const res = await publishArticle({
-        formData: { ...formDataEN, ...formDataES },
-        files, // ✅ ya van recortadas 800x800 webp
+        formData: { ...formDataEN, ...formDataES, cover_frame: coverFrame, cover_sticker:visibleSticker(coverSticker,stickerSettings,{mode:modeNorm3,condition:formData.conditionScore,featured:featureOnPublish})?coverSticker:null },
+        files,
         user,
         requestId: publicationRequest.current,
         useCredit: modeNorm3 === "venta" && usePublicationCredit,
@@ -608,6 +559,13 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
               </label>
 
               <p className="publish-review-hint">Usa las flechas para cambiar el orden. La primera foto será la portada.</p>
+              {previews[0]&&<div>
+                <button type="button" className="rounded-lg border border-green-700 px-3 py-2 text-sm font-semibold text-green-800"
+                  onClick={()=>setEditingCover(!editingCover)}>{editingCover?'Cerrar editor':'Editar encuadre de portada'}</button>
+                {editingCover&&<CoverFrameEditor src={previews[0]} value={coverFrame} onChange={setCoverFrame}
+                  sticker={coverSticker} onStickerChange={setCoverSticker}
+                  card={{title:formData.title,mode:selectedMode,price:formData.price,location:formData.city,condition:formData.conditionScore,isFeatured:featureOnPublish}}/>}
+              </div>}
               <div className="grid grid-cols-2 gap-3">
                 {previews.map((src, index) => (
                   <div key={src} className="relative w-full bg-gray-100 rounded-xl overflow-hidden border border-gray-200 group">
@@ -708,8 +666,8 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
           <div role="dialog" aria-modal="true" aria-label="Recortar foto" className="marketplace-surface marketplace-modal photo-crop-dialog bg-white w-full max-w-xl rounded-3xl overflow-hidden shadow-2xl">
             <div className="p-4 border-b flex items-center justify-between">
               <div>
-                <div className="font-black text-gray-800 uppercase text-sm tracking-widest">Recorta tu foto</div>
-                <div className="text-xs text-gray-500">Ajusta la foto completa o acerca para recortar</div>
+                <div className="font-black text-gray-800 uppercase text-sm tracking-widest">Encuadra tu foto</div>
+                <div className="text-xs text-gray-500">El encuadre se puede cambiar después sin alterar la foto.</div>
               </div>
               <button
                 type="button"
@@ -722,43 +680,11 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
               </button>
             </div>
 
-            <div className="publish-crop-stage relative w-full bg-gray-100">
-              <Cropper
-                image={cropSrc}
-                crop={crop}
-                zoom={zoom}
-                minZoom={minZoom}
-                maxZoom={3}
-                restrictPosition={false}
-                onMediaLoaded={mediaLoaded}
-                onCropSizeChange={cropSizeChanged}
-                style={{containerStyle:{backgroundColor:"#f3f4f6"}}}
-                aspect={1}
-                onCropChange={setCrop}
-                onZoomChange={setZoom}
-                onCropComplete={onCropComplete}
-                objectFit="horizontal-cover"
-              />
-            </div>
-
-            <div className="p-4 space-y-3">
-              <div className="publish-crop-tools"><button type="button" className="publish-fit-photo" onClick={fitPhoto} disabled={isCropping||!fitZoom}><Scan size={17} aria-hidden="true"/>Ajustar foto completa</button><span>Conserva toda la imagen con márgenes suaves si hace falta.</span></div>
-              <div>
-                <label htmlFor="publish-photo-zoom" className="block text-[10px] font-black text-gray-400 uppercase mb-1">Zoom</label>
-                <input
-                  id="publish-photo-zoom"
-                  type="range"
-                  min={minZoom}
-                  max={3}
-                  step={0.01}
-                  value={zoom}
-                  onChange={(e) => setZoom(Number(e.target.value))}
-                  className="w-full"
-                  disabled={isCropping||!fitZoom}
-                />
-                <div className="publish-zoom-labels"><span><ZoomOut size={14} aria-hidden="true"/>Alejar</span><span>Acercar<ZoomIn size={14} aria-hidden="true"/></span></div>
-              </div>
-
+            <div className="p-4 space-y-3 max-h-[70vh] overflow-y-auto">
+              {!files.length && cropIndex===0 ? <CoverFrameEditor src={cropSrc} value={draftFrame} onChange={setDraftFrame}
+                sticker={coverSticker} onStickerChange={setCoverSticker}
+                card={{title:formData.title,mode:selectedMode,price:formData.price,location:formData.city,condition:formData.conditionScore,isFeatured:featureOnPublish}}/>
+                : <img src={cropSrc} alt="Vista previa de foto" className="mx-auto max-h-72 max-w-full object-contain"/>}
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -775,7 +701,7 @@ export default function PublishModal({ isOpen, onClose, onPublish, currentCity, 
                   disabled={isCropping}
                   className="flex-1 py-3 rounded-xl font-black uppercase tracking-widest bg-forest-green text-white hover:opacity-90 disabled:opacity-50"
                 >
-                  {isCropping ? "Procesando..." : "Usar recorte"}
+                  {isCropping ? "Procesando..." : "Guardar encuadre"}
                 </button>
               </div>
 
